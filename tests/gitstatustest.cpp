@@ -1,0 +1,92 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "gitstatus.h"
+
+#include <QTest>
+
+class GitStatusTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void testStatesOfFiles_data();
+    void testStatesOfFiles();
+    void testFolders();
+};
+
+namespace
+{
+QByteArray record(const char *text)
+{
+    return QByteArray(text) + '\0';
+}
+
+// The output of `git status --porcelain=v2 -z --ignored` for a small working tree.
+QByteArray sampleOutput()
+{
+    return record("1 .M N... 100644 100644 100644 1111111 1111111 modified.txt") //
+        + record("1 M. N... 100644 100644 100644 1111111 2222222 staged.txt") //
+        + record("1 MM N... 100644 100644 100644 1111111 2222222 both.txt") //
+        + record("1 A. N... 000000 100644 100644 0000000 2222222 added.txt") //
+        + record("1 D. N... 100644 000000 000000 1111111 0000000 removed.txt") //
+        + record("1 .D N... 100644 100644 000000 1111111 1111111 missing.txt") //
+        + record("2 R. N... 100644 100644 100644 1111111 1111111 R100 new name.txt") + record("old name.txt") //
+        + record("u UU N... 100644 100644 100644 100644 1111111 2222222 3333333 conflict.txt") //
+        + record("1 .M N... 100644 100644 100644 1111111 1111111 sub/deep/changed.txt") //
+        + record("1 M. N... 100644 100644 100644 1111111 2222222 staged-only/file.txt") //
+        + record("? new.txt") //
+        + record("? newfolder/") //
+        + record("! build/");
+}
+}
+
+void GitStatusTest::testStatesOfFiles_data()
+{
+    QTest::addColumn<QString>("path");
+    QTest::addColumn<int>("version");
+
+    QTest::newRow("unstaged") << QStringLiteral("modified.txt") << int(KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QTest::newRow("staged") << QStringLiteral("staged.txt") << int(KVersionControlPlugin::LocallyModifiedVersion);
+    QTest::newRow("staged and unstaged") << QStringLiteral("both.txt") << int(KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QTest::newRow("added") << QStringLiteral("added.txt") << int(KVersionControlPlugin::AddedVersion);
+    QTest::newRow("removed") << QStringLiteral("removed.txt") << int(KVersionControlPlugin::RemovedVersion);
+    QTest::newRow("missing") << QStringLiteral("missing.txt") << int(KVersionControlPlugin::MissingVersion);
+    QTest::newRow("renamed, with space") << QStringLiteral("new name.txt") << int(KVersionControlPlugin::LocallyModifiedVersion);
+    QTest::newRow("original of a rename is no entry") << QStringLiteral("old name.txt") << int(KVersionControlPlugin::NormalVersion);
+    QTest::newRow("conflict") << QStringLiteral("conflict.txt") << int(KVersionControlPlugin::ConflictingVersion);
+    QTest::newRow("new") << QStringLiteral("new.txt") << int(KVersionControlPlugin::UnversionedVersion);
+    QTest::newRow("in a new folder") << QStringLiteral("newfolder/a.txt") << int(KVersionControlPlugin::UnversionedVersion);
+    QTest::newRow("in an ignored folder") << QStringLiteral("build/x/y.o") << int(KVersionControlPlugin::IgnoredVersion);
+    QTest::newRow("unchanged") << QStringLiteral("README.md") << int(KVersionControlPlugin::NormalVersion);
+}
+
+void GitStatusTest::testStatesOfFiles()
+{
+    QFETCH(QString, path);
+    QFETCH(int, version);
+    QCOMPARE(int(GitStatus::parse(sampleOutput()).versionOf(path, false)), version);
+}
+
+void GitStatusTest::testFolders()
+{
+    const GitStatus status = GitStatus::parse(sampleOutput());
+    // Folders that git reports as a whole.
+    QCOMPARE(status.versionOf(QStringLiteral("newfolder"), true), KVersionControlPlugin::UnversionedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("build"), true), KVersionControlPlugin::IgnoredVersion);
+    // Folders show the most important change below them.
+    QCOMPARE(status.versionOf(QStringLiteral("sub"), true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("sub/deep"), true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("staged-only"), true), KVersionControlPlugin::LocallyModifiedVersion);
+    QCOMPARE(status.versionOf(QString(), true), KVersionControlPlugin::ConflictingVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("untouched"), true), KVersionControlPlugin::NormalVersion);
+    // A prefix of a name is not a parent folder.
+    QCOMPARE(status.versionOf(QStringLiteral("su"), true), KVersionControlPlugin::NormalVersion);
+}
+
+QTEST_GUILESS_MAIN(GitStatusTest)
+
+#include "gitstatustest.moc"

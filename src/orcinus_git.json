@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Orcinus contributors"
+            }
+        ],
+        "Description": "Git integration for Orcinus: states of files and folders, commit",
+        "Icon": "git",
+        "Id": "orcinus_git",
+        "License": "GPL-2.0-or-later",
+        "Name": "Git (Orcinus)",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Arkarit/orcinus-git"
+    }
+}

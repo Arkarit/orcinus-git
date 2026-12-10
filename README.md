@@ -1,0 +1,43 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# orcinus-git
+
+Git integration for the [Orcinus](https://github.com/Arkarit/orcinus) file manager.
+
+**Status:** early development (Orcinus issue [#18](https://github.com/Arkarit/orcinus/issues/18)).
+It is built together with Orcinus' plugin API ([#35](https://github.com/Arkarit/orcinus/issues/35)),
+which is still a preview: this plugin builds against one exact API version and has to be rebuilt
+for every Orcinus version.
+
+## What it does
+
+- Shows the git state of files and folders as overlays (modified, staged, new, ignored, conflict…);
+  a folder shows the most important change below it.
+- *Git Commit…* in the context menu: the changed files with check boxes, the message, commit.
+
+Planned: a workbench panel (changes, branch, recent commits), a *Git* menu with pull, push and
+fetch, branch handling, a diff in the commit dialog.
+
+Orcinus loads it from the plugin namespace `orcinus/vcs`, before Dolphin's version control
+plugins, so it replaces Dolphin's Git plugin in Orcinus. Dolphin itself never loads it.
+
+## Building
+
+Needs Qt 6, KDE Frameworks 6 (CoreAddons, I18n, KIO), git, and the Orcinus plugin SDK (Orcinus
+configured with `-DWHALE_INSTALL_PLUGIN_SDK=ON` and installed):
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=<orcinus prefix> -DCMAKE_INSTALL_PREFIX=<orcinus prefix>
+cmake --build build
+ctest --test-dir build
+cmake --install build
+```
+
+Then enable *Git (Orcinus)* in Orcinus under *Configure Orcinus → Context Menu*.
+
+## License
+
+GPL-2.0-or-later, see `LICENSES/`.

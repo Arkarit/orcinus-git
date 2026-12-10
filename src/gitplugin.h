@@ -1,0 +1,50 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#ifndef ORCINUSGIT_GITPLUGIN_H
+#define ORCINUSGIT_GITPLUGIN_H
+
+#include "gitstatus.h"
+
+#include <Dolphin/KVersionControlPlugin>
+
+#include <QMutex>
+#include <QPointer>
+
+class QAction;
+
+/**
+ * Git for Orcinus: the state of each item as an overlay, and the actions of the context menu.
+ *
+ * Orcinus calls fileName(), localRepositoryRoot(), beginRetrieval(), itemVersion() and
+ * endRetrieval() from a worker thread, the action methods from the GUI thread.
+ */
+class GitPlugin : public KVersionControlPlugin
+{
+    Q_OBJECT
+
+public:
+    explicit GitPlugin(QObject *parent = nullptr);
+    ~GitPlugin() override;
+
+    QString fileName() const override;
+    QString localRepositoryRoot(const QString &directory) const override;
+    bool beginRetrieval(const QString &directory) override;
+    void endRetrieval() override;
+    ItemVersion itemVersion(const KFileItem &item) const override;
+    QList<QAction *> versionControlActions(const KFileItemList &items) const override;
+    QList<QAction *> outOfVersionControlActions(const KFileItemList &items) const override;
+
+private:
+    void commit();
+
+    mutable QMutex m_mutex; ///< guards m_root and m_status between the worker and the GUI thread
+    QString m_root;
+    GitStatus m_status;
+    QPointer<QAction> m_commitAction;
+};
+
+#endif
