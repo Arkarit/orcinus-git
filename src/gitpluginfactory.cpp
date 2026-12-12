@@ -5,9 +5,11 @@
  */
 
 #include "gitplugin.h"
+#include "gitwindowplugin.h"
 
 #include <KPluginFactory>
 
-K_PLUGIN_CLASS_WITH_JSON(GitPlugin, "orcinus_git.json")
+// One module for both: Orcinus asks it for the window plugin and for the version control plugin.
+K_PLUGIN_FACTORY_WITH_JSON(GitPluginFactory, "orcinus_git.json", registerPlugin<GitPlugin>(); registerPlugin<GitWindowPlugin>();)
 
 #include "gitpluginfactory.moc"

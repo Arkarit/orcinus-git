@@ -21,8 +21,10 @@ for every Orcinus version.
 Planned: a workbench panel (changes, branch, recent commits), a *Git* menu with pull, push and
 fetch, branch handling, a diff in the commit dialog.
 
-Orcinus loads it from the plugin namespace `orcinus/vcs`, before Dolphin's version control
-plugins, so it replaces Dolphin's Git plugin in Orcinus. Dolphin itself never loads it.
+It is one plugin module in the namespace `orcinus/plugins`, with a version control plugin (states,
+context menu) and a window plugin (menu and panel, still empty). Orcinus uses it before Dolphin's
+version control plugins, so it replaces Dolphin's Git plugin in Orcinus. Dolphin itself never
+loads it.
 
 ## Building
 
@@ -36,7 +38,10 @@ ctest --test-dir build
 cmake --install build
 ```
 
-Then enable *Git (Orcinus)* in Orcinus under *Configure Orcinus → Context Menu*.
+Then restart Orcinus. The plugin is enabled by default; *Configure Orcinus → Plugins* turns it off.
+
+When updating from a build before 2026-12-12, delete the old module
+`<plugin dir>/orcinus/vcs/orcinus_git.so`.
 
 ## License
 

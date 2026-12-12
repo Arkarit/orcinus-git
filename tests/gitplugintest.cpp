@@ -7,6 +7,9 @@
 #include "gitplugin.h"
 #include "commitdialog.h"
 #include "gitrepository.h"
+#include "gitwindowplugin.h"
+
+#include <orcinus/version.h>
 
 #include <KFileItem>
 #include <KPluginFactory>
@@ -112,10 +115,18 @@ void GitPluginTest::testThePluginLoads()
     QVERIFY(metaData.isValid());
     QCOMPARE(metaData.pluginId(), QStringLiteral("orcinus_git"));
     QCOMPARE(metaData.name(), QStringLiteral("Git (Orcinus)"));
-    const auto result = KPluginFactory::instantiatePlugin<KVersionControlPlugin>(metaData, this);
-    QVERIFY2(result.plugin, qPrintable(result.errorText));
-    QCOMPARE(result.plugin->fileName(), QStringLiteral(".git"));
-    delete result.plugin;
+    QCOMPARE(metaData.rawData().value(QLatin1String(ORCINUS_PLUGIN_API_VERSION_KEY)).toString(),
+             QStringLiteral("%1.%2").arg(ORCINUS_PLUGIN_API_VERSION_MAJOR).arg(ORCINUS_PLUGIN_API_VERSION_MINOR));
+    QVERIFY(metaData.isEnabledByDefault());
+
+    // One module, two plugins, as Orcinus asks for them.
+    const auto factory = KPluginFactory::loadFactory(metaData);
+    QVERIFY2(factory, qPrintable(factory.errorText));
+    const std::unique_ptr<KVersionControlPlugin> vcs(factory.plugin->create<KVersionControlPlugin>());
+    QVERIFY(vcs);
+    QCOMPARE(vcs->fileName(), QStringLiteral(".git"));
+    const std::unique_ptr<Orcinus::WindowPlugin> window(factory.plugin->create<Orcinus::WindowPlugin>());
+    QVERIFY(window);
 }
 
 void GitPluginTest::testStatesOfItems()
