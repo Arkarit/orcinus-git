@@ -7,6 +7,7 @@
 #include "gitplugin.h"
 
 #include "commitdialog.h"
+#include "gitoperations.h"
 #include "gitrepository.h"
 
 #include <KFileItem>
@@ -15,7 +16,6 @@
 #include <QAction>
 #include <QApplication>
 #include <QDir>
-#include <QFileInfo>
 #include <QIcon>
 
 GitPlugin::GitPlugin(QObject *parent)
@@ -23,6 +23,7 @@ GitPlugin::GitPlugin(QObject *parent)
 {
     m_commitAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-commit")), i18nc("@action:inmenu", "Git Commit…"), this);
     connect(m_commitAction, &QAction::triggered, this, &GitPlugin::commit);
+    connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, &GitPlugin::repositoryChanged);
 }
 
 GitPlugin::~GitPlugin() = default;
@@ -34,15 +35,7 @@ QString GitPlugin::fileName() const
 
 QString GitPlugin::localRepositoryRoot(const QString &directory) const
 {
-    // Like git itself: the nearest folder upwards with a .git folder or file (worktrees,
-    // submodules).
-    QDir dir(directory);
-    do {
-        if (QFileInfo::exists(dir.filePath(QStringLiteral(".git")))) {
-            return dir.absolutePath();
-        }
-    } while (dir.cdUp());
-    return QString();
+    return GitRepository::findRoot(directory);
 }
 
 bool GitPlugin::beginRetrieval(const QString &directory)
@@ -51,9 +44,11 @@ bool GitPlugin::beginRetrieval(const QString &directory)
     if (root.isEmpty()) {
         return false;
     }
-    const GitStatus status = GitRepository(root).status(directory);
+    const GitStatus status = GitRepository(root).status(QDir(directory).canonicalPath());
+    const QString shownRoot = GitRepository::findRoot(directory);
     QMutexLocker locker(&m_mutex);
     m_root = root;
+    m_shownRoot = QDir(shownRoot).canonicalPath() == root ? shownRoot : root;
     m_status = status;
     return true;
 }
@@ -68,7 +63,7 @@ KVersionControlPlugin::ItemVersion GitPlugin::itemVersion(const KFileItem &item)
     if (m_root.isEmpty()) {
         return UnversionedVersion;
     }
-    const QString path = QDir(m_root).relativeFilePath(item.localPath());
+    const QString path = QDir(m_shownRoot).relativeFilePath(item.localPath());
     if (path.startsWith(QLatin1String("../")) || path == QLatin1String("..")) {
         return UnversionedVersion;
     }
@@ -87,6 +82,20 @@ QList<QAction *> GitPlugin::outOfVersionControlActions(const KFileItemList &item
 {
     Q_UNUSED(items)
     return {};
+}
+
+void GitPlugin::repositoryChanged(const QString &root, const QString &message)
+{
+    {
+        QMutexLocker locker(&m_mutex);
+        if (m_root != root) {
+            return;
+        }
+    }
+    if (!message.isEmpty()) {
+        Q_EMIT operationCompletedMessage(message);
+    }
+    Q_EMIT itemVersionsChanged();
 }
 
 void GitPlugin::commit()

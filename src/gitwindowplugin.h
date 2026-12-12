@@ -10,8 +10,7 @@
 #include <Orcinus/WindowPlugin>
 
 /**
- * Git in Orcinus' main windows: the Git menu and the workbench panel will live in the extension
- * this plugin creates for each window. It does not add anything visible yet.
+ * Git in Orcinus' main windows: creates the extension with the Git menu for each window.
  */
 class GitWindowPlugin : public Orcinus::WindowPlugin
 {

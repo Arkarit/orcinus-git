@@ -12,6 +12,8 @@
 #include <QString>
 #include <QStringList>
 
+class QProcess;
+
 /**
  * Runs git for one working tree. Every call blocks until git is done; the plugin calls the
  * status from the thread in which the file manager collects the states of the items.
@@ -25,6 +27,12 @@ public:
     /// @return The root of the working tree that contains @p directory, or an empty string.
     static QString topLevel(const QString &directory);
 
+    /// Like topLevel(), but only looks for ".git" and does not start git: for the GUI thread.
+    static QString findRoot(const QString &directory);
+
+    /// Prepares @p process to run git in @p workingDirectory: plain English messages, no prompts.
+    static void setUpProcess(QProcess *process, const QString &workingDirectory);
+
     QString root() const;
 
     /// @return The state of the items below @p directory (all if empty), with ignored items.
@@ -32,6 +40,12 @@ public:
 
     /// @return The name of the current branch, or an empty string when detached.
     QString currentBranch() const;
+
+    /// @return Whether git would refuse a plain push because the current branch has no upstream.
+    bool pushNeedsUpstream() const;
+
+    /// @return The remote to publish the current branch to, or an empty string if it is not clear.
+    QString defaultPushRemote() const;
 
     /**
      * Commits @p paths (relative to the root) with @p message. New files among them are added
@@ -46,6 +60,7 @@ private:
         QByteArray output;
         QString error;
     };
+    QString config(const QString &key) const;
     Result run(const QStringList &arguments, const QByteArray &input = QByteArray()) const;
 
     QString m_root;

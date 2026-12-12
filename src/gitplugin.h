@@ -40,9 +40,11 @@ public:
 
 private:
     void commit();
+    void repositoryChanged(const QString &root, const QString &message);
 
-    mutable QMutex m_mutex; ///< guards m_root and m_status between the worker and the GUI thread
-    QString m_root;
+    mutable QMutex m_mutex; ///< guards the members below between the worker and the GUI thread
+    QString m_root; ///< as git reports it, without symbolic links
+    QString m_shownRoot; ///< the same folder in the paths of the items, maybe through a link
     GitStatus m_status;
     QPointer<QAction> m_commitAction;
 };

@@ -34,6 +34,7 @@ private Q_SLOTS:
 
     void testThePluginLoads();
     void testStatesOfItems();
+    void testStatesThroughSymlink();
     void testCommitChosenFiles();
 
 private:
@@ -150,6 +151,29 @@ void GitPluginTest::testStatesOfItems()
     // Outside of a working tree.
     QTemporaryDir outside;
     QVERIFY(!plugin.beginRetrieval(outside.path()));
+}
+
+void GitPluginTest::testStatesThroughSymlink()
+{
+    // The view shows the path with the link, git reports the resolved one.
+    QTemporaryDir elsewhere;
+    const QString link = elsewhere.filePath(QStringLiteral("link"));
+    QVERIFY(QFile::link(m_dir->path(), link));
+    const auto linked = [&link](const QString &path) {
+        KFileItem fileItem(QUrl::fromLocalFile(link + QLatin1Char('/') + path));
+        fileItem.setDelayedMimeTypes(true);
+        return fileItem;
+    };
+
+    GitPlugin plugin;
+    QCOMPARE(plugin.localRepositoryRoot(link + QStringLiteral("/sub")), link);
+    QVERIFY(plugin.beginRetrieval(link));
+    QCOMPARE(plugin.itemVersion(linked(QStringLiteral("modified.txt"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QCOMPARE(plugin.itemVersion(linked(QStringLiteral("unchanged.txt"))), KVersionControlPlugin::NormalVersion);
+    plugin.endRetrieval();
+    QVERIFY(plugin.beginRetrieval(link + QStringLiteral("/sub")));
+    QCOMPARE(plugin.itemVersion(linked(QStringLiteral("sub/inner.txt"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    plugin.endRetrieval();
 }
 
 void GitPluginTest::testCommitChosenFiles()

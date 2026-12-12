@@ -6,7 +6,7 @@
 
 #include "gitwindowplugin.h"
 
-#include <Orcinus/WindowExtension>
+#include "gitwindowextension.h"
 
 GitWindowPlugin::GitWindowPlugin(QObject *parent)
     : Orcinus::WindowPlugin(parent)
@@ -17,7 +17,7 @@ GitWindowPlugin::~GitWindowPlugin() = default;
 
 Orcinus::WindowExtension *GitWindowPlugin::createExtension(Orcinus::WindowContext *context)
 {
-    return new Orcinus::WindowExtension(context);
+    return new GitWindowExtension(context);
 }
 
 #include "moc_gitwindowplugin.cpp"

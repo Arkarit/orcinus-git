@@ -6,7 +6,10 @@
 add_library(orcinusgitcore STATIC
     gitstatus.cpp
     gitrepository.cpp
+    gitjob.cpp
+    gitoperations.cpp
     gitplugin.cpp
+    gitwindowextension.cpp
     gitwindowplugin.cpp
     commitdialog.cpp
 )

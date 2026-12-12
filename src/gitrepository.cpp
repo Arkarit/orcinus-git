@@ -8,6 +8,8 @@
 
 #include <KLocalizedString>
 
+#include <QDir>
+#include <QFileInfo>
 #include <QProcess>
 
 #include <memory>
@@ -16,10 +18,17 @@ namespace
 {
 constexpr int Timeout = 60 * 1000;
 
-QProcess *createGit(const QString &workingDirectory)
+std::unique_ptr<QProcess> createGit(const QString &workingDirectory)
 {
-    auto *process = new QProcess;
+    auto process = std::make_unique<QProcess>();
     process->setProgram(QStringLiteral("git"));
+    GitRepository::setUpProcess(process.get(), workingDirectory);
+    return process;
+}
+}
+
+void GitRepository::setUpProcess(QProcess *process, const QString &workingDirectory)
+{
     process->setWorkingDirectory(workingDirectory);
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     // Messages that are parsed or shown as they are; no pager, no prompts.
@@ -27,8 +36,19 @@ QProcess *createGit(const QString &workingDirectory)
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
     environment.insert(QStringLiteral("GIT_OPTIONAL_LOCKS"), QStringLiteral("0"));
     process->setProcessEnvironment(environment);
-    return process;
 }
+
+QString GitRepository::findRoot(const QString &directory)
+{
+    // Like git itself: the nearest folder upwards with a .git folder or file (worktrees,
+    // submodules).
+    QDir dir(directory);
+    do {
+        if (QFileInfo::exists(dir.filePath(QStringLiteral(".git")))) {
+            return dir.absolutePath();
+        }
+    } while (dir.cdUp());
+    return QString();
 }
 
 GitRepository::GitRepository(const QString &root)
@@ -38,7 +58,7 @@ GitRepository::GitRepository(const QString &root)
 
 QString GitRepository::topLevel(const QString &directory)
 {
-    std::unique_ptr<QProcess> process(createGit(directory));
+    const std::unique_ptr<QProcess> process = createGit(directory);
     process->setArguments({QStringLiteral("rev-parse"), QStringLiteral("--show-toplevel")});
     process->start();
     if (!process->waitForFinished(Timeout) || process->exitStatus() != QProcess::NormalExit || process->exitCode() != 0) {
@@ -54,7 +74,7 @@ QString GitRepository::root() const
 
 GitRepository::Result GitRepository::run(const QStringList &arguments, const QByteArray &input) const
 {
-    std::unique_ptr<QProcess> process(createGit(m_root));
+    const std::unique_ptr<QProcess> process = createGit(m_root);
     process->setArguments(arguments);
     process->start();
     Result result;
@@ -97,6 +117,44 @@ QString GitRepository::currentBranch() const
 {
     const Result result = run({QStringLiteral("branch"), QStringLiteral("--show-current")});
     return result.ok ? QString::fromUtf8(result.output).trimmed() : QString();
+}
+
+QString GitRepository::config(const QString &key) const
+{
+    const Result result = run({QStringLiteral("config"), QStringLiteral("--get"), key});
+    return result.ok ? QString::fromUtf8(result.output).trimmed() : QString();
+}
+
+bool GitRepository::pushNeedsUpstream() const
+{
+    if (currentBranch().isEmpty()) {
+        return false; // detached: git explains what to do
+    }
+    if (run({QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), QStringLiteral("@{upstream}")}).ok) {
+        return false;
+    }
+    // Settings with which git pushes a new branch without asking.
+    const QString pushDefault = config(QStringLiteral("push.default"));
+    const Result autoSetup = run({QStringLiteral("config"), QStringLiteral("--type=bool"), QStringLiteral("--get"), QStringLiteral("push.autoSetupRemote")});
+    return autoSetup.output.trimmed() != "true" && pushDefault != QLatin1String("current") && pushDefault != QLatin1String("matching");
+}
+
+QString GitRepository::defaultPushRemote() const
+{
+    const QString branch = currentBranch();
+    for (const QString &key :
+         {QStringLiteral("branch.%1.pushRemote").arg(branch), QStringLiteral("remote.pushDefault"), QStringLiteral("branch.%1.remote").arg(branch)}) {
+        const QString remote = config(key);
+        if (!remote.isEmpty()) {
+            return remote;
+        }
+    }
+    const QStringList remotes = QString::fromUtf8(run({QStringLiteral("remote")}).output).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    if (remotes.size() == 1) {
+        return remotes.constFirst();
+    }
+    const QString origin = QStringLiteral("origin");
+    return remotes.contains(origin) ? origin : QString();
 }
 
 QString GitRepository::commit(const QStringList &paths, const QString &message) const

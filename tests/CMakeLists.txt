@@ -8,3 +8,6 @@ ecm_add_test(gitplugintest.cpp LINK_LIBRARIES orcinusgitcore Qt6::Test)
 target_compile_definitions(gitplugintest PRIVATE ORCINUS_GIT_PLUGIN_FILE="$<TARGET_FILE:orcinus_git>")
 add_dependencies(gitplugintest orcinus_git)
 set_tests_properties(gitplugintest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+ecm_add_test(gitoperationstest.cpp LINK_LIBRARIES orcinusgitcore Qt6::Test)
+set_tests_properties(gitoperationstest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LANGUAGE=en_US" TIMEOUT 120)
