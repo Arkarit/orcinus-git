@@ -16,23 +16,28 @@ for every Orcinus version.
 
 - Shows the git state of files and folders as overlays (modified, staged, new, ignored, conflict…);
   a folder shows the most important change below it.
-- *Git Commit…* in the context menu: the changed files with check boxes, the message, commit.
-- A *Git* menu with *Fetch*, *Pull* and *Push* for the repository of the active view. They run in the
-  background with progress and cancel in the desktop's job list; if one fails, a dialog shows git's
-  output. *Push* offers to publish a branch that is not on the remote repository yet and never
-  forces. *Pull* merges or rebases as set in git (`pull.rebase`, `pull.ff`).
+- A *Git* menu for the repository of the active view:
+  - *Commit…* (also in the context menu): the changed files with check boxes, the diff of each, the
+    message, *Amend*. What is staged is checked; a partially checked file commits only its staged
+    part. It also concludes a merge: check the files whose conflicts you have resolved.
+  - *Fetch*, *Pull* and *Push* run in the background with progress and cancel in the desktop's job
+    list; if one fails, a dialog shows git's output. *Push* offers to publish a branch that is not on
+    the remote repository yet and never forces. *Pull* merges or rebases as set in git
+    (`pull.rebase`, `pull.ff`).
+  - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost.
+- A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, the last 20
+  commits. Activating a file shows it in the view.
 
-Planned: a workbench panel (changes, branch, recent commits), branch handling, a diff in the commit
-dialog.
+Not included yet: settings, resolving conflicts, continuing a rebase, stashes, tags.
 
 It is one plugin module in the namespace `orcinus/plugins`, with a version control plugin (states,
-context menu) and a window plugin (the *Git* menu). Orcinus uses it before Dolphin's
+context menu) and a window plugin (menu and panel). Orcinus uses it before Dolphin's
 version control plugins, so it replaces Dolphin's Git plugin in Orcinus. Dolphin itself never
 loads it.
 
 ## Building
 
-Needs Qt 6, KDE Frameworks 6 (CoreAddons, I18n, KIO), git, and the Orcinus plugin SDK (Orcinus
+Needs Qt 6, KDE Frameworks 6 (ColorScheme, CoreAddons, I18n, KIO), git, and the Orcinus plugin SDK (Orcinus
 configured with `-DWHALE_INSTALL_PLUGIN_SDK=ON` and installed):
 
 ```bash

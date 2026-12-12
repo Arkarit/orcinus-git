@@ -9,6 +9,7 @@
 
 #include "gitstatus.h"
 
+#include <QDateTime>
 #include <QString>
 #include <QStringList>
 
@@ -21,6 +22,31 @@ class QProcess;
 class GitRepository
 {
 public:
+    /// An operation that stopped in the middle, e.g. because of conflicts.
+    enum class Pending {
+        None,
+        Merge,
+        CherryPick,
+        Revert,
+        Rebase,
+    };
+
+    struct Commit {
+        QString hash;
+        QString shortHash;
+        QString author;
+        QDateTime date;
+        QString subject;
+        QString refs; ///< branches and tags, e.g. "HEAD -> main, origin/main"
+    };
+
+    struct Branch {
+        QString name; ///< "main", or "origin/main" for a remote branch
+        QString localName; ///< the name a local branch for it gets: without the remote
+        bool current = false;
+        bool remote = false;
+    };
+
     /// The working tree whose root is @p root (as returned by topLevel()).
     explicit GitRepository(const QString &root);
 
@@ -38,6 +64,39 @@ public:
     /// @return The state of the items below @p directory (all if empty), with ignored items.
     GitStatus status(const QString &directory = QString()) const;
 
+    enum class NewFolders {
+        AsWhole, ///< a folder with only new files is one entry
+        WithFiles, ///< each new file is an entry
+    };
+    /// @return The changes of the whole working tree, without ignored items, with the branch.
+    GitStatus changes(NewFolders newFolders = NewFolders::AsWhole) const;
+
+    /// @return The last @p count commits of the current branch, the newest first.
+    QList<Commit> log(int count) const;
+
+    /**
+     * @return The local and remote branches, the ones with the newest commits first. Remote
+     *         branches that exist locally as well are left out.
+     */
+    QList<Branch> branches() const;
+
+    /// @return Whether git accepts @p name for a branch.
+    bool isValidBranchName(const QString &name) const;
+
+    enum class Deletion {
+        OnlyMerged, ///< git refuses if commits would be lost
+        Always,
+    };
+    /// Deletes a local branch. @return An error message, or an empty string on success.
+    QString deleteBranch(const QString &name, Deletion deletion) const;
+
+    Pending pending() const;
+
+    /// @return The folders with git's data: of this working tree, and the common one (the same
+    ///         unless this is an additional worktree).
+    QString gitDirectory() const;
+    QString commonDirectory() const;
+
     /// @return The name of the current branch, or an empty string when detached.
     QString currentBranch() const;
 
@@ -47,12 +106,36 @@ public:
     /// @return The remote to publish the current branch to, or an empty string if it is not clear.
     QString defaultPushRemote() const;
 
-    /**
-     * Commits @p paths (relative to the root) with @p message. New files among them are added
-     * first; other staged changes are not part of the commit.
-     * @return An error message, or an empty string on success.
-     */
-    QString commit(const QStringList &paths, const QString &message) const;
+    struct CommitRequest {
+        QString message;
+        QStringList paths; ///< relative to the root; of a renamed file both names
+        QStringList newFiles; ///< the ones among the paths that git does not know yet
+        /**
+         * false: commits exactly @c paths as they are in the working tree, whatever else is
+         * staged. true: stages @c paths, then commits all that is staged; the only way to conclude
+         * a merge, or to commit just the staged part of a file.
+         */
+        bool wholeIndex = false;
+        bool amend = false; ///< replaces the last commit; then there may be no paths
+    };
+    /// Commits. Hooks may take any time. @return An error message, or an empty string on success.
+    QString commit(const CommitRequest &request) const;
+
+    /// @return The whole message of the last commit.
+    QString lastMessage() const;
+
+    /// @return Whether the last commit is on a remote repository already, as far as known here.
+    bool isLastCommitPublished() const;
+
+    /// @return The message git prepared for the merge (cherry-pick, revert) in progress.
+    QString preparedMessage() const;
+
+    enum class DiffOf {
+        WorkingTree, ///< all changes since the last commit
+        Staged, ///< only the staged ones
+    };
+    /// @return The changes of one file as text, shortened if it is very long.
+    QString diff(const GitStatus::Entry &entry, DiffOf of) const;
 
 private:
     struct Result {
@@ -61,7 +144,8 @@ private:
         QString error;
     };
     QString config(const QString &key) const;
-    Result run(const QStringList &arguments, const QByteArray &input = QByteArray()) const;
+    /// @param timeout In milliseconds, -1 for none.
+    Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000) const;
 
     QString m_root;
 };

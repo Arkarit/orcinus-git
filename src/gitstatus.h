@@ -29,10 +29,22 @@ public:
         QString path;
         ItemVersion version = KVersionControlPlugin::NormalVersion;
         bool staged = false; ///< has changes in the index
+        bool unstaged = false; ///< has changes in the working tree that are not in the index
         bool untracked = false;
+        QString originalPath; ///< of a renamed or copied file
     };
 
-    /// Parses the output of `git status --porcelain=v2 -z --ignored`.
+    /// The branch, from the headers of `git status --branch`.
+    struct Branch {
+        QString name; ///< empty when detached
+        QString commit; ///< empty before the first commit
+        QString upstream; ///< empty without one
+        bool upstreamExists = false; ///< false if the upstream branch was deleted
+        int ahead = 0;
+        int behind = 0;
+    };
+
+    /// Parses the output of `git status --porcelain=v2 -z`, also with --ignored and --branch.
     static GitStatus parse(const QByteArray &output);
 
     /**
@@ -43,10 +55,14 @@ public:
     ItemVersion versionOf(const QString &path, bool isDir) const;
 
     QList<Entry> entries() const;
+    /// The entries in the order of their paths.
+    QList<Entry> sortedEntries() const;
     bool isEmpty() const;
+    Branch branch() const;
 
 private:
     QHash<QString, Entry> m_entries;
+    Branch m_branch;
 };
 
 #endif

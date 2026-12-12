@@ -9,8 +9,7 @@
 #include "gitplugin.h"
 #include "gitrepository.h"
 #include "gitwindowextension.h"
-
-#include <Orcinus/WindowContext>
+#include "testrepository.h"
 
 #include <QAction>
 #include <QApplication>
@@ -28,43 +27,6 @@
 
 #include <cerrno>
 #include <csignal>
-
-namespace
-{
-class FakeContext : public Orcinus::WindowContext
-{
-public:
-    QUrl url() const override
-    {
-        return m_url;
-    }
-    void setUrl(const QUrl &url)
-    {
-        m_url = url;
-        Q_EMIT urlChanged(url);
-    }
-    QList<QUrl> selectedItems() const override
-    {
-        return {};
-    }
-    void openUrl(const QUrl &, OpenTarget) override
-    {
-    }
-    void selectItems(const QList<QUrl> &) override
-    {
-    }
-    void refreshItemStates() override
-    {
-    }
-    QWidget *window() const override
-    {
-        return nullptr;
-    }
-
-private:
-    QUrl m_url;
-};
-}
 
 // Fetch, pull and push between throwaway repositories: a bare "remote" and two clones of it.
 class GitOperationsTest : public QObject
@@ -104,13 +66,7 @@ void GitOperationsTest::initTestCase()
     if (QStandardPaths::findExecutable(QStringLiteral("git")).isEmpty()) {
         QSKIP("git is not installed");
     }
-    // No user settings (signing, hooks, pull.rebase) and no network in these tests.
-    qputenv("GIT_CONFIG_GLOBAL", "/dev/null");
-    qputenv("GIT_CONFIG_NOSYSTEM", "1");
-    qputenv("GIT_AUTHOR_NAME", "Test");
-    qputenv("GIT_AUTHOR_EMAIL", "test@example.org");
-    qputenv("GIT_COMMITTER_NAME", "Test");
-    qputenv("GIT_COMMITTER_EMAIL", "test@example.org");
+    isolateGit();
 }
 
 void GitOperationsTest::init()
@@ -292,8 +248,11 @@ void GitOperationsTest::testActionsFollowTheView()
 {
     FakeContext context;
     GitWindowExtension extension(&context);
-    const QList<QAction *> actions = extension.actions();
-    QCOMPARE(actions.size(), 3);
+    QList<QAction *> actions = extension.actions();
+    QCOMPARE(actions.size(), 6);
+    actions.removeIf([](const QAction *action) {
+        return action->isSeparator();
+    });
     const auto enabled = [&actions]() {
         return std::all_of(actions.begin(), actions.end(), [](const QAction *action) {
             return action->isEnabled();
@@ -315,7 +274,7 @@ void GitOperationsTest::testActionsFollowTheView()
 
     // Disabled while a job runs.
     QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
-    actions.at(0)->trigger();
+    actions.at(1)->trigger();
     QVERIFY(disabled());
     QVERIFY(changed.wait(20000));
     QCOMPARE(changed.at(0).at(1).toString(), QStringLiteral("Fetched the remote changes of b."));
@@ -351,7 +310,7 @@ void GitOperationsTest::testPublishBranch()
         }
     });
     QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
-    extension.actions().at(2)->trigger();
+    extension.actions().at(3)->trigger();
     QVERIFY(asked);
     if (publish) {
         QVERIFY(changed.wait(20000));
@@ -414,7 +373,7 @@ void GitOperationsTest::testOperationThroughSymlink()
     plugin.endRetrieval();
 
     QSignalSpy pluginChanged(&plugin, &KVersionControlPlugin::itemVersionsChanged);
-    linkedExtension.actions().at(0)->trigger();
+    linkedExtension.actions().at(1)->trigger();
     QVERIFY(!linkedExtension.actions().at(0)->isEnabled());
     QVERIFY(!directExtension.actions().at(0)->isEnabled());
     QVERIFY(pluginChanged.wait(20000));

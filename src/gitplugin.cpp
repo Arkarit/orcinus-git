@@ -50,6 +50,8 @@ bool GitPlugin::beginRetrieval(const QString &directory)
     m_root = root;
     m_shownRoot = QDir(shownRoot).canonicalPath() == root ? shownRoot : root;
     m_status = status;
+    locker.unlock();
+    GitOperations::instance()->notifyStatusRead(root);
     return true;
 }
 
@@ -74,7 +76,7 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
 {
     Q_UNUSED(items)
     QMutexLocker locker(&m_mutex);
-    m_commitAction->setEnabled(!m_root.isEmpty());
+    m_commitAction->setEnabled(!m_root.isEmpty() && !GitOperations::instance()->isRunning(m_root));
     return {m_commitAction};
 }
 
@@ -105,15 +107,7 @@ void GitPlugin::commit()
         QMutexLocker locker(&m_mutex);
         root = m_root;
     }
-    if (root.isEmpty()) {
-        return;
-    }
-    CommitDialog dialog(root, QApplication::activeWindow());
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    Q_EMIT operationCompletedMessage(i18nc("@info:status", "Committed %1 to %2.", dialog.committedSummary(), QDir(root).dirName()));
-    Q_EMIT itemVersionsChanged();
+    CommitDialog::commitIn(root, QApplication::activeWindow());
 }
 
 #include "moc_gitplugin.cpp"

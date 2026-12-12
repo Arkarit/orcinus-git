@@ -15,7 +15,7 @@
 class QWidget;
 
 /**
- * The fetch, pull and push jobs of the whole process: at most one per working tree, whichever
+ * The jobs (fetch, pull, push, switching the branch) of the whole process: at most one per working tree, whichever
  * window started it. Connects the window plugin with the version control plugins, so that all
  * views that show the working tree are refreshed.
  */
@@ -35,6 +35,12 @@ public:
      */
     GitJob *start(GitJob::Operation operation, const QString &root, const QStringList &extraArguments, QWidget *window);
 
+    /// Tells the views and panels about a change that was not made by a job, e.g. a commit.
+    void notifyChanged(const QString &root, const QString &message);
+
+    /// Is called by the version control plugin, from any thread, see statusRead().
+    void notifyStatusRead(const QString &root);
+
 Q_SIGNALS:
     /// A job was started or has ended.
     void runningChanged(const QString &root);
@@ -44,6 +50,10 @@ Q_SIGNALS:
      * @param message What was done, empty if it did not succeed.
      */
     void repositoryChanged(const QString &root, const QString &message);
+
+    /// A view has read the states of its items again, usually because a file has changed.
+    /// Emitted from a worker thread.
+    void statusRead(const QString &root);
 
 private:
     GitOperations() = default;

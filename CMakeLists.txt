@@ -19,8 +19,8 @@ include(FeatureSummary)
 include(KDEClangFormat)
 include(KDEGitCommitHooks)
 
-find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Widgets Test)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS CoreAddons I18n KIO)
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Concurrent Widgets Test)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS ColorScheme CoreAddons I18n KIO)
 # The Orcinus plugin SDK: Orcinus::DolphinVcs (KVersionControlPlugin, in Orcinus' copy) and
 # Orcinus::Plugins (window plugins). Built against one exact API version while the API is a preview.
 find_package(OrcinusPlugins 0.2 EXACT REQUIRED)

@@ -80,6 +80,10 @@ void GitJob::start()
         title = i18nc("@title job", "Git Push");
         arguments << QStringLiteral("push");
         break;
+    case Operation::SwitchBranch:
+        title = i18nc("@title job", "Git Branch Switch");
+        arguments << QStringLiteral("switch");
+        break;
     }
     arguments << QStringLiteral("--progress") << m_extraArguments;
 
@@ -174,6 +178,11 @@ QString GitJob::successMessage() const
             return i18nc("@info:status %1 is the folder name of a repository", "%1 has nothing to push.", name);
         }
         return i18nc("@info:status %1 is the folder name of a repository", "Pushed %1.", name);
+    case Operation::SwitchBranch:
+        return i18nc("@info:status %1 is the folder name of a repository, %2 a branch",
+                     "%1 is now on the branch %2.",
+                     name,
+                     GitRepository(m_root).currentBranch());
     }
     return QString();
 }

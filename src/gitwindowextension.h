@@ -11,9 +11,14 @@
 
 #include <Orcinus/WindowExtension>
 
+#include <QPointer>
+
+class BranchMenu;
+class GitPanel;
+
 /**
- * The Git menu of one main window: Fetch, Pull and Push for the working tree that the active
- * view shows.
+ * Git in one main window, for the working tree that the active view shows: the Git menu and the
+ * workbench panel.
  */
 class GitWindowExtension : public Orcinus::WindowExtension
 {
@@ -23,6 +28,8 @@ public:
     explicit GitWindowExtension(Orcinus::WindowContext *context);
     ~GitWindowExtension() override;
 
+    QList<Orcinus::PanelInfo> panels() const override;
+    Orcinus::Panel *createPanel(const QString &id) override;
     QList<QAction *> actions() const override;
     QString menuTitle() const override;
 
@@ -33,7 +40,12 @@ private:
     void run(GitJob::Operation operation);
 
     QString m_root; ///< the working tree of the active view, empty outside of one
-    QList<QAction *> m_actions;
+    QString m_shownRoot; ///< the same folder as the view shows it, maybe through a link
+    QList<QAction *> m_actions; ///< without separators
+    QAction *m_separator = nullptr;
+    QAction *m_branchAction = nullptr;
+    std::unique_ptr<BranchMenu> m_branchMenu;
+    QPointer<GitPanel> m_panel;
 };
 
 #endif

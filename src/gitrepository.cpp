@@ -9,6 +9,7 @@
 #include <KLocalizedString>
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QProcess>
 
@@ -17,6 +18,12 @@
 namespace
 {
 constexpr int Timeout = 60 * 1000;
+
+/// A path as git's pathspec, without a meaning for '*' or a leading ':'.
+QString literal(const QString &path)
+{
+    return QStringLiteral(":(literal)") + path;
+}
 
 std::unique_ptr<QProcess> createGit(const QString &workingDirectory)
 {
@@ -72,7 +79,7 @@ QString GitRepository::root() const
     return m_root;
 }
 
-GitRepository::Result GitRepository::run(const QStringList &arguments, const QByteArray &input) const
+GitRepository::Result GitRepository::run(const QStringList &arguments, const QByteArray &input, int timeout) const
 {
     const std::unique_ptr<QProcess> process = createGit(m_root);
     process->setArguments(arguments);
@@ -86,7 +93,7 @@ GitRepository::Result GitRepository::run(const QStringList &arguments, const QBy
         process->write(input);
     }
     process->closeWriteChannel();
-    if (!process->waitForFinished(Timeout)) {
+    if (!process->waitForFinished(timeout)) {
         process->kill();
         process->waitForFinished();
         result.error = i18nc("@info", "Git did not finish in time.");
@@ -107,10 +114,139 @@ GitStatus GitRepository::status(const QString &directory) const
 {
     QStringList arguments{QStringLiteral("status"), QStringLiteral("--porcelain=v2"), QStringLiteral("-z"), QStringLiteral("--ignored")};
     if (!directory.isEmpty()) {
-        arguments << QStringLiteral("--") << directory;
+        arguments << QStringLiteral("--") << literal(directory);
     }
     const Result result = run(arguments);
     return result.ok ? GitStatus::parse(result.output) : GitStatus();
+}
+
+GitStatus GitRepository::changes(NewFolders newFolders) const
+{
+    const Result result = run({QStringLiteral("status"),
+                               QStringLiteral("--porcelain=v2"),
+                               QStringLiteral("-z"),
+                               QStringLiteral("--branch"),
+                               QStringLiteral("--ahead-behind"),
+                               newFolders == NewFolders::WithFiles ? QStringLiteral("--untracked-files=all") : QStringLiteral("--untracked-files=normal")});
+    return result.ok ? GitStatus::parse(result.output) : GitStatus();
+}
+
+QList<GitRepository::Commit> GitRepository::log(int count) const
+{
+    const Result result = run({QStringLiteral("log"),
+                               QStringLiteral("-z"),
+                               QStringLiteral("--no-show-signature"),
+                               QStringLiteral("--no-color"),
+                               QStringLiteral("--max-count=%1").arg(count),
+                               QStringLiteral("--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%s")});
+    QList<Commit> commits;
+    if (!result.ok) {
+        return commits; // no commit yet
+    }
+    const QList<QByteArray> records = result.output.split('\0');
+    for (const QByteArray &record : records) {
+        const QStringList fields = QString::fromUtf8(record).split(QLatin1Char('\x1f'));
+        if (fields.size() >= 6) {
+            commits.append({fields.at(0),
+                            fields.at(1),
+                            fields.at(2),
+                            QDateTime::fromString(fields.at(3), Qt::ISODate),
+                            fields.mid(5).join(QLatin1Char(' ')),
+                            fields.at(4)});
+        }
+    }
+    return commits;
+}
+
+QList<GitRepository::Branch> GitRepository::branches() const
+{
+    const Result result = run({QStringLiteral("for-each-ref"),
+                               QStringLiteral("--sort=-committerdate"),
+                               QStringLiteral("--format=%(HEAD)%1f%(symref)%1f%(refname)"),
+                               QStringLiteral("refs/heads"),
+                               QStringLiteral("refs/remotes")});
+    const QStringList remotes = QString::fromUtf8(run({QStringLiteral("remote")}).output).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    QList<Branch> local;
+    QList<Branch> remote;
+    QStringList localNames;
+    const QStringList lines = QString::fromUtf8(result.output).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &line : lines) {
+        const QStringList fields = line.split(QLatin1Char('\x1f'));
+        if (fields.size() != 3) {
+            continue;
+        }
+        Branch branch;
+        const QString &ref = fields.at(2);
+        if (ref.startsWith(QLatin1String("refs/heads/"))) {
+            branch.name = ref.mid(11);
+            branch.localName = branch.name;
+            branch.current = fields.at(0) == QLatin1String("*");
+            localNames.append(branch.name);
+            local.append(branch);
+        } else if (fields.at(1).isEmpty()) { // not origin/HEAD, which only points to a branch
+            branch.name = ref.mid(13);
+            branch.remote = true;
+            for (const QString &name : remotes) {
+                if (branch.name.startsWith(name + QLatin1Char('/'))) {
+                    branch.localName = branch.name.mid(name.size() + 1);
+                }
+            }
+            if (!branch.localName.isEmpty()) {
+                remote.append(branch);
+            }
+        }
+    }
+    for (const Branch &branch : std::as_const(remote)) {
+        if (!localNames.contains(branch.localName)) {
+            local.append(branch);
+        }
+    }
+    return local;
+}
+
+bool GitRepository::isValidBranchName(const QString &name) const
+{
+    // "@{-1}" and the like are valid for git, but mean another branch.
+    const Result result = run({QStringLiteral("check-ref-format"), QStringLiteral("--branch"), name});
+    return result.ok && QString::fromUtf8(result.output).trimmed() == name;
+}
+
+QString GitRepository::deleteBranch(const QString &name, Deletion deletion) const
+{
+    const Result result =
+        run({QStringLiteral("branch"), deletion == Deletion::Always ? QStringLiteral("-D") : QStringLiteral("-d"), QStringLiteral("--"), name});
+    return result.ok ? QString() : result.error;
+}
+
+QString GitRepository::gitDirectory() const
+{
+    const Result result = run({QStringLiteral("rev-parse"), QStringLiteral("--absolute-git-dir")});
+    return result.ok ? QString::fromUtf8(result.output).chopped(1) : QString();
+}
+
+QString GitRepository::commonDirectory() const
+{
+    const Result result = run({QStringLiteral("rev-parse"), QStringLiteral("--git-common-dir")});
+    return result.ok ? QDir::cleanPath(QDir(m_root).absoluteFilePath(QString::fromUtf8(result.output).chopped(1))) : QString();
+}
+
+GitRepository::Pending GitRepository::pending() const
+{
+    const QDir dir(gitDirectory());
+    // A rebase that stops has a CHERRY_PICK_HEAD as well.
+    if (dir.exists(QStringLiteral("rebase-merge")) || dir.exists(QStringLiteral("rebase-apply"))) {
+        return Pending::Rebase;
+    }
+    if (dir.exists(QStringLiteral("MERGE_HEAD"))) {
+        return Pending::Merge;
+    }
+    if (dir.exists(QStringLiteral("CHERRY_PICK_HEAD"))) {
+        return Pending::CherryPick;
+    }
+    if (dir.exists(QStringLiteral("REVERT_HEAD"))) {
+        return Pending::Revert;
+    }
+    return Pending::None;
 }
 
 QString GitRepository::currentBranch() const
@@ -157,43 +293,110 @@ QString GitRepository::defaultPushRemote() const
     return remotes.contains(origin) ? origin : QString();
 }
 
-QString GitRepository::commit(const QStringList &paths, const QString &message) const
+QString GitRepository::commit(const CommitRequest &request) const
 {
-    if (paths.isEmpty()) {
+    if (request.paths.isEmpty() && !request.wholeIndex && !request.amend) {
         return i18nc("@info", "Nothing was chosen to commit.");
     }
+    // The paths go through stdin, so names with special characters and long lists are no problem.
     const auto pathList = [](const QStringList &list) {
         QByteArray data;
         for (const QString &path : list) {
-            data += path.toUtf8() + '\0';
+            data += literal(path).toUtf8() + '\0';
         }
         return data;
     };
+    const QStringList pathsFromInput{QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")};
+
+    QStringList arguments{QStringLiteral("commit"), QStringLiteral("--cleanup=whitespace"), QStringLiteral("--message=") + request.message};
+    if (request.amend) {
+        arguments << QStringLiteral("--amend");
+    }
+
+    if (request.wholeIndex) {
+        if (!request.paths.isEmpty()) {
+            const Result added = run(QStringList{QStringLiteral("add"), QStringLiteral("--all")} + pathsFromInput, pathList(request.paths));
+            if (!added.ok) {
+                return added.error;
+            }
+        }
+        const Result committed = run(arguments, QByteArray(), -1);
+        return committed.ok ? QString() : committed.error;
+    }
 
     // New files have to be known to git before a commit can name them.
-    QStringList newFiles;
-    const QList<GitStatus::Entry> entries = status().entries();
-    for (const GitStatus::Entry &entry : entries) {
-        if (entry.untracked && paths.contains(entry.path)) {
-            newFiles.append(entry.path);
-        }
-    }
-    if (!newFiles.isEmpty()) {
-        const Result added =
-            run({QStringLiteral("add"), QStringLiteral("--intent-to-add"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")},
-                pathList(newFiles));
+    if (!request.newFiles.isEmpty()) {
+        const Result added = run(QStringList{QStringLiteral("add"), QStringLiteral("--intent-to-add")} + pathsFromInput, pathList(request.newFiles));
         if (!added.ok) {
             return added.error;
         }
     }
-
-    // The paths go through stdin, so names with special characters and long lists are no problem.
-    // With paths, git commits just these (--only), whatever else is staged.
-    const Result committed = run({QStringLiteral("commit"),
-                                  QStringLiteral("--cleanup=strip"),
-                                  QStringLiteral("--message=") + message,
-                                  QStringLiteral("--pathspec-from-file=-"),
-                                  QStringLiteral("--pathspec-file-nul")},
-                                 pathList(paths));
+    // --only: just these paths, whatever else is staged.
+    arguments << QStringLiteral("--only");
+    if (!request.paths.isEmpty()) {
+        arguments << pathsFromInput;
+    }
+    const Result committed = run(arguments, pathList(request.paths), -1);
+    if (!committed.ok && !request.newFiles.isEmpty()) {
+        // As before: not known to git. This does not touch the files themselves.
+        run(QStringList{QStringLiteral("rm"), QStringLiteral("--cached"), QStringLiteral("--force"), QStringLiteral("--quiet")} + pathsFromInput,
+            pathList(request.newFiles));
+    }
     return committed.ok ? QString() : committed.error;
+}
+
+QString GitRepository::lastMessage() const
+{
+    const Result result = run({QStringLiteral("log"), QStringLiteral("-1"), QStringLiteral("--no-show-signature"), QStringLiteral("--format=%B")});
+    return result.ok ? QString::fromUtf8(result.output).trimmed() : QString();
+}
+
+bool GitRepository::isLastCommitPublished() const
+{
+    const Result result = run({QStringLiteral("for-each-ref"), QStringLiteral("--count=1"), QStringLiteral("--contains=HEAD"), QStringLiteral("refs/remotes")});
+    return result.ok && !result.output.trimmed().isEmpty();
+}
+
+QString GitRepository::preparedMessage() const
+{
+    QFile file(gitDirectory() + QLatin1String("/MERGE_MSG"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QString();
+    }
+    // Lines with '#' are comments for the editor, e.g. the list of conflicts.
+    QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    lines.removeIf([](const QString &line) {
+        return line.startsWith(QLatin1Char('#'));
+    });
+    return lines.join(QLatin1Char('\n')).trimmed();
+}
+
+QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
+{
+    QStringList arguments{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"), QStringLiteral("--find-renames")};
+    if (entry.untracked) {
+        // Compared with nothing; git then reports "different" as exit code 1.
+        arguments << QStringLiteral("--no-index") << QStringLiteral("--") << QStringLiteral("/dev/null") << entry.path;
+    } else {
+        if (of == DiffOf::Staged) {
+            arguments << QStringLiteral("--cached");
+        } else if (run({QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), QStringLiteral("HEAD")}).ok) {
+            arguments << QStringLiteral("HEAD");
+        } else {
+            arguments << QStringLiteral("--cached"); // before the first commit
+        }
+        arguments << QStringLiteral("--") << literal(entry.path);
+        if (!entry.originalPath.isEmpty()) {
+            arguments << literal(entry.originalPath);
+        }
+    }
+    const Result result = run(arguments);
+    if (!result.ok && result.output.isEmpty() && !entry.untracked) {
+        return result.error;
+    }
+    constexpr qsizetype MaximumSize = 500 * 1000;
+    if (result.output.size() > MaximumSize) {
+        return QString::fromUtf8(result.output.left(MaximumSize)) + QLatin1String("\n\n") + i18nc("@info", "The rest is not shown.");
+    }
+    return QString::fromUtf8(result.output);
 }

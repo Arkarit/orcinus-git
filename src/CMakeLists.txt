@@ -11,7 +11,10 @@ add_library(orcinusgitcore STATIC
     gitplugin.cpp
     gitwindowextension.cpp
     gitwindowplugin.cpp
+    branchmenu.cpp
     commitdialog.cpp
+    diffhighlighter.cpp
+    gitpanel.cpp
 )
 set_target_properties(orcinusgitcore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(orcinusgitcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -20,7 +23,9 @@ target_compile_definitions(orcinusgitcore PUBLIC ORCINUS_PLUGIN_API_UNSTABLE)
 target_link_libraries(orcinusgitcore PUBLIC
     Orcinus::DolphinVcs
     Orcinus::Plugins
+    Qt6::Concurrent
     Qt6::Widgets
+    KF6::ColorScheme
     KF6::CoreAddons
     KF6::I18n
     KF6::KIOCore

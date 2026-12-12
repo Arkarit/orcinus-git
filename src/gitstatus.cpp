@@ -6,6 +6,8 @@
 
 #include "gitstatus.h"
 
+#include <algorithm>
+
 namespace
 {
 using ItemVersion = KVersionControlPlugin::ItemVersion;
@@ -17,6 +19,7 @@ GitStatus::Entry changedEntry(const QByteArray &xy)
     const char index = xy.size() > 0 ? xy.at(0) : '.';
     const char workTree = xy.size() > 1 ? xy.at(1) : '.';
     entry.staged = index != '.';
+    entry.unstaged = workTree != '.';
     if (workTree == 'D') {
         entry.version = KVersionControlPlugin::MissingVersion;
     } else if (workTree != '.') {
@@ -29,6 +32,31 @@ GitStatus::Entry changedEntry(const QByteArray &xy)
         entry.version = KVersionControlPlugin::LocallyModifiedVersion;
     }
     return entry;
+}
+
+/// "# branch.head main" and its relatives.
+void parseHeader(const QByteArray &record, GitStatus::Branch *branch)
+{
+    const qsizetype space = record.indexOf(' ', 2);
+    if (space < 0) {
+        return;
+    }
+    const QByteArray key = record.mid(2, space - 2);
+    const QByteArray value = record.mid(space + 1);
+    if (key == "branch.oid" && value != "(initial)") {
+        branch->commit = QString::fromLatin1(value);
+    } else if (key == "branch.head" && value != "(detached)") {
+        branch->name = QString::fromUtf8(value);
+    } else if (key == "branch.upstream") {
+        branch->upstream = QString::fromUtf8(value);
+    } else if (key == "branch.ab") { // +1 -2
+        const QList<QByteArray> counts = value.split(' ');
+        if (counts.size() == 2) {
+            branch->upstreamExists = true;
+            branch->ahead = counts.at(0).mid(1).toInt();
+            branch->behind = counts.at(1).mid(1).toInt();
+        }
+    }
 }
 
 /// Rank of a state for a folder: the higher, the more it matters.
@@ -77,7 +105,9 @@ GitStatus GitStatus::parse(const QByteArray &output)
             }
             entry = changedEntry(fields.at(1));
             path = fields.mid(9).join(' ');
-            ++i; // the original path
+            if (++i < records.size()) {
+                entry.originalPath = QString::fromUtf8(records.at(i));
+            }
             break;
         }
         case 'u': { // u XY sub m1 m2 m3 mW h1 h2 h3 path
@@ -87,9 +117,13 @@ GitStatus GitStatus::parse(const QByteArray &output)
             }
             entry.version = KVersionControlPlugin::ConflictingVersion;
             entry.staged = true;
+            entry.unstaged = true;
             path = fields.mid(10).join(' ');
             break;
         }
+        case '#':
+            parseHeader(record, &status.m_branch);
+            continue;
         case '?':
             entry.version = KVersionControlPlugin::UnversionedVersion;
             entry.untracked = true;
@@ -154,6 +188,20 @@ KVersionControlPlugin::ItemVersion GitStatus::versionOf(const QString &path, boo
 QList<GitStatus::Entry> GitStatus::entries() const
 {
     return m_entries.values();
+}
+
+QList<GitStatus::Entry> GitStatus::sortedEntries() const
+{
+    QList<Entry> entries = m_entries.values();
+    std::sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) {
+        return a.path < b.path;
+    });
+    return entries;
+}
+
+GitStatus::Branch GitStatus::branch() const
+{
+    return m_branch;
 }
 
 bool GitStatus::isEmpty() const

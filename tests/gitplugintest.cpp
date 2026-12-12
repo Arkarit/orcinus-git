@@ -5,8 +5,6 @@
  */
 
 #include "gitplugin.h"
-#include "commitdialog.h"
-#include "gitrepository.h"
 #include "gitwindowplugin.h"
 
 #include <orcinus/version.h>
@@ -35,7 +33,6 @@ private Q_SLOTS:
     void testThePluginLoads();
     void testStatesOfItems();
     void testStatesThroughSymlink();
-    void testCommitChosenFiles();
 
 private:
     void git(const QStringList &arguments);
@@ -174,26 +171,6 @@ void GitPluginTest::testStatesThroughSymlink()
     QVERIFY(plugin.beginRetrieval(link + QStringLiteral("/sub")));
     QCOMPARE(plugin.itemVersion(linked(QStringLiteral("sub/inner.txt"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
     plugin.endRetrieval();
-}
-
-void GitPluginTest::testCommitChosenFiles()
-{
-    CommitDialog dialog(m_dir->path());
-    // Changed tracked files are checked, new files are not.
-    QCOMPARE(dialog.checkedPaths(), QStringList({QStringLiteral("modified.txt"), QStringLiteral("staged.txt"), QStringLiteral("sub/inner.txt")}));
-    dialog.setChecked(QStringLiteral("staged.txt"), false);
-    dialog.setChecked(QStringLiteral("new file.txt"), true);
-    dialog.setMessage(QStringLiteral("Change two files"));
-    dialog.accept();
-    QCOMPARE(dialog.result(), int(QDialog::Accepted));
-
-    const GitStatus status = GitRepository(m_dir->path()).status();
-    // Committed: no longer changed.
-    QCOMPARE(status.versionOf(QStringLiteral("modified.txt"), false), KVersionControlPlugin::NormalVersion);
-    QCOMPARE(status.versionOf(QStringLiteral("sub/inner.txt"), false), KVersionControlPlugin::NormalVersion);
-    QCOMPARE(status.versionOf(QStringLiteral("new file.txt"), false), KVersionControlPlugin::NormalVersion);
-    // Not chosen: still staged.
-    QCOMPARE(status.versionOf(QStringLiteral("staged.txt"), false), KVersionControlPlugin::LocallyModifiedVersion);
 }
 
 QTEST_MAIN(GitPluginTest)

@@ -30,6 +30,9 @@ void showError(const GitJob *job, QWidget *window)
     case GitJob::Operation::Push:
         text = i18nc("@info %1 is the folder name of a repository", "Pushing %1 failed.", name);
         break;
+    case GitJob::Operation::SwitchBranch:
+        text = i18nc("@info %1 is the folder name of a repository", "Switching the branch of %1 failed.", name);
+        break;
     }
 
     // Not exec(): the job ends whenever it wants, also while another dialog is open.
@@ -56,6 +59,16 @@ GitOperations *GitOperations::instance()
 bool GitOperations::isRunning(const QString &root) const
 {
     return m_jobs.contains(root);
+}
+
+void GitOperations::notifyChanged(const QString &root, const QString &message)
+{
+    Q_EMIT repositoryChanged(root, message);
+}
+
+void GitOperations::notifyStatusRead(const QString &root)
+{
+    Q_EMIT statusRead(root);
 }
 
 GitJob *GitOperations::start(GitJob::Operation operation, const QString &root, const QStringList &extraArguments, QWidget *window)

@@ -13,7 +13,7 @@
 #include <QProcess>
 
 /**
- * Runs one git command that takes its time (fetch, pull, push) without blocking.
+ * Runs one git command that takes its time (fetch, pull, push, switching the branch) without blocking.
  *
  * Reports git's progress, can be cancelled, and on failure has git's whole output as
  * errorText(): pull reports conflicts on the standard output, everything else on the error
@@ -28,11 +28,13 @@ public:
         Fetch,
         Pull,
         Push,
+        SwitchBranch, ///< also creates one, with --create
     };
 
     /**
      * @param root The root of the working tree.
-     * @param extraArguments Are added to the command, e.g. the remote and the branch to push.
+     * @param extraArguments Are added to the command, e.g. the remote and the branch to push,
+     *        for SwitchBranch the branch as the last one.
      */
     GitJob(Operation operation, const QString &root, const QStringList &extraArguments = {}, QObject *parent = nullptr);
     ~GitJob() override;

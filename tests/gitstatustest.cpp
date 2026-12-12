@@ -16,6 +16,8 @@ private Q_SLOTS:
     void testStatesOfFiles_data();
     void testStatesOfFiles();
     void testFolders();
+    void testStagedAndUnstaged();
+    void testBranch();
 };
 
 namespace
@@ -85,6 +87,38 @@ void GitStatusTest::testFolders()
     QCOMPARE(status.versionOf(QStringLiteral("untouched"), true), KVersionControlPlugin::NormalVersion);
     // A prefix of a name is not a parent folder.
     QCOMPARE(status.versionOf(QStringLiteral("su"), true), KVersionControlPlugin::NormalVersion);
+}
+
+void GitStatusTest::testStagedAndUnstaged()
+{
+    const QList<GitStatus::Entry> entries = GitStatus::parse(sampleOutput()).sortedEntries();
+    QHash<QString, GitStatus::Entry> byPath;
+    for (const GitStatus::Entry &entry : entries) {
+        byPath.insert(entry.path, entry);
+    }
+    QCOMPARE(entries.constFirst().path, QStringLiteral("added.txt"));
+    QVERIFY(byPath[QStringLiteral("both.txt")].staged && byPath[QStringLiteral("both.txt")].unstaged);
+    QVERIFY(byPath[QStringLiteral("staged.txt")].staged && !byPath[QStringLiteral("staged.txt")].unstaged);
+    QVERIFY(!byPath[QStringLiteral("modified.txt")].staged && byPath[QStringLiteral("modified.txt")].unstaged);
+    QCOMPARE(byPath[QStringLiteral("new name.txt")].originalPath, QStringLiteral("old name.txt"));
+}
+
+void GitStatusTest::testBranch()
+{
+    const GitStatus::Branch branch = GitStatus::parse(record("# branch.oid abc") + record("# branch.head main") + record("# branch.upstream origin/main")
+                                                      + record("# branch.ab +2 -13") + sampleOutput())
+                                         .branch();
+    QCOMPARE(branch.name, QStringLiteral("main"));
+    QCOMPARE(branch.commit, QStringLiteral("abc"));
+    QCOMPARE(branch.upstream, QStringLiteral("origin/main"));
+    QVERIFY(branch.upstreamExists);
+    QCOMPARE(branch.ahead, 2);
+    QCOMPARE(branch.behind, 13);
+
+    const GitStatus::Branch detached = GitStatus::parse(record("# branch.oid (initial)") + record("# branch.head (detached)")).branch();
+    QCOMPARE(detached.name, QString());
+    QCOMPARE(detached.commit, QString());
+    QVERIFY(!detached.upstreamExists);
 }
 
 QTEST_GUILESS_MAIN(GitStatusTest)

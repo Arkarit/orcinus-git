@@ -7,44 +7,88 @@
 #ifndef ORCINUSGIT_COMMITDIALOG_H
 #define ORCINUSGIT_COMMITDIALOG_H
 
-#include <QDialog>
-#include <QStringList>
+#include "gitrepository.h"
 
+#include <QDialog>
+#include <QFutureWatcher>
+
+class QCheckBox;
 class QDialogButtonBox;
 class QLabel;
 class QListWidget;
+class QListWidgetItem;
 class QPlainTextEdit;
 
 /**
- * Commits changes of a working tree: the changed files with check boxes (new files unchecked,
- * all others checked), and the message. Commits on accept; an error keeps the dialog open.
+ * Commits changes of a working tree: the changed files with check boxes, the diff of the current
+ * one, and the message.
+ *
+ * What is staged is checked; if nothing is, all changes of files that git knows. A file with
+ * staged and other changes is partially checked: only its staged part is committed. While a merge
+ * is in progress, all that is staged belongs to the commit, and checking a file with conflicts
+ * marks them as resolved.
+ *
+ * Commits on accept, in a worker thread; an error keeps the dialog open.
  */
 class CommitDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    CommitDialog(const QString &root, QWidget *parent = nullptr);
+    explicit CommitDialog(const QString &root, QWidget *parent = nullptr);
+    ~CommitDialog() override;
 
-    /// The paths that are checked, relative to the root.
+    /// Shows the dialog for @p root and tells the views about the commit.
+    static void commitIn(const QString &root, QWidget *parent);
+
+    /// The paths that are checked, also partially, relative to the root.
     QStringList checkedPaths() const;
+    Qt::CheckState checkState(const QString &path) const;
+    void setCheckState(const QString &path, Qt::CheckState state);
     void setMessage(const QString &message);
-    void setChecked(const QString &path, bool checked);
+    QString message() const;
+    void setAmend(bool amend);
 
-    /// A short description of what was committed, e.g. "3 files".
-    QString committedSummary() const;
+    /// @return Whether the commit button is enabled.
+    bool canCommit() const;
+    /// @return Why the commit is not possible or has failed, or an empty string.
+    QString problem() const;
+    QString diffText() const;
+
+    /// A sentence about what was committed.
+    QString summary() const;
 
     void accept() override;
+    void reject() override;
 
 private:
-    void updateCommitButton();
+    QListWidgetItem *itemOf(const QString &path) const;
+    const GitStatus::Entry &entryOf(const QListWidgetItem *item) const;
+    void addFiles();
+    void toggleAmend(bool amend);
+    void update();
+    void updateDiff();
+    void updateMessageHint();
+    void setBusy(bool busy);
+    QString obstacle() const;
+    void committed(const QString &error);
 
-    QString m_root;
+    const GitRepository m_repository;
+    QList<GitStatus::Entry> m_entries; ///< in the order of the list
+    GitRepository::Pending m_pending = GitRepository::Pending::None;
     QListWidget *m_files = nullptr;
+    QPlainTextEdit *m_diff = nullptr;
     QPlainTextEdit *m_message = nullptr;
-    QLabel *m_error = nullptr;
+    QLabel *m_messageHint = nullptr;
+    QCheckBox *m_amend = nullptr;
+    QLabel *m_problem = nullptr;
     QDialogButtonBox *m_buttons = nullptr;
-    int m_committedCount = 0;
+    QString m_error; ///< of the last attempt
+    QString m_messageBeforeAmend;
+    QString m_summary;
+    QFutureWatcher<QString> m_commit;
+    QFutureWatcher<QString> m_diffReader;
+    bool m_diffOutdated = false;
 };
 
 #endif
