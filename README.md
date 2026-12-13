@@ -52,6 +52,14 @@ Then restart Orcinus. The plugin is enabled by default; *Configure Orcinus → P
 When updating from a build before 2026-12-12, delete the old module
 `<plugin dir>/orcinus/vcs/orcinus_git.so`.
 
+### System-wide install (developer helper)
+
+For an Orcinus installed under `/usr` without the SDK, `./global-install-orcinus-git.sh` builds
+in `../build-orcinus-git-system` against the SDK in `ORCINUS_SDK_PREFIX` (default
+`../install-whale`), checks that its plugin API version matches the installed Orcinus, and
+installs with sudo. `./global-uninstall-orcinus-git.sh` removes it again. Both assume
+Debian/Ubuntu on x86_64.
+
 ## License
 
 GPL-2.0-or-later, see `LICENSES/`.
