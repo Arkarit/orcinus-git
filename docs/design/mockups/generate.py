@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Orcinus contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Draws the mockups of the design documents as SVG, each in a light and a dark variant.
+
+Run it without arguments; it writes next to itself. The mockups show layout and wording, not the
+exact look: the real widgets follow the user's style and color scheme.
+"""
+import pathlib
+from xml.sax.saxutils import escape
+
+OUT = pathlib.Path(__file__).resolve().parent
+LIGHT = dict(win="#eff0f1", view="#ffffff", alt="#f7f7f8", line="#bcbebf", text="#232629", dim="#707d8a", sel="#c5e3f6", acc="#3daee9",
+             btn="#fcfcfc", title="#dee0e2", modified="#1d5fbf", added="#8e2fa8", deleted="#a3272f", conflict="#da1e28", renamed="#1d5fbf",
+             plus="#1f7a45", plusbg="#e1f5e8", minus="#a3272f", minusbg="#fbe6e7", hunk="#e6eef7", warn="#fdf0dd", warnline="#f67400")
+DARK = dict(win="#2a2e32", view="#1b1e20", alt="#202428", line="#5a6066", text="#fcfcfc", dim="#a1a9b1", sel="#1f4a63", acc="#3daee9",
+            btn="#31363b", title="#31363b", modified="#6cb2f5", added="#d08be6", deleted="#e8727a", conflict="#ff5c66", renamed="#6cb2f5",
+            plus="#6fdc9a", plusbg="#173526", minus="#f08a91", minusbg="#3d1f22", hunk="#26323d", warn="#453015", warnline="#f67400")
+
+
+class Svg:
+    def __init__(self, width, height, colors):
+        self.w, self.h, self.c, self.parts = width, height, colors, []
+
+    def color(self, name):
+        return self.c.get(name, name)
+
+    def rect(self, x, y, w, h, fill="view", line="line", r=3):
+        stroke = f'stroke="{self.color(line)}"' if line else ""
+        self.parts.append(f'<rect x="{x + .5}" y="{y + .5}" width="{w}" height="{h}" rx="{r}" fill="{self.color(fill)}" {stroke}/>')
+
+    def hline(self, x, y, w, color="line"):
+        self.parts.append(f'<path d="M{x} {y + .5}h{w}" stroke="{self.color(color)}"/>')
+
+    def vline(self, x, y, h, color="line"):
+        self.parts.append(f'<path d="M{x + .5} {y}v{h}" stroke="{self.color(color)}"/>')
+
+    def text(self, x, y, text, color="text", bold=False, anchor="start", size=13, mono=False, strike=False):
+        family = "Hack, monospace" if mono else "Noto Sans, sans-serif"
+        extra = (' font-weight="bold"' if bold else "") + (' text-decoration="line-through"' if strike else "")
+        self.parts.append(f'<text x="{x}" y="{y}" fill="{self.color(color)}" font-family="{family}" font-size="{size}" '
+                          f'text-anchor="{anchor}" xml:space="preserve"{extra}>{escape(text)}</text>')
+
+    def check(self, x, y, state):
+        """state: 0 unchecked, 1 partially, 2 checked"""
+        self.rect(x, y, 14, 14, "acc" if state else "view", "acc" if state else "dim", 2)
+        if state == 2:
+            self.parts.append(f'<path d="M{x + 3.5} {y + 7.5}l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>')
+        elif state == 1:
+            self.parts.append(f'<path d="M{x + 4} {y + 7.5}h7" stroke="#fff" stroke-width="2"/>')
+
+    def button(self, x, y, w, text, menu=False, default=False, h=28):
+        self.rect(x, y, w, h, "btn", "acc" if default else "line")
+        self.text(x + (w - (18 if menu else 0)) / 2, y + h / 2 + 4.5, text, anchor="middle")
+        if menu:
+            self.vline(x + w - 22, y + 4, h - 8)
+            self.arrow(x + w - 11, y + h / 2)
+
+    def arrow(self, x, y):
+        self.parts.append(f'<path d="M{x - 4} {y - 2}l4 4l4-4" fill="none" stroke="{self.color("text")}" stroke-width="1.4"/>')
+
+    def combo(self, x, y, w, text, h=28):
+        self.rect(x, y, w, h, "btn")
+        self.text(x + 9, y + h / 2 + 4.5, text)
+        self.arrow(x + w - 14, y + h / 2)
+
+    def icon(self, x, y, kind="file"):
+        if kind == "folder":
+            self.parts.append(f'<path d="M{x} {y + 2}h6l2 2h6v9h-14z" fill="#3daee9"/>')
+        elif kind == "lock":
+            self.parts.append(f'<path d="M{x + 3} {y + 6}v-2a3 3 0 0 1 6 0v2" fill="none" stroke="{self.color("text")}" stroke-width="1.5"/>'
+                              f'<rect x="{x + 1}" y="{y + 6}" width="10" height="7" rx="1" fill="{self.color("text")}"/>')
+        else:
+            self.parts.append(f'<path d="M{x + 2} {y}h7l3 3v10h-10z" fill="{self.color("view")}" stroke="{self.color("dim")}"/>')
+
+    def window(self, title):
+        self.rect(0, 0, self.w - 1, self.h - 1, "win", "line", 6)
+        self.rect(0, 0, self.w - 1, 30, "title", "line", 6)
+        self.text(self.w / 2, 20, title, anchor="middle")
+        for i, shape in enumerate(("M0 3l4 4l4-4", "M0 7l4-4l4 4", "M0 1l8 8M8 1l-8 8")):
+            self.parts.append(f'<g transform="translate({self.w - 70 + i * 22},10)"><path d="{shape}" fill="none" stroke="{self.color("text")}"/></g>')
+
+    def save(self, name):
+        head = ('<!--\nSPDX-FileCopyrightText: 2026 Orcinus contributors\nSPDX-License-Identifier: GPL-2.0-or-later\n-->\n')
+        (OUT / name).write_text(f'{head}<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" '
+                                f'viewBox="0 0 {self.w} {self.h}">\n' + "\n".join(self.parts) + "\n</svg>\n", encoding="utf8")
+
+
+MODIFIED = [("config/game.ini", ".ini", "Modified", "3", "1", "modified", 2, "10:42"),
+            ("docs/intro.md", ".md", "Renamed", "0", "0", "renamed", 2, "10:40"),
+            ("docs/old.txt", ".txt", "Deleted", "0", "12", "deleted", 2, ""),
+            ("src/enemy.cpp", ".cpp", "Added", "84", "0", "added", 2, "10:31"),
+            ("src/player.cpp", ".cpp", "Modified", "3", "1", "modified", 1, "10:44")]
+NEW = [("art/hero.psd", ".psd", "Unknown", "", "", "text", 0, "10:12"), ("notes.txt", ".txt", "Unknown", "", "", "text", 0, "09:58")]
+
+
+def file_list(s, x, y, w, h, columns, checks, selected, lfs=False):
+    """columns: (title, offset from the left, right-aligned)"""
+    s.rect(x, y, w, h)
+    s.rect(x, y, w, 24, "win")
+    for title, offset, right in columns:
+        s.text(x + offset, y + 17, title, anchor="end" if right else "start", size=12)
+        if offset > 30 and not right:
+            s.vline(x + offset - 8, y, 24)
+    line = y + 24
+    for name, rows in (("Modified Files (5)", MODIFIED), ("Not Versioned Files (2)", NEW)):
+        s.text(x + 8, line + 17, name, "modified", size=12, bold=True)
+        s.hline(x + 160, line + 12, w - 170)
+        line += 24
+        for path, ext, status, plus, minus, color, state, time in rows:
+            if path == selected:
+                s.rect(x + 1, line, w - 2, 22, "sel", None, 0)
+            left = x + 10
+            if checks:
+                s.check(left, line + 4, state)
+                left += 22
+            s.icon(left, line + 4)
+            s.text(left + 20, line + 16, path, color, strike=status == "Deleted")
+            values = {"Extension": ext, "Status": status, "Lines added": plus, "Lines removed": minus, "Added": plus, "Removed": minus,
+                      "Last Modified": time, "LFS": "LFS" if lfs and ext == ".psd" else ""}
+            for title, offset, right in columns[1:]:
+                s.text(x + offset, line + 16, values[title], color, anchor="end" if right else "start")
+            line += 22
+        line += 4
+    return line
+
+
+def overview(c):
+    s = Svg(960, 470, c)
+    s.window("mygame – Working Tree")
+    s.text(16, 54, "Branch:")
+    s.text(68, 54, "main", "modified", bold=True)
+    s.text(112, 54, "↑2 ↓0 origin/main", "dim")
+    s.rect(716, 38, 228, 26)
+    s.text(726, 56, "Filter…", "dim")
+    file_list(s, 16, 72, 928, 286, [("Path", 10, False), ("Extension", 440, False), ("Status", 530, False), ("Lines added", 700, True),
+                                    ("Lines removed", 810, True), ("Last Modified", 832, False)], False, "src/player.cpp")
+    s.check(16, 370, 2)
+    s.text(38, 382, "Show not versioned files")
+    s.check(16, 392, 0)
+    s.text(38, 404, "Show ignored files")
+    s.text(944, 382, "Lines: +90 −14.  Modified 2, added 1, deleted 1, renamed 1, not versioned 2", "dim", anchor="end", size=12)
+    s.button(16, 426, 110, "Refresh")
+    s.button(712, 426, 110, "Commit…", default=True)
+    s.button(834, 426, 110, "Close")
+    # context menu
+    entries = ["Compare with Base", "Show Changes as Unified Diff", None, "Commit…", "Revert…", None, "Show Log", "Open", "Open With…", "Show in View", None,
+               "Copy to Clipboard        ›"]
+    s.rect(250, 158, 230, 270, "btn")
+    y = 164
+    for i, entry in enumerate(entries):
+        if entry is None:
+            s.hline(258, y + 4, 214)
+            y += 9
+        else:
+            s.text(280, y + 18, entry, bold=i == 0)
+            y += 26
+    return s
+
+
+def panel(c):
+    s = Svg(330, 560, c)
+    s.rect(0, 0, 329, 559, "win", "line", 0)
+    s.text(12, 21, "Git", bold=True)
+    s.combo(8, 34, 226, "main", 30)
+    s.text(246, 54, "↑2 ↓0", bold=True)
+    for i, (name, w) in enumerate((("Commit", 84), ("Pull", 62), ("Push", 62), ("Sync", 62))):
+        s.button(8 + [0, 90, 158, 226][i], 72, w if i else 84, name, default=i == 0)
+    s.rect(0, 108, 329, 272, "view", "line", 0)
+    y = 110
+    for name, rows in (("Modified Files (5)", MODIFIED), ("Not Versioned Files (2)", NEW)):
+        s.arrow(13, y + 12)
+        s.text(24, y + 17, name, bold=True, size=12)
+        y += 24
+        for path, ext, status, plus, minus, color, state, time in rows:
+            folder, _, name_only = path.rpartition("/")
+            if path == "src/player.cpp":
+                s.rect(1, y, 327, 22, "sel", None, 0)
+            s.icon(24, y + 4)
+            s.text(44, y + 16, name_only, color, strike=status == "Deleted")
+            s.text(52 + len(name_only) * 7.4, y + 16, folder, "dim", size=12)
+            s.text(320, y + 16, {"Unknown": ""}.get(status, status), color, anchor="end", size=12)
+            y += 22
+        y += 6
+    s.text(12, 402, "Open the overview…", "modified")
+    s.text(318, 402, "+90 −14", "dim", anchor="end", size=12)
+    s.rect(0, 414, 329, 145, "view", "line", 0)
+    for i, (message, who, refs) in enumerate((("Balance the first boss", "10 min", "main"), ("Add the enemy spawner", "2 h", ""),
+                                              ("Fix the jump height", "yesterday", "origin/main"), ("New title screen", "yesterday", ""),
+                                              ("Update the license", "3 days", ""))):
+        y = 434 + i * 25
+        x = 12
+        if refs:
+            w = len(refs) * 7 + 12
+            s.rect(x, y - 13, w, 18, "minusbg" if refs == "main" else "warn", "minus" if refs == "main" else "warnline")
+            s.text(x + 6, y, refs, size=11, bold=refs == "main")
+            x += w + 6
+        s.text(x, y, message, bold=refs == "main", size=12.5)
+        s.text(320, y, who, "dim", anchor="end", size=12)
+    return s
+
+
+def commit_dialog(c, lfs=False):
+    s = Svg(1100, 760, c)
+    s.window("mygame – Commit")
+    s.text(16, 56, "Commit to:")
+    s.text(90, 56, "main", bold=True)
+    s.check(150, 45, 0)
+    s.text(172, 56, "new branch")
+    s.combo(868, 40, 216, "Recent messages", 26)
+    s.rect(16, 74, 1068, 100)
+    s.text(26, 94, "Make the player jump higher", mono=True)
+    s.text(26, 128, "The first level needs it. The debug output stays here for now.", mono=True)
+    s.text(1074, 166, "27/72", "dim", anchor="end", size=12)
+    s.check(16, 186, 0)
+    s.text(38, 198, "Amend last commit")
+    s.hline(16, 214, 1068)
+    top = 226
+    if lfs:
+        s.rect(16, 226, 1068, 54, "warn", "warnline")
+        s.text(30, 249, "art/hero.psd (212 MB) should go to Git LFS, but Git LFS is not set up in this repository.", bold=True)
+        s.text(30, 268, "Without it the file would become a permanent part of the history, and many servers would refuse the push.")
+        s.button(942, 239, 130, "Set Up LFS")
+        top = 292
+    s.text(16, top + 14, "Check:")
+    x = 66
+    for name, on in (("All", 1), ("None", 1), ("Versioned", 1), ("Not versioned", 1), ("Added", 1), ("Deleted", 1), ("Modified", 1)):
+        s.text(x, top + 14, name, "modified" if on else "dim", bold=True)
+        x += len(name) * 8 + 16
+    height = 686 - top - 26
+    global NEW
+    saved = NEW
+    if lfs:
+        NEW = [NEW[0][:6] + (2,) + NEW[0][7:], NEW[1]]
+    columns = [("Path", 10, False), ("Status", 258, False), ("Added", 390, True), ("Removed", 458, True)]
+    if lfs:
+        columns.append(("LFS", 478, False))
+    file_list(s, 16, top + 24, 526, height, columns, True, "art/hero.psd" if lfs else "src/player.cpp", lfs)
+    NEW = saved
+    s.rect(552, top + 24, 532, height)
+    if lfs:
+        s.text(570, top + 54, "art/hero.psd", bold=True)
+        s.text(570, top + 80, "Binary file, 212 MB, not versioned yet")
+        s.text(570, top + 102, "Goes to: Git LFS (rule *.psd in .gitattributes)")
+        s.rect(570, top + 120, 200, 150, "alt")
+        s.text(670, top + 200, "Preview", "dim", anchor="middle")
+    else:
+        s.rect(552, top + 24, 532, 24, "win")
+        s.text(562, top + 41, "src/player.cpp", bold=True, size=12)
+        s.text(1074, top + 41, "1 of 2 changes chosen", "dim", anchor="end", size=12)
+        y = top + 50
+        hunks = ((2, "@@ -12,4 +12,4 @@ void Player::jump()", [(" ", "{"), ("-", "    const float height = 2.0f;"), ("+", "    const float height = 2.6f;"),
+                                                                  (" ", "    m_velocity.y = speedFor(height);"), (" ", "}")]),
+                 (0, "@@ -40,2 +40,4 @@ void Player::update(float delta)", [(" ", "    move(delta);"), ("+", "    qDebug() << \"position\" << m_position;"),
+                                                                           ("+", "    qDebug() << \"velocity\" << m_velocity;"), (" ", "    animate(delta);")]))
+        for state, title, lines in hunks:
+            s.rect(553, y, 530, 24, "hunk", None, 0)
+            s.check(562, y + 5, state)
+            s.text(586, y + 17, title, "text" if state else "dim", mono=True, size=12)
+            y += 24
+            for kind, line in lines:
+                if kind != " " and state:
+                    s.rect(553, y, 530, 20, "plusbg" if kind == "+" else "minusbg", None, 0)
+                color = "dim" if not state else {"+": "plus", "-": "minus"}.get(kind, "text")
+                s.text(586, y + 15, kind + line, color, mono=True, size=12, strike=kind != " " and not state)
+                y += 20
+            y += 10
+        s.text(566, y + 14, "Unchecked changes stay in your file for a later commit.", "dim", size=12)
+    s.check(16, 696, 2)
+    s.text(38, 708, "Show not versioned files")
+    s.text(542, 708, "6 files chosen, 7 in total" if lfs else "5 files chosen, 7 in total", "dim", anchor="end", size=12)
+    s.button(850, 720, 130, "Commit", menu=True, default=True)
+    s.button(990, 720, 94, "Cancel")
+    if not lfs:
+        s.rect(830, 626, 150, 88, "btn")
+        for i, name in enumerate(("Commit", "Commit and Stay", "Commit and Push")):
+            s.text(846, 648 + i * 27, name, bold=i == 0)
+    return s
+
+
+def lfs_menu(c):
+    s = Svg(760, 330, c)
+    s.rect(0, 0, 759, 329, "win", "line", 0)
+    s.text(16, 24, "A file that is not versioned yet", bold=True)
+    s.rect(16, 36, 300, 160, "btn")
+    for i, name in enumerate(("Git Commit…", "Git Add", "Git Ignore", "Git Ignore All *.psd", "Store All *.psd in Git LFS")):
+        s.text(34, 60 + i * 30, name, bold=i == 4)
+    s.text(16, 226, "The last one writes the rule to .gitattributes.", "dim", size=12)
+    s.text(396, 24, "A lockable file", bold=True)
+    s.rect(396, 36, 300, 160, "btn")
+    for i, name in enumerate(("Git Commit…", "Git Revert…", "Show Log", "LFS                              ›")):
+        s.text(414, 60 + i * 30, name, bold=i == 3)
+    s.rect(560, 144, 184, 100, "btn")
+    for i, name in enumerate(("Lock", "Unlock", "Show Locks…")):
+        s.text(576, 168 + i * 30, name, "dim" if i == 1 else "text")
+    s.icon(396, 262, "lock")
+    s.text(416, 273, "art/hero.psd")
+    s.text(516, 273, "locked by Kim since yesterday", "dim")
+    s.text(396, 298, "Before it is locked, git-lfs keeps the file read-only.", "dim", size=12)
+    return s
+
+
+for variant, palette in (("light", LIGHT), ("dark", DARK)):
+    overview(palette).save(f"overview-{variant}.svg")
+    panel(palette).save(f"panel-{variant}.svg")
+    commit_dialog(palette).save(f"commit-{variant}.svg")
+    commit_dialog(palette, lfs=True).save(f"commit-lfs-{variant}.svg")
+    lfs_menu(palette).save(f"lfs-menu-{variant}.svg")

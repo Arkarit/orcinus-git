@@ -1,0 +1,81 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# 3. The commit dialog
+
+## TortoiseGit
+
+![TortoiseGit: the commit dialog](reference/tortoisegit-commit.png)
+
+From top to bottom:
+
+- *Commit to:* the branch, with *new branch* to create one for this commit
+- The message, with the position in the line; recent messages and the file names can be inserted
+- *Amend Last Commit*, *Set author date*, *Set author*, *Add Signed-off-by*
+- *Check:* All, None, Unversioned, Versioned, Added, Deleted, Modified, Files, Submodules
+- The file list with check boxes. Changes are checked, files that are not versioned are not; checking one
+  adds it.
+- *Show Unversioned Files*, *Show Whole Project*, *Message only*, and "n files selected, m files total"
+- *View Patch* opens the diff in a window at the side
+- The main button has a menu: *Commit*, *ReCommit* (the dialog stays open), *Commit & Push*. Ctrl+Enter
+  commits.
+- Afterwards a progress window offers the next step, e.g. *Push*.
+
+**Parts of a file** are awkward: *Restore after commit* keeps a copy of the file, the user removes what
+should not be committed, and the copy comes back after the commit. Since version 2.13 there is also an
+experimental "Staging support" with a separate patch window. Users ask for the way of TortoiseHg
+([#2620](https://gitlab.com/tortoisegit/tortoisegit/-/issues/2620)).
+
+## TortoiseHg
+
+![TortoiseHg: the commit tool](reference/tortoisehg-commit.png)
+
+The diff is part of the window, and each change in it can be taken out of the commit. The file then has
+a special, partial check state. Files on disk are never touched; excluded changes can be struck out.
+
+## Orcinus
+
+TortoiseGit's layout, with TortoiseHg's diff next to the list.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/commit-dark.svg">
+  <img alt="Mockup of the commit dialog: message, file list, diff with a check box per change" src="mockups/commit-light.svg">
+</picture>
+
+- **The message comes first**, as in TortoiseGit. Recent messages are kept per repository.
+- **Opened on files or folders**, only they are checked, but the list shows the whole repository. (TortoiseGit
+  hides the rest; a forgotten file is easier to see this way.)
+- **Commit and Stay** is our name for *ReCommit*, which says little. *Commit and Push* asks to publish the
+  branch if needed.
+- **No progress window.** If hooks take long, the dialog shows it; errors stay in the dialog.
+
+### Choosing single changes
+
+- Each change (hunk) in the diff has a check box, also toggled with Space. The check box of the file is
+  partial when only some are chosen.
+- Changes that are not chosen are dimmed and struck out. They stay in the file for a later commit.
+- As a whole only: added, deleted and renamed files, binary files, LFS files, and the conclusion of a merge.
+- If a part of a file was staged in a terminal, the dialog starts with these changes chosen, where they
+  match whole hunks. Otherwise the file starts completely checked, with a note.
+- Single lines: later, with the same display.
+
+**How it works inside.** The commit is made from an index of its own (`GIT_INDEX_FILE`): it starts as
+`HEAD`, gets the checked files and, for partial files, a patch of the chosen hunks (`git apply --cached`).
+So nothing else that is staged can slip in or stand in the way, and a failing hook leaves everything as it
+was. The files on disk are never written. After a successful commit the real index takes over the
+committed state of exactly these files.
+
+**Tests before it is used:** files without a newline at the end, CRLF, `autocrlf`, other encodings, a file
+changed while the dialog is open, hooks that change files, many hunks.
+
+## Left out
+
+Author and author date, bug tracker fields, spell checker snippets, *Message only*.
+*Add Signed-off-by* can follow; some projects require it.
+
+## Open
+
+- Should *Commit and Push* become the default after it was used once? Proposal: no. The button always
+  commits, because a push cannot be taken back easily.

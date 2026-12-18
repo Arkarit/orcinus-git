@@ -1,0 +1,96 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: CC0-1.0
+-->
+
+# 4. Git LFS
+
+Games have large binary files: textures, models, sound, scenes. Git itself cannot handle them well, so
+such projects use [Git LFS](https://git-lfs.com/): git stores a small text file (the pointer), the content
+goes to a separate storage. **Without LFS that works, the plugin is of no use for these projects.**
+
+## What already works by itself
+
+LFS hooks into git as a filter and as hooks. Everything that goes through `git add`, `git commit`,
+`git switch`, `git pull` and `git push` uses it, also the commit dialog with its ways to commit. This was
+checked with a stand-in filter; it still has to be checked with the real `git-lfs`.
+
+## What goes wrong without support
+
+1. **LFS is not set up, and nobody notices.** If `.gitattributes` says `*.psd filter=lfs`, but the filter is
+   not configured (`git lfs install` never ran), git commits the file in full size, **without an error**. It
+   stays in the history for good, and many servers refuse the push.
+2. **`git-lfs` is not installed, but configured.** Then adding fails with "external filter … failed 127".
+   Correct, but nobody understands it.
+3. **The diff shows the pointer**: changed `oid` and `size` lines instead of "this picture is different".
+   "Lines added 2, removed 2" is wrong as well.
+4. **Pointers instead of content** in the folder, if the repository was cloned without LFS.
+5. **No progress:** `git-lfs` is silent when its output is not a terminal. A push of gigabytes looks stuck.
+
+## TortoiseGit
+
+It leaves the setup and the tracking to the command line, and supports locks:
+
+- *TortoiseGit → LFS → Lock, Unlock, Locks*: the last one lists all locks; unlocking a file of somebody else
+  offers *Force unlock*.
+- A column *LFS Lock Owner* in the file list.
+
+## Orcinus
+
+We take over the locks and add what protects the user.
+
+### Safeguards (first, together with the commit dialog)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/commit-lfs-dark.svg">
+  <img alt="Mockup of the commit dialog: LFS is not set up in the repository" src="mockups/commit-lfs-light.svg">
+</picture>
+
+- **Before a commit** the dialog checks the chosen files (`git check-attr filter`). If one belongs to LFS,
+  but LFS is not set up, the commit is blocked, with the button *Set Up LFS* (`git lfs install --local`). If
+  `git-lfs` is missing, it says which package to install. The same check protects *Git Add*.
+- **A large file without an LFS rule** (from 50 MB; GitHub refuses files over 100 MB): a warning, with the offer
+  to store this type in LFS. This does not block.
+- **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", with a preview for pictures. Line counts
+  stay empty.
+- **Progress** of uploads and downloads in the job list (`GIT_LFS_FORCE_PROGRESS=1`).
+- **Files that are only pointers**: the panel says "12 files are not downloaded" with *Download*
+  (`git lfs pull`).
+
+### Tracking
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/lfs-menu-dark.svg">
+  <img alt="Mockup of the context menus for Git LFS" src="mockups/lfs-menu-light.svg">
+</picture>
+
+- *Store All \*.psd in Git LFS* for files that are not versioned yet: sets LFS up if needed, then
+  `git lfs track`. The change of `.gitattributes` shows up as a change to commit.
+- For a file that is versioned already, the rule holds only from the next change on; the history keeps its
+  size. The dialog says so. Rewriting the history (`git lfs migrate`) stays on the command line.
+
+### Locks
+
+Binary files cannot be merged. Two people working on the same scene means that one loses the work, so teams
+lock such files.
+
+- *LFS → Lock, Unlock, Show Locks…*, as in TortoiseGit. The menu shows up only if LFS is in use.
+- The column *LFS Lock Owner*, and a lock in the panel for files locked by others.
+- Files marked as `lockable` are read-only until they are locked; `git-lfs` does that. When saving fails for
+  this reason the user is in another program, so the menu entry *Lock* has to be easy to find.
+- *Show Locks…* lists file, owner and time; *Force Unlock* asks first and names the owner.
+- Lock information comes from the server (`git lfs locks --verify --json`), in the background. Between two calls
+  and offline, the list shows the last known state (`--cached`).
+- Not every server supports locks. Then the entries are disabled, with the reason as tool tip.
+
+## Tests
+
+- In the test suite: the safeguards and the display, with a stand-in filter, so no `git-lfs` is needed.
+- With the real `git-lfs`, skipped if it is missing: commit, push to and pull from a local folder, a clone that
+  has only pointers, progress.
+- Locks need a server. By hand against a test repository on GitHub or GitLab, or a small local LFS server.
+
+## Open
+
+- The limit for the warning: 50 MB, or a setting? Proposal: fixed at first.
+- Offer rules for a whole engine at once (Unity, Unreal, Godot)? Useful for new projects; later.

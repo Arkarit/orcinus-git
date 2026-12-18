@@ -1,0 +1,29 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330">
+<rect x="0.5" y="0.5" width="759" height="329" rx="0" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="16" y="24" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">A file that is not versioned yet</text>
+<rect x="16.5" y="36.5" width="300" height="160" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="34" y="60" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Commit…</text>
+<text x="34" y="90" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Add</text>
+<text x="34" y="120" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Ignore</text>
+<text x="34" y="150" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Ignore All *.psd</text>
+<text x="34" y="180" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Store All *.psd in Git LFS</text>
+<text x="16" y="226" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">The last one writes the rule to .gitattributes.</text>
+<text x="396" y="24" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">A lockable file</text>
+<rect x="396.5" y="36.5" width="300" height="160" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="414" y="60" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Commit…</text>
+<text x="414" y="90" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Revert…</text>
+<text x="414" y="120" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Show Log</text>
+<text x="414" y="150" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">LFS                              ›</text>
+<rect x="560.5" y="144.5" width="184" height="100" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="576" y="168" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Lock</text>
+<text x="576" y="198" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Unlock</text>
+<text x="576" y="228" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Show Locks…</text>
+<path d="M399 268v-2a3 3 0 0 1 6 0v2" fill="none" stroke="#232629" stroke-width="1.5"/><rect x="397" y="268" width="10" height="7" rx="1" fill="#232629"/>
+<text x="416" y="273" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">art/hero.psd</text>
+<text x="516" y="273" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">locked by Kim since yesterday</text>
+<text x="396" y="298" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Before it is locked, git-lfs keeps the file read-only.</text>
+</svg>

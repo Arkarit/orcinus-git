@@ -6,3 +6,16 @@ version = 1
 path = ["src/*.json", "src/*.json.in"]
 SPDX-FileCopyrightText = "2026 Orcinus contributors"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Pictures from the manuals, to compare with (docs/design).
+[[annotations]]
+path = "docs/design/reference/tortoisegit-*.png"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "TortoiseGit and contributors <https://tortoisegit.org>"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "docs/design/reference/tortoisehg-*.png"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Steve Borho and others <https://tortoisehg.bitbucket.io>"
+SPDX-License-Identifier = "GPL-2.0-only"

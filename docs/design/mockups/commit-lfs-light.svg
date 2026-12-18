@@ -1,0 +1,124 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="760" viewBox="0 0 1100 760">
+<rect x="0.5" y="0.5" width="1099" height="759" rx="6" fill="#eff0f1" stroke="#bcbebf"/>
+<rect x="0.5" y="0.5" width="1099" height="30" rx="6" fill="#dee0e2" stroke="#bcbebf"/>
+<text x="550.0" y="20" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">mygame – Commit</text>
+<g transform="translate(1030,10)"><path d="M0 3l4 4l4-4" fill="none" stroke="#232629"/></g>
+<g transform="translate(1052,10)"><path d="M0 7l4-4l4 4" fill="none" stroke="#232629"/></g>
+<g transform="translate(1074,10)"><path d="M0 1l8 8M8 1l-8 8" fill="none" stroke="#232629"/></g>
+<text x="16" y="56" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Commit to:</text>
+<text x="90" y="56" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">main</text>
+<rect x="150.5" y="45.5" width="14" height="14" rx="2" fill="#ffffff" stroke="#707d8a"/>
+<text x="172" y="56" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">new branch</text>
+<rect x="868.5" y="40.5" width="216" height="26" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="877" y="57.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Recent messages</text>
+<path d="M1066 51.0l4 4l4-4" fill="none" stroke="#232629" stroke-width="1.4"/>
+<rect x="16.5" y="74.5" width="1068" height="100" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<text x="26" y="94" fill="#232629" font-family="Hack, monospace" font-size="13" text-anchor="start" xml:space="preserve">Make the player jump higher</text>
+<text x="26" y="128" fill="#232629" font-family="Hack, monospace" font-size="13" text-anchor="start" xml:space="preserve">The first level needs it. The debug output stays here for now.</text>
+<text x="1074" y="166" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">27/72</text>
+<rect x="16.5" y="186.5" width="14" height="14" rx="2" fill="#ffffff" stroke="#707d8a"/>
+<text x="38" y="198" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Amend last commit</text>
+<path d="M16 214.5h1068" stroke="#bcbebf"/>
+<rect x="16.5" y="226.5" width="1068" height="54" rx="3" fill="#fdf0dd" stroke="#f67400"/>
+<text x="30" y="249" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">art/hero.psd (212 MB) should go to Git LFS, but Git LFS is not set up in this repository.</text>
+<text x="30" y="268" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Without it the file would become a permanent part of the history, and many servers would refuse the push.</text>
+<rect x="942.5" y="239.5" width="130" height="28" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="1007.0" y="257.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Set Up LFS</text>
+<text x="16" y="306" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Check:</text>
+<text x="66" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">All</text>
+<text x="106" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">None</text>
+<text x="154" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Versioned</text>
+<text x="242" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Not versioned</text>
+<text x="362" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Added</text>
+<text x="418" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Deleted</text>
+<text x="490" y="306" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Modified</text>
+<rect x="16.5" y="316.5" width="526" height="368" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<rect x="16.5" y="316.5" width="526" height="24" rx="3" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="26" y="333" fill="#232629" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Path</text>
+<text x="274" y="333" fill="#232629" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Status</text>
+<path d="M266.5 316v24" stroke="#bcbebf"/>
+<text x="406" y="333" fill="#232629" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Added</text>
+<text x="474" y="333" fill="#232629" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Removed</text>
+<text x="494" y="333" fill="#232629" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">LFS</text>
+<path d="M486.5 316v24" stroke="#bcbebf"/>
+<text x="24" y="357" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">Modified Files (5)</text>
+<path d="M176 352.5h356" stroke="#bcbebf"/>
+<rect x="26.5" y="368.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 375.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 368h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="380" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">config/game.ini</text>
+<text x="274" y="380" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Modified</text>
+<text x="406" y="380" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">3</text>
+<text x="474" y="380" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">1</text>
+<text x="494" y="380" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve"></text>
+<rect x="26.5" y="390.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 397.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 390h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="402" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">docs/intro.md</text>
+<text x="274" y="402" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Renamed</text>
+<text x="406" y="402" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<text x="474" y="402" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<text x="494" y="402" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve"></text>
+<rect x="26.5" y="412.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 419.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 412h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="424" fill="#a3272f" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" text-decoration="line-through">docs/old.txt</text>
+<text x="274" y="424" fill="#a3272f" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Deleted</text>
+<text x="406" y="424" fill="#a3272f" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<text x="474" y="424" fill="#a3272f" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">12</text>
+<text x="494" y="424" fill="#a3272f" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve"></text>
+<rect x="26.5" y="434.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 441.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 434h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="446" fill="#8e2fa8" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">src/enemy.cpp</text>
+<text x="274" y="446" fill="#8e2fa8" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Added</text>
+<text x="406" y="446" fill="#8e2fa8" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">84</text>
+<text x="474" y="446" fill="#8e2fa8" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<text x="494" y="446" fill="#8e2fa8" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve"></text>
+<rect x="26.5" y="456.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M30 463.5h7" stroke="#fff" stroke-width="2"/>
+<path d="M50 456h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="468" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">src/player.cpp</text>
+<text x="274" y="468" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Modified</text>
+<text x="406" y="468" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">3</text>
+<text x="474" y="468" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">1</text>
+<text x="494" y="468" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve"></text>
+<text x="24" y="495" fill="#1d5fbf" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">Not Versioned Files (2)</text>
+<path d="M176 490.5h356" stroke="#bcbebf"/>
+<rect x="17.5" y="502.5" width="524" height="22" rx="0" fill="#c5e3f6" />
+<rect x="26.5" y="506.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 513.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 506h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="518" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">art/hero.psd</text>
+<text x="274" y="518" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Unknown</text>
+<text x="406" y="518" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve"></text>
+<text x="474" y="518" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve"></text>
+<text x="494" y="518" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">LFS</text>
+<rect x="26.5" y="528.5" width="14" height="14" rx="2" fill="#ffffff" stroke="#707d8a"/>
+<path d="M50 528h7l3 3v10h-10z" fill="#ffffff" stroke="#707d8a"/>
+<text x="68" y="540" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">notes.txt</text>
+<text x="274" y="540" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Unknown</text>
+<text x="406" y="540" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve"></text>
+<text x="474" y="540" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve"></text>
+<text x="494" y="540" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve"></text>
+<rect x="552.5" y="316.5" width="532" height="368" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<text x="570" y="346" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">art/hero.psd</text>
+<text x="570" y="372" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Binary file, 212 MB, not versioned yet</text>
+<text x="570" y="394" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Goes to: Git LFS (rule *.psd in .gitattributes)</text>
+<rect x="570.5" y="412.5" width="200" height="150" rx="3" fill="#f7f7f8" stroke="#bcbebf"/>
+<text x="670" y="492" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Preview</text>
+<rect x="16.5" y="696.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M19.5 703.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="38" y="708" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Show not versioned files</text>
+<text x="542" y="708" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">6 files chosen, 7 in total</text>
+<rect x="850.5" y="720.5" width="130" height="28" rx="3" fill="#fcfcfc" stroke="#3daee9"/>
+<text x="906.0" y="738.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Commit</text>
+<path d="M958.5 724v20" stroke="#bcbebf"/>
+<path d="M965 732.0l4 4l4-4" fill="none" stroke="#232629" stroke-width="1.4"/>
+<rect x="990.5" y="720.5" width="94" height="28" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="1037.0" y="738.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+</svg>
