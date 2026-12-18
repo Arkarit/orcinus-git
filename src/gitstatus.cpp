@@ -6,6 +6,8 @@
 
 #include "gitstatus.h"
 
+#include <KLocalizedString>
+
 #include <algorithm>
 
 namespace
@@ -20,16 +22,12 @@ GitStatus::Entry changedEntry(const QByteArray &xy)
     const char workTree = xy.size() > 1 ? xy.at(1) : '.';
     entry.staged = index != '.';
     entry.unstaged = workTree != '.';
-    if (workTree == 'D') {
-        entry.version = KVersionControlPlugin::MissingVersion;
-    } else if (workTree != '.') {
-        entry.version = KVersionControlPlugin::LocallyModifiedUnstagedVersion;
-    } else if (index == 'A' || index == 'C') {
-        entry.version = KVersionControlPlugin::AddedVersion;
-    } else if (index == 'D') {
+    if (index == 'D' || workTree == 'D') {
         entry.version = KVersionControlPlugin::RemovedVersion;
+    } else if (index == 'A' || index == 'C' || workTree == 'A') { // the last one: git add --intent-to-add
+        entry.version = KVersionControlPlugin::AddedVersion;
     } else {
-        entry.version = KVersionControlPlugin::LocallyModifiedVersion;
+        entry.version = KVersionControlPlugin::LocallyModifiedUnstagedVersion;
     }
     return entry;
 }
@@ -64,17 +62,34 @@ int folderRank(const GitStatus::Entry &entry)
 {
     switch (entry.version) {
     case KVersionControlPlugin::ConflictingVersion:
-        return 3;
+        return 2;
     case KVersionControlPlugin::IgnoredVersion:
         return 0;
-    case KVersionControlPlugin::LocallyModifiedVersion:
-    case KVersionControlPlugin::AddedVersion:
-    case KVersionControlPlugin::RemovedVersion:
+    default:
         return 1;
-    default: // unstaged changes, missing and new files
-        return 2;
     }
 }
+}
+
+bool GitStatus::Entry::isPartlyStaged() const
+{
+    return staged && unstaged && version == KVersionControlPlugin::LocallyModifiedUnstagedVersion && originalPath.isEmpty();
+}
+
+QString GitStatus::stateText(const Entry &entry)
+{
+    switch (entry.version) {
+    case KVersionControlPlugin::UnversionedVersion:
+        return i18nc("@item:intable git file state", "not added");
+    case KVersionControlPlugin::AddedVersion:
+        return i18nc("@item:intable git file state", "added");
+    case KVersionControlPlugin::RemovedVersion:
+        return i18nc("@item:intable git file state", "deleted");
+    case KVersionControlPlugin::ConflictingVersion:
+        return i18nc("@item:intable git file state", "conflict");
+    default:
+        return entry.originalPath.isEmpty() ? QString() : i18nc("@item:intable git file state", "renamed");
+    }
 }
 
 GitStatus GitStatus::parse(const QByteArray &output)
@@ -172,14 +187,8 @@ KVersionControlPlugin::ItemVersion GitStatus::versionOf(const QString &path, boo
             }
         }
         if (mostImportant && folderRank(*mostImportant) > 0) {
-            switch (folderRank(*mostImportant)) {
-            case 3:
-                return KVersionControlPlugin::ConflictingVersion;
-            case 2:
-                return KVersionControlPlugin::LocallyModifiedUnstagedVersion;
-            default:
-                return KVersionControlPlugin::LocallyModifiedVersion;
-            }
+            return mostImportant->version == KVersionControlPlugin::ConflictingVersion ? KVersionControlPlugin::ConflictingVersion
+                                                                                       : KVersionControlPlugin::LocallyModifiedUnstagedVersion;
         }
     }
     return KVersionControlPlugin::NormalVersion;

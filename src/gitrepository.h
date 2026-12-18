@@ -106,6 +106,17 @@ public:
     /// @return The remote to publish the current branch to, or an empty string if it is not clear.
     QString defaultPushRemote() const;
 
+    /// Makes git know new files, so they belong to the changes. @param paths Files and folders,
+    /// relative to the root. @return An error message, or an empty string on success.
+    QString add(const QStringList &paths) const;
+
+    /// @return The line for .gitignore that matches just @p path (relative to the root; a folder
+    ///         ends with '/').
+    static QString ignorePattern(const QString &path);
+
+    /// Appends lines to the .gitignore of the root, unless they are there. @return As add().
+    QString ignore(const QStringList &patterns) const;
+
     struct CommitRequest {
         QString message;
         QStringList paths; ///< relative to the root; of a renamed file both names

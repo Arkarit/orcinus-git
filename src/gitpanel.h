@@ -17,6 +17,7 @@
 
 class BranchMenu;
 class KDirWatch;
+class NewFileActions;
 class QAction;
 class QLabel;
 class QStackedWidget;
@@ -51,6 +52,9 @@ public:
      * @param shownRoot The same folder as the view shows it, maybe through a symbolic link.
      */
     void setRepository(const QString &root, const QString &shownRoot);
+
+    /// The actions for the chosen files that are not added yet, for the context menu.
+    QList<QAction *> newFileActions() const;
 
 Q_SIGNALS:
     /// The panel shows the current state of the repository.
@@ -91,6 +95,7 @@ private:
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
     QTreeWidget *m_changes = nullptr;
+    NewFileActions *m_newFileActions = nullptr;
     QTreeWidget *m_commits = nullptr;
 };
 

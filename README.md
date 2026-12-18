@@ -14,17 +14,21 @@ for every Orcinus version.
 
 ## What it does
 
-- Shows the git state of files and folders as overlays (modified, staged, new, ignored, conflict…);
+- Shows the git state of files and folders as overlays (changed, added, not added, ignored, conflict…);
   a folder shows the most important change below it.
 - A *Git* menu for the repository of the active view:
   - *Commit…* (also in the context menu): the changed files with check boxes, the diff of each, the
-    message, *Amend*. What is staged is checked; a partially checked file commits only its staged
-    part. It also concludes a merge: check the files whose conflicts you have resolved.
+    message, *Amend*. All changes are checked, files that are not added yet are not; checking one
+    adds it. Git's staging area is not shown; if you staged a part of a file in a terminal, the file
+    is partially checked and only that part is committed. It also concludes a merge: check the files
+    whose conflicts you have resolved.
   - *Fetch*, *Pull* and *Push* run in the background with progress and cancel in the desktop's job
     list; if one fails, a dialog shows git's output. *Push* offers to publish a branch that is not on
     the remote repository yet and never forces. *Pull* merges or rebases as set in git
     (`pull.rebase`, `pull.ff`).
   - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost.
+- *Git Add*, *Git Ignore* and *Git Ignore All \*.type* in the context menu of files that are not
+  added yet, also in the panel. The last two write to the `.gitignore` in the root.
 - A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, the last 20
   commits. Activating a file shows it in the view.
 

@@ -15,6 +15,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QLabel>
 #include <QListWidget>
@@ -28,38 +29,22 @@ namespace
 {
 constexpr int SummaryLength = 72;
 
-QString stateText(const GitStatus::Entry &entry)
-{
-    switch (entry.version) {
-    case KVersionControlPlugin::UnversionedVersion:
-        return i18nc("@item:intable git file state", "new");
-    case KVersionControlPlugin::AddedVersion:
-        return i18nc("@item:intable git file state", "added");
-    case KVersionControlPlugin::RemovedVersion:
-    case KVersionControlPlugin::MissingVersion:
-        return i18nc("@item:intable git file state", "deleted");
-    case KVersionControlPlugin::ConflictingVersion:
-        return i18nc("@item:intable git file state", "conflict");
-    default:
-        break;
-    }
-    if (!entry.originalPath.isEmpty()) {
-        return i18nc("@item:intable git file state", "renamed from %1", entry.originalPath);
-    }
-    if (entry.staged && entry.unstaged) {
-        return i18nc("@item:intable git file state", "partly staged");
-    }
-    return i18nc("@item:intable git file state", "modified");
-}
-
 bool isConflict(const GitStatus::Entry &entry)
 {
     return entry.version == KVersionControlPlugin::ConflictingVersion;
 }
 
-bool isPartlyStaged(const GitStatus::Entry &entry)
+/// Conflicts first, then the changes, then the files not added.
+int rank(const GitStatus::Entry &entry)
 {
-    return entry.staged && entry.unstaged && !isConflict(entry);
+    return isConflict(entry) ? 0 : entry.untracked ? 2 : 1;
+}
+
+QString listText(const GitStatus::Entry &entry)
+{
+    const QString state =
+        entry.originalPath.isEmpty() ? GitStatus::stateText(entry) : i18nc("@item:intable git file state", "renamed from %1", entry.originalPath);
+    return state.isEmpty() ? entry.path : QStringLiteral("%1   (%2)").arg(entry.path, state);
 }
 
 bool hasConflictMarkers(const QString &path)
@@ -93,6 +78,9 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent)
 {
     const GitStatus changes = m_repository.changes(GitRepository::NewFolders::WithFiles);
     m_entries = changes.sortedEntries();
+    std::stable_sort(m_entries.begin(), m_entries.end(), [](const GitStatus::Entry &a, const GitStatus::Entry &b) {
+        return rank(a) < rank(b);
+    });
     m_pending = m_repository.pending();
     const QString branch = changes.branch().name;
     setWindowTitle(i18nc("@title:window", "Git Commit – %1", QDir(root).dirName()));
@@ -211,20 +199,17 @@ void CommitDialog::commitIn(const QString &root, QWidget *parent)
 
 void CommitDialog::addFiles()
 {
-    const bool anyStaged = std::any_of(m_entries.cbegin(), m_entries.cend(), [](const GitStatus::Entry &entry) {
-        return entry.staged;
-    });
     const bool pending = m_pending != GitRepository::Pending::None;
     for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
-        auto *item = new QListWidgetItem(QStringLiteral("%1   (%2)").arg(entry.path, stateText(entry)), m_files);
+        auto *item = new QListWidgetItem(listText(entry), m_files);
         Qt::CheckState state = Qt::Unchecked;
         if (isConflict(entry)) {
             item->setToolTip(i18nc("@info:tooltip", "Check the file when you have resolved its conflicts."));
-        } else if (isPartlyStaged(entry)) {
+        } else if (entry.isPartlyStaged()) {
             state = Qt::PartiallyChecked;
             item->setFlags(item->flags() | Qt::ItemIsUserTristate);
-            item->setToolTip(i18nc("@info:tooltip", "Partially checked: only the staged changes are committed. Checked: all changes of the file."));
-        } else if (entry.staged || (!anyStaged && !pending && !entry.untracked)) {
+            item->setToolTip(i18nc("@info:tooltip", "Partially checked: only the part shown on the right is committed. Checked: all changes of the file."));
+        } else if (entry.staged || (!pending && !entry.untracked)) {
             state = Qt::Checked;
         }
         if (pending && entry.staged && !isConflict(entry)) {
@@ -328,22 +313,36 @@ QString CommitDialog::obstacle() const
     if (m_pending == GitRepository::Pending::Rebase) {
         return i18nc("@info", "A rebase is in progress. Finish it in a terminal (git rebase --continue or --abort).");
     }
-    bool partly = false;
-    bool stagedLeftOut = false;
+    QString fromIndex;
+    QString leftOut;
     for (int i = 0; i < m_files->count(); ++i) {
         const GitStatus::Entry &entry = m_entries.at(i);
         const Qt::CheckState state = m_files->item(i)->checkState();
         if (isConflict(entry) && state == Qt::Unchecked) {
             return i18nc("@info", "Resolve the conflicts first, then check these files.");
         }
-        partly = partly || state == Qt::PartiallyChecked;
-        stagedLeftOut = stagedLeftOut || (entry.staged && state == Qt::Unchecked);
+        if (isFromIndex(entry, state)) {
+            fromIndex = entry.path;
+        }
+        if (entry.staged && state == Qt::Unchecked) {
+            leftOut = entry.path;
+        }
     }
-    if (partly && stagedLeftOut) {
+    if (!fromIndex.isEmpty() && !leftOut.isEmpty()) {
         // Git can commit all that is staged, or whole files.
-        return i18nc("@info", "To commit only the staged part of a file, the other staged files have to be part of the commit as well.");
+        return i18nc("@info", "“%1” can only be committed like this together with “%2”. Check that file as well.", fromIndex, leftOut);
     }
     return QString();
+}
+
+bool CommitDialog::isFromIndex(const GitStatus::Entry &entry, Qt::CheckState state) const
+{
+    if (state == Qt::PartiallyChecked) {
+        return true;
+    }
+    // Removed from git, but still on the disk (git rm --cached): naming the file would add it again.
+    return state == Qt::Checked && entry.staged && entry.version == KVersionControlPlugin::RemovedVersion
+        && QFileInfo::exists(QDir(m_repository.root()).filePath(entry.path));
 }
 
 void CommitDialog::update()
@@ -419,7 +418,7 @@ void CommitDialog::accept()
     int count = 0;
     for (int i = 0; i < m_files->count(); ++i) {
         const Qt::CheckState state = m_files->item(i)->checkState();
-        request.wholeIndex = request.wholeIndex || state == Qt::PartiallyChecked;
+        request.wholeIndex = request.wholeIndex || isFromIndex(m_entries.at(i), state);
         count += state == Qt::Unchecked ? 0 : 1;
     }
     for (int i = 0; i < m_files->count(); ++i) {

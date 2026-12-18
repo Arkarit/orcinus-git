@@ -25,6 +25,16 @@ QString literal(const QString &path)
     return QStringLiteral(":(literal)") + path;
 }
 
+/// For stdin, so names with special characters and long lists are no problem.
+QByteArray pathList(const QStringList &paths)
+{
+    QByteArray data;
+    for (const QString &path : paths) {
+        data += literal(path).toUtf8() + '\0';
+    }
+    return data;
+}
+
 std::unique_ptr<QProcess> createGit(const QString &workingDirectory)
 {
     auto process = std::make_unique<QProcess>();
@@ -293,19 +303,73 @@ QString GitRepository::defaultPushRemote() const
     return remotes.contains(origin) ? origin : QString();
 }
 
+QString GitRepository::add(const QStringList &paths) const
+{
+    const Result result = run({QStringLiteral("add"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")}, pathList(paths));
+    return result.ok ? QString() : result.error;
+}
+
+QString GitRepository::ignorePattern(const QString &path)
+{
+    QString pattern = QStringLiteral("/"); // only in the root, not in every folder
+    for (const QChar c : path) {
+        if (c == QLatin1Char('\\') || c == QLatin1Char('*') || c == QLatin1Char('?') || c == QLatin1Char('[')) {
+            pattern += QLatin1Char('\\');
+        }
+        pattern += c;
+    }
+    if (pattern.endsWith(QLatin1Char(' '))) { // git would drop it
+        pattern.insert(pattern.size() - 1, QLatin1Char('\\'));
+    }
+    return pattern;
+}
+
+QString GitRepository::ignore(const QStringList &patterns) const
+{
+    QFile file(QDir(m_root).filePath(QStringLiteral(".gitignore")));
+    QByteArray content;
+    if (file.exists()) {
+        if (!file.open(QIODevice::ReadOnly)) {
+            return i18nc("@info", "The file .gitignore could not be read: %1", file.errorString());
+        }
+        content = file.readAll();
+        file.close();
+    }
+    const QByteArray lineEnd = content.contains("\r\n") ? QByteArrayLiteral("\r\n") : QByteArrayLiteral("\n");
+    QList<QByteArray> lines = content.split('\n');
+    for (QByteArray &line : lines) {
+        if (line.endsWith('\r')) {
+            line.chop(1);
+        }
+    }
+    QByteArray added;
+    for (const QString &pattern : patterns) {
+        if (pattern.contains(QLatin1Char('\n')) || pattern.contains(QLatin1Char('\r'))) {
+            return i18nc("@info", "Names with line breaks cannot be ignored.");
+        }
+        const QByteArray line = pattern.toUtf8();
+        if (!lines.contains(line)) {
+            lines.append(line);
+            added += line + lineEnd;
+        }
+    }
+    if (added.isEmpty()) {
+        return QString();
+    }
+    if (!content.isEmpty() && !content.endsWith('\n')) {
+        added.prepend(lineEnd);
+    }
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Append) || file.write(added) != added.size() || !file.flush()) {
+        return i18nc("@info", "The file .gitignore could not be written: %1", file.errorString());
+    }
+    return QString();
+}
+
 QString GitRepository::commit(const CommitRequest &request) const
 {
     if (request.paths.isEmpty() && !request.wholeIndex && !request.amend) {
         return i18nc("@info", "Nothing was chosen to commit.");
     }
-    // The paths go through stdin, so names with special characters and long lists are no problem.
-    const auto pathList = [](const QStringList &list) {
-        QByteArray data;
-        for (const QString &path : list) {
-            data += literal(path).toUtf8() + '\0';
-        }
-        return data;
-    };
     const QStringList pathsFromInput{QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")};
 
     QStringList arguments{QStringLiteral("commit"), QStringLiteral("--cleanup=whitespace"), QStringLiteral("--message=") + request.message};
@@ -373,7 +437,13 @@ QString GitRepository::preparedMessage() const
 
 QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
 {
-    QStringList arguments{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"), QStringLiteral("--find-renames")};
+    // Names with umlauts as they are, not as \303\274.
+    QStringList arguments{QStringLiteral("-c"),
+                          QStringLiteral("core.quotePath=false"),
+                          QStringLiteral("diff"),
+                          QStringLiteral("--no-color"),
+                          QStringLiteral("--no-ext-diff"),
+                          QStringLiteral("--find-renames")};
     if (entry.untracked) {
         // Compared with nothing; git then reports "different" as exit code 1.
         arguments << QStringLiteral("--no-index") << QStringLiteral("--") << QStringLiteral("/dev/null") << entry.path;

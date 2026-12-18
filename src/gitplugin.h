@@ -14,6 +14,7 @@
 #include <QMutex>
 #include <QPointer>
 
+class NewFileActions;
 class QAction;
 
 /**
@@ -40,6 +41,8 @@ public:
 
 private:
     void commit();
+    /// @return The path relative to the root, empty for the root itself; null if it is elsewhere.
+    QString relativePath(const KFileItem &item) const;
     void repositoryChanged(const QString &root, const QString &message);
 
     mutable QMutex m_mutex; ///< guards the members below between the worker and the GUI thread
@@ -47,6 +50,7 @@ private:
     QString m_shownRoot; ///< the same folder in the paths of the items, maybe through a link
     GitStatus m_status;
     QPointer<QAction> m_commitAction;
+    NewFileActions *m_newFileActions = nullptr;
 };
 
 #endif

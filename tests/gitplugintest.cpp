@@ -13,9 +13,11 @@
 #include <KPluginFactory>
 #include <KPluginMetaData>
 
+#include <QAction>
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -33,6 +35,7 @@ private Q_SLOTS:
     void testThePluginLoads();
     void testStatesOfItems();
     void testStatesThroughSymlink();
+    void testActionsForNewFiles();
 
 private:
     void git(const QStringList &arguments);
@@ -134,7 +137,7 @@ void GitPluginTest::testStatesOfItems()
     QVERIFY(plugin.beginRetrieval(m_dir->path()));
     QCOMPARE(plugin.itemVersion(item(QStringLiteral("unchanged.txt"))), KVersionControlPlugin::NormalVersion);
     QCOMPARE(plugin.itemVersion(item(QStringLiteral("modified.txt"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
-    QCOMPARE(plugin.itemVersion(item(QStringLiteral("staged.txt"))), KVersionControlPlugin::LocallyModifiedVersion);
+    QCOMPARE(plugin.itemVersion(item(QStringLiteral("staged.txt"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
     QCOMPARE(plugin.itemVersion(item(QStringLiteral("new file.txt"))), KVersionControlPlugin::UnversionedVersion);
     QCOMPARE(plugin.itemVersion(item(QStringLiteral("sub"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
     QCOMPARE(plugin.itemVersion(item(QStringLiteral("build"))), KVersionControlPlugin::IgnoredVersion);
@@ -171,6 +174,38 @@ void GitPluginTest::testStatesThroughSymlink()
     QVERIFY(plugin.beginRetrieval(link + QStringLiteral("/sub")));
     QCOMPARE(plugin.itemVersion(linked(QStringLiteral("sub/inner.txt"))), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
     plugin.endRetrieval();
+}
+
+void GitPluginTest::testActionsForNewFiles()
+{
+    const auto names = [](const QList<QAction *> &actions) {
+        QStringList list;
+        for (const QAction *action : actions) {
+            list.append(action->objectName());
+        }
+        return list.mid(1); // the first one is "Git Commit…"
+    };
+    write(QStringLiteral("new folder/x.txt"));
+    QTemporaryDir elsewhere;
+    const QString link = elsewhere.filePath(QStringLiteral("link"));
+    QVERIFY(QFile::link(m_dir->path(), link));
+    const KFileItem linked(QUrl::fromLocalFile(link + QStringLiteral("/new file.txt")));
+
+    GitPlugin plugin;
+    QVERIFY(plugin.beginRetrieval(m_dir->path()));
+    QCOMPARE(names(plugin.versionControlActions({item(QStringLiteral("modified.txt")), item(QStringLiteral("build"))})), QStringList());
+    QCOMPARE(names(plugin.versionControlActions({item(QStringLiteral("new folder"))})), QStringList({QStringLiteral("gitAdd"), QStringLiteral("gitIgnore")}));
+    plugin.endRetrieval();
+
+    // Also through a symbolic link, and only for the new one of the files.
+    QVERIFY(plugin.beginRetrieval(link));
+    const QList<QAction *> actions = plugin.versionControlActions({linked, KFileItem(QUrl::fromLocalFile(link + QStringLiteral("/modified.txt")))});
+    QCOMPARE(names(actions), QStringList({QStringLiteral("gitAdd"), QStringLiteral("gitIgnore"), QStringLiteral("gitIgnoreType")}));
+    QSignalSpy changed(&plugin, &KVersionControlPlugin::itemVersionsChanged);
+    actions.at(1)->trigger();
+    QVERIFY(changed.wait());
+    QVERIFY(plugin.beginRetrieval(link));
+    QCOMPARE(plugin.itemVersion(linked), KVersionControlPlugin::AddedVersion);
 }
 
 QTEST_MAIN(GitPluginTest)

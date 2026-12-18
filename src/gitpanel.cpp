@@ -8,6 +8,7 @@
 
 #include "branchmenu.h"
 #include "gitoperations.h"
+#include "newfileactions.h"
 
 #include <KDirWatch>
 #include <KFormat>
@@ -20,7 +21,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
 #include <QMimeDatabase>
 #include <QScrollBar>
 #include <QSplitter>
@@ -39,9 +42,8 @@ constexpr int GroupRole = Qt::UserRole + 1;
 
 enum Group {
     Conflicts,
-    Staged,
-    Unstaged,
-    New,
+    Changes,
+    NotAdded,
 };
 
 QString groupTitle(Group group, int count)
@@ -49,12 +51,10 @@ QString groupTitle(Group group, int count)
     switch (group) {
     case Conflicts:
         return i18nc("@title:group Git, with the number of files", "Conflicts (%1)", count);
-    case Staged:
-        return i18nc("@title:group Git, with the number of files", "Staged (%1)", count);
-    case Unstaged:
-        return i18nc("@title:group Git, with the number of files", "Not Staged (%1)", count);
-    case New:
-        return i18nc("@title:group Git, with the number of files", "New (%1)", count);
+    case Changes:
+        return i18nc("@title:group Git, with the number of files", "Changes (%1)", count);
+    case NotAdded:
+        return i18nc("@title:group Git, with the number of files", "Not Added (%1)", count);
     }
     return QString();
 }
@@ -144,6 +144,13 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     auto *splitter = new QSplitter(Qt::Vertical);
     m_changes = createTree(QStringLiteral("gitChanges"));
     m_changes->setRootIsDecorated(true);
+    m_changes->setColumnCount(2); // the path, and what happened to the file unless it is just changed
+    m_changes->header()->setStretchLastSection(false);
+    m_changes->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    m_changes->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    m_changes->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_changes->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_newFileActions = new NewFileActions(this);
     splitter->addWidget(m_changes);
     m_commits = createTree(QStringLiteral("gitCommits"));
     m_commits->setRootIsDecorated(false);
@@ -155,6 +162,12 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     m_widget->addWidget(page);
 
     connect(m_changes, &QTreeWidget::itemActivated, this, &GitPanel::showInView);
+    connect(m_changes, &QTreeWidget::customContextMenuRequested, this, [this](const QPoint &position) {
+        const QList<QAction *> actions = newFileActions();
+        if (!actions.isEmpty()) {
+            QMenu::exec(actions, m_changes->viewport()->mapToGlobal(position), nullptr, m_changes);
+        }
+    });
 
     m_updateTimer.setSingleShot(true);
     m_updateTimer.setInterval(200);
@@ -338,27 +351,19 @@ void GitPanel::showChanges(const GitStatus &status)
     const int currentGroup = current ? current->data(0, GroupRole).toInt() : -1;
     const int scrollPosition = m_changes->verticalScrollBar()->value();
 
-    QList<GitStatus::Entry> groups[New + 1];
+    QList<GitStatus::Entry> groups[NotAdded + 1];
     const QList<GitStatus::Entry> entries = status.sortedEntries();
     for (const GitStatus::Entry &entry : entries) {
         if (entry.version == KVersionControlPlugin::ConflictingVersion) {
             groups[Conflicts].append(entry);
-        } else if (entry.untracked) {
-            groups[New].append(entry);
         } else {
-            // A file can be both: staged, and changed again since.
-            if (entry.staged) {
-                groups[Staged].append(entry);
-            }
-            if (entry.unstaged) {
-                groups[Unstaged].append(entry);
-            }
+            groups[entry.untracked ? NotAdded : Changes].append(entry);
         }
     }
 
     m_changes->clear();
     static const QMimeDatabase mimeDatabase;
-    for (int i = Conflicts; i <= New; ++i) {
+    for (int i = Conflicts; i <= NotAdded; ++i) {
         if (groups[i].isEmpty()) {
             continue;
         }
@@ -367,25 +372,34 @@ void GitPanel::showChanges(const GitStatus &status)
         QFont font = group->font(0);
         font.setBold(true);
         group->setFont(0, font);
+        group->setFirstColumnSpanned(true);
+        if (i == NotAdded) {
+            group->setToolTip(0, i18nc("@info:tooltip", "Git does not know these files yet. Add them, ignore them, or check them when you commit."));
+        }
         for (const GitStatus::Entry &entry : std::as_const(groups[i])) {
             auto *item = new QTreeWidgetItem(group, {entry.path});
             item->setData(0, PathRole, entry.path);
             item->setData(0, GroupRole, i);
             const bool folder = entry.path.endsWith(QLatin1Char('/'));
-            const bool gone = (i == Unstaged && entry.version == KVersionControlPlugin::MissingVersion)
-                || (i == Staged && entry.version == KVersionControlPlugin::RemovedVersion);
             item->setIcon(0,
                           folder ? QIcon::fromTheme(QStringLiteral("folder"))
                                  : QIcon::fromTheme(mimeDatabase.mimeTypeForFile(entry.path, QMimeDatabase::MatchExtension).iconName(),
                                                     QIcon::fromTheme(QStringLiteral("unknown"))));
             QString toolTip = entry.path.toHtmlEscaped();
-            if (gone) {
+            const QString state = GitStatus::stateText(entry);
+            if (i == Changes && !state.isEmpty()) {
+                item->setText(1, state);
+                item->setForeground(1, m_changes->palette().brush(QPalette::PlaceholderText));
+            }
+            if (!entry.originalPath.isEmpty()) {
+                toolTip = i18nc("@info:tooltip Git: the old and the new name of a file", "%1 → %2", entry.originalPath.toHtmlEscaped(), toolTip);
+            } else if (!state.isEmpty()) {
+                toolTip = i18nc("@info:tooltip %1 is a file, %2 its state, e.g. deleted", "%1 (%2)", toolTip, state);
+            }
+            if (entry.version == KVersionControlPlugin::RemovedVersion) {
                 font = item->font(0);
                 font.setStrikeOut(true);
                 item->setFont(0, font);
-                toolTip = i18nc("@info:tooltip %1 is a file", "%1 (deleted)", toolTip);
-            } else if (i == Staged && !entry.originalPath.isEmpty()) {
-                toolTip = i18nc("@info:tooltip Git: the old and the new name of a file", "%1 → %2", entry.originalPath.toHtmlEscaped(), toolTip);
             }
             item->setToolTip(0, toolTip);
             if (entry.path == currentPath && i == currentGroup) {
@@ -423,6 +437,19 @@ void GitPanel::showCommits(const QList<GitRepository::Commit> &commits)
         }
     }
     m_commits->verticalScrollBar()->setValue(scrollPosition);
+}
+
+QList<QAction *> GitPanel::newFileActions() const
+{
+    QStringList paths;
+    const QList<QTreeWidgetItem *> items = m_changes->selectedItems();
+    for (const QTreeWidgetItem *item : items) {
+        const QString path = item->data(0, PathRole).toString();
+        if (!path.isEmpty() && item->data(0, GroupRole).toInt() == NotAdded) {
+            paths.append(path);
+        }
+    }
+    return m_newFileActions->actionsFor(m_root, paths);
 }
 
 void GitPanel::showInView(const QTreeWidgetItem *item)

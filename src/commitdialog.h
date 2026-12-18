@@ -23,10 +23,10 @@ class QPlainTextEdit;
  * Commits changes of a working tree: the changed files with check boxes, the diff of the current
  * one, and the message.
  *
- * What is staged is checked; if nothing is, all changes of files that git knows. A file with
- * staged and other changes is partially checked: only its staged part is committed. While a merge
- * is in progress, all that is staged belongs to the commit, and checking a file with conflicts
- * marks them as resolved.
+ * All changes are checked, files that are not added yet are not; checking one adds it. The user does
+ * not need to know what "staged" means. If only a part of a file was staged in a terminal, the file
+ * is partially checked and just that part is committed. While a merge is in progress, all that is
+ * staged belongs to the commit, and checking a file with conflicts marks them as resolved.
  *
  * Commits on accept, in a worker thread; an error keeps the dialog open.
  */
@@ -71,6 +71,8 @@ private:
     void updateMessageHint();
     void setBusy(bool busy);
     QString obstacle() const;
+    /// @return Whether the chosen state of the file exists only in git's index, not as a file.
+    bool isFromIndex(const GitStatus::Entry &entry, Qt::CheckState state) const;
     void committed(const QString &error);
 
     const GitRepository m_repository;

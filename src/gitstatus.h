@@ -19,6 +19,10 @@
  *
  * Paths are relative to the root of the working tree, with '/' as separator; folders that git
  * reports as a whole (untracked or ignored) end with '/'.
+ *
+ * The states do not tell staged from unstaged changes: the user chooses what to commit in the
+ * commit dialog, not beforehand. A changed file is LocallyModifiedUnstagedVersion, whose icon
+ * differs from the one of an added file. Entries still know what is staged (in a terminal).
  */
 class GitStatus
 {
@@ -32,6 +36,10 @@ public:
         bool unstaged = false; ///< has changes in the working tree that are not in the index
         bool untracked = false;
         QString originalPath; ///< of a renamed or copied file
+
+        /// Whether only a part of the changes is staged, so a commit could take just that part.
+        /// New, renamed and deleted files are always taken as a whole.
+        bool isPartlyStaged() const;
     };
 
     /// The branch, from the headers of `git status --branch`.
@@ -49,10 +57,13 @@ public:
 
     /**
      * @return The state of the item at @p path (relative to the root). A folder that git does not
-     *         report itself shows the most important change below it: a conflict, then unstaged
-     *         changes (including new files), then staged ones; NormalVersion if nothing changed.
+     *         report itself shows the most important change below it: a conflict, then any
+     *         other change (including new files); NormalVersion if nothing changed.
      */
     ItemVersion versionOf(const QString &path, bool isDir) const;
+
+    /// @return The state of @p entry as a word for lists, e.g. "added"; empty if it is just changed.
+    static QString stateText(const Entry &entry);
 
     QList<Entry> entries() const;
     /// The entries in the order of their paths.

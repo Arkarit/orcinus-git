@@ -42,6 +42,9 @@ private Q_SLOTS:
     void testShowInView();
     void testOnlyReadsWhenVisible();
     void testPending();
+    void testStates();
+    void testAdd();
+    void testIgnore();
     void testBranches();
     void testSwitchBranch();
     void testSwitchKeepsLocalChanges();
@@ -128,8 +131,7 @@ void GitPanelTest::testContent()
     panel.setRepository(m_repo->root(), m_repo->root());
     panel.activate();
     QVERIFY(updated.wait());
-    QCOMPARE(changes(&panel),
-             QStringList({QStringLiteral("Staged (1): a.txt"), QStringLiteral("Not Staged (2): a.txt, c.txt"), QStringLiteral("New (1): new/")}));
+    QCOMPARE(changes(&panel), QStringList({QStringLiteral("Changes (2): a.txt, c.txt"), QStringLiteral("Not Added (1): new/")}));
     QCOMPARE(panel.widget()->findChild<QToolButton *>(QStringLiteral("gitBranch"))->text(), QStringLiteral("main"));
     QCOMPARE(panel.widget()->findChild<QLabel *>(QStringLiteral("gitUpstream"))->text(), QStringLiteral("↑1 ↓0"));
     const auto *commits = panel.widget()->findChild<QTreeWidget *>(QStringLiteral("gitCommits"));
@@ -153,7 +155,7 @@ void GitPanelTest::testFollowsTheRepository()
     QVERIFY(updated.wait());
     QCOMPARE(changes(panel.get()), QStringList{QStringLiteral("No changes")});
     context.setUrl(QUrl::fromLocalFile(other.root()));
-    QTRY_COMPARE(changes(panel.get()), QStringList{QStringLiteral("New (1): o.txt")});
+    QTRY_COMPARE(changes(panel.get()), QStringList{QStringLiteral("Not Added (1): o.txt")});
     context.setUrl(QUrl::fromLocalFile(QStringLiteral("/")));
     QCOMPARE(changes(panel.get()), QStringList());
 }
@@ -170,7 +172,7 @@ void GitPanelTest::testUpdatesByItself()
     // Git in a terminal.
     m_repo->write(QStringLiteral("a.txt"), "changed\n");
     m_repo->git("add a.txt");
-    QTRY_COMPARE_WITH_TIMEOUT(changes(&panel), QStringList{QStringLiteral("Staged (1): a.txt")}, 10000);
+    QTRY_COMPARE_WITH_TIMEOUT(changes(&panel), QStringList{QStringLiteral("Changes (1): a.txt")}, 10000);
     m_repo->git("commit -q -m second");
     QTRY_COMPARE_WITH_TIMEOUT(changes(&panel), QStringList{QStringLiteral("No changes")}, 10000);
     QCOMPARE(panel.widget()->findChild<QTreeWidget *>(QStringLiteral("gitCommits"))->topLevelItemCount(), 2);
@@ -182,7 +184,7 @@ void GitPanelTest::testUpdatesByItself()
     GitPlugin plugin;
     QVERIFY(plugin.beginRetrieval(m_repo->root()));
     plugin.endRetrieval();
-    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Not Staged (1): a.txt")});
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Changes (1): a.txt")});
 
     // And then it is quiet: reading the state does not cause another update.
     QTest::qWait(1500);
@@ -282,6 +284,96 @@ void GitPanelTest::testPending()
     const auto *pending = panel.widget()->findChild<QLabel *>(QStringLiteral("gitPending"));
     QVERIFY(!pending->isHidden());
     QVERIFY(pending->text().contains(QLatin1String("merge")));
+}
+
+void GitPanelTest::testStates()
+{
+    m_repo->write(QStringLiteral("c.txt"), "a text long enough to recognize the file\n");
+    m_repo->commitAll("second");
+    m_repo->git("mv c.txt d.txt");
+    m_repo->git("rm -q a.txt");
+    m_repo->write(QStringLiteral("sub/b.txt"), "changed\n");
+    m_repo->write(QStringLiteral("e.txt"), "e\n");
+    m_repo->git("add e.txt");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QVERIFY(updated.wait());
+    QCOMPARE(changes(&panel), QStringList{QStringLiteral("Changes (4): a.txt, d.txt, e.txt, sub/b.txt")});
+    QCOMPARE(find(&panel, QStringLiteral("a.txt"))->text(1), QStringLiteral("deleted"));
+    QVERIFY(find(&panel, QStringLiteral("a.txt"))->font(0).strikeOut());
+    QCOMPARE(find(&panel, QStringLiteral("d.txt"))->text(1), QStringLiteral("renamed"));
+    QVERIFY(find(&panel, QStringLiteral("d.txt"))->toolTip(0).contains(QLatin1String("c.txt")));
+    QCOMPARE(find(&panel, QStringLiteral("e.txt"))->text(1), QStringLiteral("added"));
+    QCOMPARE(find(&panel, QStringLiteral("sub/b.txt"))->text(1), QString());
+}
+
+void GitPanelTest::testAdd()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("new/x.txt"), "x\n");
+    m_repo->write(QStringLiteral(":[y]*.txt"), "y\n");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QVERIFY(updated.wait());
+    find(&panel, QStringLiteral("a.txt"))->setSelected(true);
+    QVERIFY(panel.newFileActions().isEmpty());
+    find(&panel, QStringLiteral("new/"))->setSelected(true);
+    find(&panel, QStringLiteral(":[y]*.txt"))->setSelected(true);
+    const QList<QAction *> actions = panel.newFileActions();
+    QCOMPARE(actions.size(), 2); // not of one type
+    actions.constFirst()->trigger();
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Changes (3): :[y]*.txt, a.txt, new/x.txt")});
+    // The changed file was selected as well, but this is not about it.
+    QVERIFY(m_repo->status().contains(QLatin1String(" M a.txt")));
+}
+
+void GitPanelTest::testIgnore()
+{
+    m_repo->write(QStringLiteral(".gitignore"), "*.o"); // without a line end
+    m_repo->commitAll("second");
+    const QStringList names{QStringLiteral("#1 [x]*?.txt"),
+                            QStringLiteral("!y\\z.txt"),
+                            QStringLiteral("Müller & Söhne"),
+                            QStringLiteral("space at the end "),
+                            QStringLiteral("folder/")};
+    for (const QString &name : names) {
+        m_repo->write(name.endsWith(QLatin1Char('/')) ? name + QStringLiteral("file") : name, "x\n");
+    }
+    m_repo->write(QStringLiteral("sub/folder/file"), "x\n");
+    m_repo->write(QStringLiteral("#1 xx.txt"), "x\n"); // would match an unescaped pattern
+    FakeContext context;
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QVERIFY(updated.wait());
+    for (const QString &name : names) {
+        QVERIFY2(find(&panel, name), qPrintable(name));
+        find(&panel, name)->setSelected(true);
+    }
+    QAction *ignore = panel.newFileActions().at(1);
+    ignore->trigger();
+    QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Changes (1): .gitignore"), QStringLiteral("Not Added (2): #1 xx.txt, sub/folder/")}));
+    QVERIFY(m_repo->read(QStringLiteral(".gitignore")).startsWith("*.o\n/"));
+
+    // All files of the type; a pattern that is there already is not added again.
+    find(&panel, QStringLiteral("#1 xx.txt"))->setSelected(true);
+    find(&panel, QStringLiteral("sub/folder/"))->setSelected(false);
+    QAction *ignoreType = panel.newFileActions().value(2);
+    QVERIFY(ignoreType);
+    QVERIFY(ignoreType->text().contains(QLatin1String("*.txt")));
+    ignoreType->trigger();
+    QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Changes (1): .gitignore"), QStringLiteral("Not Added (1): sub/folder/")}));
+    const QByteArray content = m_repo->read(QStringLiteral(".gitignore"));
+    QVERIFY(content.endsWith("\n*.txt\n"));
+    QCOMPARE(GitRepository(m_repo->root()).ignore({QStringLiteral("*.txt")}), QString());
+    QCOMPARE(m_repo->read(QStringLiteral(".gitignore")), content);
 }
 
 void GitPanelTest::testBranches()

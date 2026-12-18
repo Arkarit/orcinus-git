@@ -25,6 +25,8 @@ private Q_SLOTS:
     void testStagedPartWithAnotherWholeFile();
     void testStagedPartNeedsAllStagedFiles();
     void testWholeOfAPartlyStagedFile();
+    void testAddedFile();
+    void testStoppedTracking();
     void testRename();
     void testDeletedFile();
     void testNamesWithPatterns();
@@ -102,7 +104,7 @@ void CommitDialogTest::testDefaultWithStagedFiles()
     m_repo->write(QStringLiteral("b.txt"), "changed\n");
     m_repo->git("add b.txt");
     CommitDialog dialog(m_repo->root());
-    QCOMPARE(dialog.checkedPaths(), QStringList{QStringLiteral("b.txt")});
+    QCOMPARE(dialog.checkedPaths(), QStringList({QStringLiteral("a.txt"), QStringLiteral("b.txt")}));
 }
 
 void CommitDialogTest::testOtherStagedFilesStayStaged()
@@ -175,6 +177,35 @@ void CommitDialogTest::testWholeOfAPartlyStagedFile()
     dialog.setMessage(QStringLiteral("All of it"));
     QCOMPARE(commit(&dialog), QString());
     QCOMPARE(m_repo->git("show HEAD:a.txt"), QStringLiteral("later"));
+    QCOMPARE(m_repo->status(), QString());
+}
+
+void CommitDialogTest::testAddedFile()
+{
+    // Changed again since it was added: still a whole file.
+    m_repo->write(QStringLiteral("0.txt"), "first\n");
+    m_repo->git("add 0.txt");
+    m_repo->write(QStringLiteral("0.txt"), "second\n");
+    CommitDialog dialog(m_repo->root());
+    QCOMPARE(dialog.checkState(QStringLiteral("0.txt")), Qt::Checked);
+    dialog.setMessage(QStringLiteral("Add"));
+    QCOMPARE(commit(&dialog), QString());
+    QCOMPARE(m_repo->git("show HEAD:0.txt"), QStringLiteral("second"));
+    QCOMPARE(m_repo->status(), QString());
+}
+
+void CommitDialogTest::testStoppedTracking()
+{
+    // The usual way to ignore a file that was committed once: it stays on the disk.
+    m_repo->write(QStringLiteral(".gitignore"), "a.txt\n");
+    m_repo->git("rm -q --cached a.txt");
+    CommitDialog dialog(m_repo->root());
+    QCOMPARE(dialog.checkState(QStringLiteral("a.txt")), Qt::Checked);
+    dialog.setCheckState(QStringLiteral(".gitignore"), Qt::Checked);
+    dialog.setMessage(QStringLiteral("Stop tracking"));
+    QCOMPARE(commit(&dialog), QString());
+    QCOMPARE(lastFiles(), QStringLiteral("A .gitignore,D a.txt"));
+    QVERIFY(QFile::exists(m_repo->path(QStringLiteral("a.txt"))));
     QCOMPARE(m_repo->status(), QString());
 }
 
@@ -340,6 +371,7 @@ void CommitDialogTest::testDiff()
     m_repo->git("add a.txt");
     m_repo->write(QStringLiteral("a.txt"), "staged\n2\n3\n4\n5\n6\n7\n8\nlater\n");
     m_repo->write(QStringLiteral("new.txt"), "brand new\n");
+    m_repo->write(QStringLiteral("Müller.txt"), "umlaut\n");
     CommitDialog dialog(m_repo->root());
     // The staged part, then the whole file.
     QTRY_VERIFY(dialog.diffText().contains(QLatin1String("+staged")));
@@ -349,6 +381,8 @@ void CommitDialogTest::testDiff()
     QVERIFY(dialog.diffText().contains(QLatin1String("+staged")));
     dialog.setCheckState(QStringLiteral("new.txt"), Qt::Checked);
     QTRY_VERIFY(dialog.diffText().contains(QLatin1String("+brand new")));
+    dialog.setCheckState(QStringLiteral("Müller.txt"), Qt::Checked);
+    QTRY_VERIFY(dialog.diffText().contains(QStringLiteral("b/Müller.txt")));
 }
 
 QTEST_MAIN(CommitDialogTest)
