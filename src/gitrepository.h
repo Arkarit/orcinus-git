@@ -32,13 +32,24 @@ public:
         Rebase,
     };
 
+    struct Ref {
+        enum Kind {
+            Current, ///< the current branch, or "HEAD" when detached
+            Local,
+            Remote,
+            Tag,
+        };
+        QString name;
+        Kind kind = Local;
+    };
+
     struct Commit {
         QString hash;
         QString shortHash;
         QString author;
         QDateTime date;
         QString subject;
-        QString refs; ///< branches and tags, e.g. "HEAD -> main, origin/main"
+        QList<Ref> refs;
     };
 
     struct Branch {
@@ -69,8 +80,12 @@ public:
         AsWhole, ///< a folder with only new files is one entry
         WithFiles, ///< each new file is an entry
     };
-    /// @return The changes of the whole working tree, without ignored items, with the branch.
-    GitStatus changes(NewFolders newFolders = NewFolders::AsWhole) const;
+    enum class Ignored {
+        LeftOut,
+        Included,
+    };
+    /// @return The changes of the whole working tree, with the branch.
+    GitStatus changes(NewFolders newFolders = NewFolders::AsWhole, Ignored ignored = Ignored::LeftOut) const;
 
     /// @return The last @p count commits of the current branch, the newest first.
     QList<Commit> log(int count) const;

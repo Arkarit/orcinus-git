@@ -33,6 +33,12 @@ public:
     QList<QAction *> actions() const override;
     QString menuTitle() const override;
 
+    /// Shows a file of the working tree @p shownRoot in the active view and selects it. Of a
+    /// deleted one, the nearest folder that still exists.
+    static void showInView(Orcinus::WindowContext *context, const QString &shownRoot, const QString &path);
+    /// @return The context of the main window @p window, or null.
+    static Orcinus::WindowContext *contextOf(const QWidget *window);
+
 private:
     QAction *createAction(const QString &id, const QString &icon, const QString &text, const QString &toolTip, GitJob::Operation operation);
     void updateRepository();
@@ -43,6 +49,7 @@ private:
     QString m_shownRoot; ///< the same folder as the view shows it, maybe through a link
     QList<QAction *> m_actions; ///< without separators
     QAction *m_separator = nullptr;
+    QAction *m_overviewAction = nullptr;
     QAction *m_branchAction = nullptr;
     std::unique_ptr<BranchMenu> m_branchMenu;
     QPointer<GitPanel> m_panel;

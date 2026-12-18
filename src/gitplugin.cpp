@@ -9,7 +9,9 @@
 #include "commitdialog.h"
 #include "gitoperations.h"
 #include "gitrepository.h"
+#include "gitwindowextension.h"
 #include "newfileactions.h"
+#include "workingtreewindow.h"
 
 #include <KFileItem>
 #include <KLocalizedString>
@@ -24,6 +26,8 @@ GitPlugin::GitPlugin(QObject *parent)
 {
     m_commitAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-commit")), i18nc("@action:inmenu", "Git Commit…"), this);
     connect(m_commitAction, &QAction::triggered, this, &GitPlugin::commit);
+    m_overviewAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@action:inmenu", "Git Check for Modifications…"), this);
+    connect(m_overviewAction, &QAction::triggered, this, &GitPlugin::checkForModifications);
     m_newFileActions = new NewFileActions(this);
     connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, &GitPlugin::repositoryChanged);
 }
@@ -97,8 +101,9 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
     if (rootChosen) {
         m_chosen.clear(); // all of it
     }
+    m_overviewAction->setEnabled(!m_root.isEmpty());
     m_commitAction->setEnabled(!m_root.isEmpty() && !GitOperations::instance()->isRunning(m_root));
-    return QList<QAction *>{m_commitAction} + m_newFileActions->actionsFor(m_root, newFiles);
+    return QList<QAction *>{m_commitAction, m_overviewAction} + m_newFileActions->actionsFor(m_root, newFiles);
 }
 
 QList<QAction *> GitPlugin::outOfVersionControlActions(const KFileItemList &items) const
@@ -119,6 +124,18 @@ void GitPlugin::repositoryChanged(const QString &root, const QString &message)
         Q_EMIT operationCompletedMessage(message);
     }
     Q_EMIT itemVersionsChanged();
+}
+
+void GitPlugin::checkForModifications()
+{
+    QString root;
+    QStringList chosen;
+    {
+        QMutexLocker locker(&m_mutex);
+        root = m_root;
+        chosen = m_chosen;
+    }
+    WorkingTreeWindow::open(root, chosen, GitWindowExtension::contextOf(QApplication::activeWindow()));
 }
 
 void GitPlugin::commit()

@@ -48,7 +48,6 @@ private:
 void GitFileListTest::initTestCase()
 {
     isolateGit();
-    QStandardPaths::setTestModeEnabled(true);
 }
 
 void GitFileListTest::init()

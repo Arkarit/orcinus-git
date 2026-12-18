@@ -9,7 +9,6 @@
 #include "testrepository.h"
 
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QTest>
 
 class CommitDialogTest : public QObject
@@ -54,7 +53,6 @@ private:
 void CommitDialogTest::initTestCase()
 {
     isolateGit();
-    QStandardPaths::setTestModeEnabled(true);
 }
 
 void CommitDialogTest::init()

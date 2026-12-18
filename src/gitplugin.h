@@ -41,6 +41,7 @@ public:
 
 private:
     void commit();
+    void checkForModifications();
     /// @return The path relative to the root, empty for the root itself; null if it is elsewhere.
     QString relativePath(const KFileItem &item) const;
     void repositoryChanged(const QString &root, const QString &message);
@@ -51,6 +52,7 @@ private:
     GitStatus m_status;
     mutable QStringList m_chosen; ///< what the context menu was opened for, relative to the root
     QPointer<QAction> m_commitAction;
+    QPointer<QAction> m_overviewAction;
     NewFileActions *m_newFileActions = nullptr;
 };
 

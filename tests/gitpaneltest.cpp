@@ -22,7 +22,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
-#include <QStandardPaths>
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
@@ -66,7 +65,6 @@ private:
 void GitPanelTest::initTestCase()
 {
     isolateGit();
-    QStandardPaths::setTestModeEnabled(true);
 }
 
 void GitPanelTest::init()

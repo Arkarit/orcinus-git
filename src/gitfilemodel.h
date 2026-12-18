@@ -37,6 +37,7 @@ public:
         ConflictGroup,
         ChangeGroup,
         NewGroup,
+        IgnoredGroup,
         GroupCount,
     };
     enum Role {
@@ -54,6 +55,9 @@ public:
 
     void setFiles(const QString &root, const QList<GitStatus::Entry> &files);
     void setLineCounts(const QHash<QString, GitRepository::LineCount> &counts);
+
+    /// @return The lines of all files; unknown ones do not count.
+    GitRepository::LineCount totalLines() const;
 
     /// @return The entry of a file, null for a group.
     const GitStatus::Entry *entry(const QModelIndex &index) const;

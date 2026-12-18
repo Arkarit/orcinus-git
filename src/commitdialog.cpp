@@ -210,12 +210,9 @@ void CommitDialog::setUpFile(const GitStatus::Entry &entry, const QStringList &c
         // Opened for some files or folders: the others are there, but not checked.
         bool isChosen = false;
         bool isNamed = false;
-        for (QString path : chosen) {
+        for (const QString &path : chosen) {
             isNamed = isNamed || path == entry.path;
-            if (!path.endsWith(QLatin1Char('/'))) {
-                path += QLatin1Char('/');
-            }
-            isChosen = isChosen || isNamed || entry.path.startsWith(path);
+            isChosen = isChosen || GitStatus::isBelow(entry.path, path);
         }
         if (!isChosen) {
             state = Qt::Unchecked;

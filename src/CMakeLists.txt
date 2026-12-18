@@ -19,6 +19,9 @@ add_library(orcinusgitcore STATIC
     gitfilemodel.cpp
     gitfilelist.cpp
     diffviewer.cpp
+    repositorymonitor.cpp
+    commitlist.cpp
+    workingtreewindow.cpp
 )
 set_target_properties(orcinusgitcore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(orcinusgitcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

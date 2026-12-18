@@ -45,6 +45,13 @@ menu (*Git Check for Modifications…*).
 
 Left out: *Save unified diff* (patches are not in scope). *Stash* comes with section 7.
 
-## Open
+## Decided
 
-- Does the panel need the last commits once the log exists? Proposal: yes, but it can be collapsed.
+- The panel keeps the last commits; they can be collapsed, and it remembers that.
+- One window per repository: opening it again brings it to the front, for the folder chosen now.
+
+## State
+
+Done (2026-12-18): the panel with its new look, and the window *Working Tree*, from the panel, the *Git* menu and the
+context menu. Different from the mockup: the window opens with a button next to the line counts, and *Fetch* takes the place
+of *Sync* until section 6. To come: the double click on a commit (section 8), *Stash* (section 7).

@@ -43,6 +43,11 @@ public:
      * @param root The working tree as git reports it.
      */
     void setFiles(const QString &root, const QList<GitStatus::Entry> &files);
+    /// Shows only the files whose path contains @p text.
+    void setFilter(const QString &text);
+    /// The lines are counted also when no column shows them.
+    void setLinesCounted(bool counted);
+    GitRepository::LineCount totalLines() const;
     /// Shows nothing, e.g. until the files are read.
     void clear();
 
@@ -67,6 +72,8 @@ public:
 
 Q_SIGNALS:
     void currentPathChanged();
+    /// The changed lines were counted, some time after setFiles().
+    void lineCountsChanged();
     void commitRequested(const QStringList &paths);
     void showInViewRequested(const QString &path);
 
@@ -82,6 +89,8 @@ private:
     QModelIndex proxyIndexOf(const QString &path) const;
     QString fullPath(const QString &path) const;
     void setUpHeader();
+    /// Groups that are new to the view, also after filtering, are not expanded by themselves.
+    void setUpGroups();
     void showHeaderMenu(const QPoint &position);
     void saveHeader() const;
     void readLineCounts();
@@ -94,6 +103,8 @@ private:
     QSortFilterProxyModel *m_proxy = nullptr;
     NewFileActions *m_newFileActions = nullptr;
     QString m_root;
+    QSet<int> m_collapsed; ///< groups the user closed
+    bool m_linesCounted = false;
     bool m_filled = false;
     bool m_commitOffered = false;
     bool m_showInViewOffered = false;

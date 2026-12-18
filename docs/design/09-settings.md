@@ -24,7 +24,7 @@ Where git has a setting of its own, we use that one instead of a second one, and
 | Columns and sorting, per list | as TortoiseGit | works, right click on the header |
 | Action of a double click | compare with base | fixed |
 | Colors of the states | from the color scheme | fixed |
-| Last commits in the panel | shown, 20 | fixed |
+| Last commits in the panel | shown, 20 | can be collapsed; the number is fixed |
 | Fetch from time to time | off | section 6 |
 
 ## Commit
@@ -32,7 +32,7 @@ Where git has a setting of its own, we use that one instead of a second one, and
 | Setting | Default | Now |
 |---|---|---|
 | Opened for some files: show all changes, or only these | all | fixed |
-| Show not versioned files | on | fixed |
+| Show not versioned files | on | fixed; in the window *Working Tree* a check box |
 | Length of the summary line for the hint | 72 | fixed |
 | Number of recent messages that are kept | 25 | section 3 |
 | Action of the main button | Commit | section 3 |

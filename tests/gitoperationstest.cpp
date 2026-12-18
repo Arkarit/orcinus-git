@@ -249,7 +249,7 @@ void GitOperationsTest::testActionsFollowTheView()
     FakeContext context;
     GitWindowExtension extension(&context);
     QList<QAction *> actions = extension.actions();
-    QCOMPARE(actions.size(), 6);
+    QCOMPARE(actions.size(), 7);
     actions.removeIf([](const QAction *action) {
         return action->isSeparator();
     });
@@ -274,8 +274,16 @@ void GitOperationsTest::testActionsFollowTheView()
 
     // Disabled while a job runs.
     QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
-    actions.at(1)->trigger();
+    QAction *fetch = actions.at(1);
+    const auto overview = std::find_if(actions.begin(), actions.end(), [](const QAction *action) {
+        return action->objectName() == QLatin1String("overview");
+    });
+    QVERIFY(overview != actions.end());
+    const QAction *const overviewAction = *overview;
+    actions.erase(overview);
+    fetch->trigger();
     QVERIFY(disabled());
+    QVERIFY(overviewAction->isEnabled()); // it only looks
     QVERIFY(changed.wait(20000));
     QCOMPARE(changed.at(0).at(1).toString(), QStringLiteral("Fetched the remote changes of b."));
     QVERIFY(enabled());

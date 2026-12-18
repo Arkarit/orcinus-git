@@ -8,13 +8,12 @@
 
 #include "diffviewer.h"
 #include "newfileactions.h"
+#include "state.h"
 
-#include <KConfigGroup>
 #include <KIO/ApplicationLauncherJob>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/OpenUrlJob>
 #include <KLocalizedString>
-#include <KSharedConfig>
 
 #include <QApplication>
 #include <QClipboard>
@@ -41,6 +40,21 @@ public:
     using QSortFilterProxyModel::QSortFilterProxyModel;
 
 protected:
+    bool filterAcceptsRow(int row, const QModelIndex &parent) const override
+    {
+        if (parent.isValid()) {
+            return QSortFilterProxyModel::filterAcceptsRow(row, parent);
+        }
+        // A group as long as one of its files is shown.
+        const QModelIndex group = sourceModel()->index(row, 0, parent);
+        for (int i = 0; i < sourceModel()->rowCount(group); ++i) {
+            if (QSortFilterProxyModel::filterAcceptsRow(i, group)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override
     {
         if (!left.parent().isValid()) {
@@ -122,7 +136,7 @@ protected:
 
 KConfigGroup headerConfig()
 {
-    return KSharedConfig::openStateConfig(QStringLiteral("orcinus-gitstaterc"))->group(QStringLiteral("File Lists"));
+    return stateGroup(QStringLiteral("File Lists"));
 }
 }
 
@@ -142,12 +156,29 @@ GitFileList::GitFileList(Form form, const QString &name, QWidget *parent)
     setSelectionMode(QAbstractItemView::ExtendedSelection);
     setTextElideMode(Qt::ElideMiddle);
     setUpHeader();
+    m_proxy->setFilterKeyColumn(GitFileModel::PathColumn);
+    m_proxy->setFilterCaseSensitivity(Qt::CaseInsensitive);
+    const auto rememberGroup = [this](const QModelIndex &index, bool collapsed) {
+        const int group = index.data(GitFileModel::GroupRole).toInt();
+        if (!m_updating && collapsed) {
+            m_collapsed.insert(group);
+        } else if (!m_updating) {
+            m_collapsed.remove(group);
+        }
+    };
+    connect(this, &QTreeView::collapsed, this, [rememberGroup](const QModelIndex &index) {
+        rememberGroup(index, true);
+    });
+    connect(this, &QTreeView::expanded, this, [rememberGroup](const QModelIndex &index) {
+        rememberGroup(index, false);
+    });
 
     connect(&m_lineReader, &QFutureWatcher<QHash<QString, GitRepository::LineCount>>::finished, this, [this]() {
         if (m_linesOutdated) {
             readLineCounts();
         } else {
             m_model->setLineCounts(m_lineReader.result());
+            Q_EMIT lineCountsChanged();
         }
     });
 }
@@ -242,13 +273,6 @@ GitFileModel *GitFileList::files() const
 
 void GitFileList::setFiles(const QString &root, const QList<GitStatus::Entry> &files)
 {
-    QSet<int> collapsed;
-    for (int row = 0; row < m_proxy->rowCount(); ++row) {
-        const QModelIndex group = m_proxy->index(row, 0);
-        if (!isExpanded(group)) {
-            collapsed.insert(group.data(GitFileModel::GroupRole).toInt());
-        }
-    }
     const QStringList selected = selectedPaths();
     const QString current = currentPath();
     const int scrollPosition = verticalScrollBar()->value();
@@ -257,11 +281,7 @@ void GitFileList::setFiles(const QString &root, const QList<GitStatus::Entry> &f
     m_root = root;
     m_filled = true;
     m_model->setFiles(root, files);
-    for (int row = 0; row < m_proxy->rowCount(); ++row) {
-        const QModelIndex group = m_proxy->index(row, 0);
-        setFirstColumnSpanned(row, QModelIndex(), true);
-        setExpanded(group, !collapsed.contains(group.data(GitFileModel::GroupRole).toInt()));
-    }
+    setUpGroups();
     const QModelIndex currentIndex = proxyIndexOf(current);
     if (currentIndex.isValid()) {
         selectionModel()->setCurrentIndex(currentIndex, QItemSelectionModel::NoUpdate);
@@ -276,6 +296,33 @@ void GitFileList::setFiles(const QString &root, const QList<GitStatus::Entry> &f
     readLineCounts();
 }
 
+void GitFileList::setUpGroups()
+{
+    const bool updating = std::exchange(m_updating, true);
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        const QModelIndex group = m_proxy->index(row, 0);
+        setFirstColumnSpanned(row, QModelIndex(), true);
+        setExpanded(group, !m_collapsed.contains(group.data(GitFileModel::GroupRole).toInt()));
+    }
+    m_updating = updating;
+}
+
+void GitFileList::setFilter(const QString &text)
+{
+    m_proxy->setFilterFixedString(text);
+    setUpGroups();
+}
+
+void GitFileList::setLinesCounted(bool counted)
+{
+    m_linesCounted = counted;
+}
+
+GitRepository::LineCount GitFileList::totalLines() const
+{
+    return m_model->totalLines();
+}
+
 void GitFileList::clear()
 {
     m_updating = true;
@@ -287,8 +334,12 @@ void GitFileList::clear()
 
 void GitFileList::readLineCounts()
 {
-    if (m_form == Form::Compact || m_model->rowCount() == 0
-        || (header()->isSectionHidden(GitFileModel::AddedColumn) && header()->isSectionHidden(GitFileModel::RemovedColumn))) {
+    const bool shown = !header()->isSectionHidden(GitFileModel::AddedColumn) || !header()->isSectionHidden(GitFileModel::RemovedColumn);
+    if (m_model->rowCount() == 0) {
+        Q_EMIT lineCountsChanged();
+        return;
+    }
+    if (!shown && !m_linesCounted) {
         return;
     }
     // After the list is shown: git has to compare the content of all files.
@@ -361,10 +412,12 @@ void GitFileList::currentChanged(const QModelIndex &current, const QModelIndex &
 void GitFileList::paintEvent(QPaintEvent *event)
 {
     QTreeView::paintEvent(event);
-    if (m_filled && m_model->rowCount() == 0) {
+    if (m_filled && m_proxy->rowCount() == 0) {
         QPainter painter(viewport());
         painter.setPen(palette().color(QPalette::PlaceholderText));
-        painter.drawText(viewport()->rect().adjusted(8, 8, -8, -8), Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, i18nc("@info Git", "No changes"));
+        painter.drawText(viewport()->rect().adjusted(8, 8, -8, -8),
+                         Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                         m_model->rowCount() == 0 ? i18nc("@info Git", "No changes") : i18nc("@info", "No matches"));
     }
 }
 
@@ -429,7 +482,7 @@ void GitFileList::compareWithBase(const QString &path)
     if (!entry) {
         return;
     }
-    if (entry->untracked) {
+    if (entry->untracked || entry->version == KVersionControlPlugin::IgnoredVersion) {
         open(path, false); // nothing to compare with
     } else {
         DiffViewer::compareWithBase(m_root, *entry, window());
@@ -470,9 +523,12 @@ void GitFileList::fillContextMenu(QMenu *menu)
     }
     QList<GitStatus::Entry> versioned;
     QStringList newFiles;
+    bool ignored = false;
     for (const QString &path : paths) {
         const GitStatus::Entry *entry = m_model->entry(m_model->indexOf(path));
-        if (entry->untracked) {
+        if (entry->version == KVersionControlPlugin::IgnoredVersion) {
+            ignored = true;
+        } else if (entry->untracked) {
             newFiles.append(path);
         } else {
             versioned.append(*entry);
@@ -486,7 +542,7 @@ void GitFileList::fillContextMenu(QMenu *menu)
         return action;
     };
 
-    if (!versioned.isEmpty() && newFiles.isEmpty()) {
+    if (!versioned.isEmpty() && newFiles.isEmpty() && !ignored) {
         if (single) {
             QAction *compare = add("compare", QStringLiteral("vcs-diff"), i18nc("@action:inmenu Git", "Compare with Base"));
             connect(compare, &QAction::triggered, this, [this, first]() {
@@ -502,12 +558,12 @@ void GitFileList::fillContextMenu(QMenu *menu)
                 });
         menu->addSeparator();
     }
-    if (m_commitOffered) {
+    if (m_commitOffered && !ignored) {
         connect(add("commit", QStringLiteral("vcs-commit"), i18nc("@action:inmenu Git", "Commit…")), &QAction::triggered, this, [this, paths]() {
             Q_EMIT commitRequested(paths);
         });
     }
-    if (versioned.isEmpty()) {
+    if (versioned.isEmpty() && !ignored) {
         menu->addActions(m_newFileActions->actionsFor(m_root, newFiles));
     }
     menu->addSeparator();

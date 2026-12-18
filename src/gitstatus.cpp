@@ -76,6 +76,24 @@ bool GitStatus::Entry::isPartlyStaged() const
     return staged && unstaged && version == KVersionControlPlugin::LocallyModifiedUnstagedVersion && originalPath.isEmpty();
 }
 
+QString GitStatus::Branch::shownName() const
+{
+    return name.isEmpty() ? i18nc("@info Git: HEAD is not on a branch, %1 is a commit", "Detached at %1", commit.left(8)) : name;
+}
+
+QString GitStatus::Branch::aheadBehind() const
+{
+    return QStringLiteral("↑%1 ↓%2").arg(ahead).arg(behind);
+}
+
+bool GitStatus::isBelow(const QString &path, const QString &folder)
+{
+    if (path == folder) {
+        return true;
+    }
+    return path.startsWith(folder.endsWith(QLatin1Char('/')) ? folder : folder + QLatin1Char('/'));
+}
+
 QString GitStatus::stateText(const Entry &entry)
 {
     switch (entry.version) {
@@ -87,6 +105,8 @@ QString GitStatus::stateText(const Entry &entry)
         return i18nc("@item:intable git file state", "Deleted");
     case KVersionControlPlugin::ConflictingVersion:
         return i18nc("@item:intable git file state", "Conflict");
+    case KVersionControlPlugin::IgnoredVersion:
+        return i18nc("@item:intable git file state", "Ignored");
     default:
         return entry.originalPath.isEmpty() ? i18nc("@item:intable git file state", "Modified") : i18nc("@item:intable git file state", "Renamed");
     }

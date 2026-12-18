@@ -27,6 +27,8 @@ QString groupTitle(GitFileModel::Group group, int count)
         return i18nc("@title:group Git, with the number of files", "Modified Files (%1)", count);
     case GitFileModel::NewGroup:
         return i18nc("@title:group Git, with the number of files", "Not Versioned Files (%1)", count);
+    case GitFileModel::IgnoredGroup:
+        return i18nc("@title:group Git, with the number of files", "Ignored Files (%1)", count);
     case GitFileModel::GroupCount:
         break;
     }
@@ -38,6 +40,9 @@ GitFileModel::Group groupOf(const GitStatus::Entry &entry)
     if (entry.version == KVersionControlPlugin::ConflictingVersion) {
         return GitFileModel::ConflictGroup;
     }
+    if (entry.version == KVersionControlPlugin::IgnoredVersion) {
+        return GitFileModel::IgnoredGroup;
+    }
     return entry.untracked ? GitFileModel::NewGroup : GitFileModel::ChangeGroup;
 }
 
@@ -48,6 +53,8 @@ QVariant colorOf(const GitStatus::Entry &entry)
     switch (entry.version) {
     case KVersionControlPlugin::UnversionedVersion:
         return QVariant();
+    case KVersionControlPlugin::IgnoredVersion:
+        return scheme.foreground(KColorScheme::InactiveText);
     case KVersionControlPlugin::AddedVersion:
         return scheme.foreground(KColorScheme::VisitedText);
     case KVersionControlPlugin::RemovedVersion:
@@ -121,6 +128,18 @@ void GitFileModel::setLineCounts(const QHash<QString, GitRepository::LineCount> 
         const QModelIndex parent = index(int(row), 0);
         Q_EMIT dataChanged(index(0, AddedColumn, parent), index(int(group.files.size()) - 1, RemovedColumn, parent));
     }
+}
+
+GitRepository::LineCount GitFileModel::totalLines() const
+{
+    GitRepository::LineCount total{0, 0};
+    for (const GroupFiles &group : m_groups) {
+        for (const File &file : group.files) {
+            total.added += qMax(0, file.lines.added);
+            total.removed += qMax(0, file.lines.removed);
+        }
+    }
+    return total;
 }
 
 const GitFileModel::File *GitFileModel::file(const QModelIndex &index) const

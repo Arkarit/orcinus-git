@@ -29,6 +29,41 @@ QByteArray pathList(const QStringList &paths)
     return data;
 }
 
+/// Of "%D" with full names, e.g. "HEAD -> refs/heads/main, tag: refs/tags/v1, refs/remotes/origin/main".
+QList<GitRepository::Ref> parseRefs(const QString &text)
+{
+    using Ref = GitRepository::Ref;
+    QList<Ref> refs;
+    const QStringList names = text.split(QLatin1String(", "), Qt::SkipEmptyParts);
+    for (QString name : names) {
+        Ref::Kind kind = Ref::Local;
+        if (name.startsWith(QLatin1String("HEAD -> "))) {
+            kind = Ref::Current;
+            name.remove(0, 8);
+        } else if (name == QLatin1String("HEAD")) {
+            kind = Ref::Current;
+        } else if (name.startsWith(QLatin1String("tag: "))) {
+            kind = Ref::Tag;
+            name.remove(0, 5);
+        }
+        if (name.startsWith(QLatin1String("refs/remotes/"))) {
+            if (name.endsWith(QLatin1String("/HEAD"))) {
+                continue; // only points to a branch
+            }
+            kind = Ref::Remote;
+            name.remove(0, 13);
+        } else if (name.startsWith(QLatin1String("refs/heads/"))) {
+            name.remove(0, 11);
+        } else if (name.startsWith(QLatin1String("refs/tags/"))) {
+            name.remove(0, 10);
+        } else if (kind != Ref::Current) {
+            continue; // the stash and the like
+        }
+        refs.append({name, kind});
+    }
+    return refs;
+}
+
 std::unique_ptr<QProcess> createGit(const QString &workingDirectory)
 {
     auto process = std::make_unique<QProcess>();
@@ -124,14 +159,15 @@ GitStatus GitRepository::status(const QString &directory) const
     return result.ok ? GitStatus::parse(result.output) : GitStatus();
 }
 
-GitStatus GitRepository::changes(NewFolders newFolders) const
+GitStatus GitRepository::changes(NewFolders newFolders, Ignored ignored) const
 {
     const Result result = run({QStringLiteral("status"),
                                QStringLiteral("--porcelain=v2"),
                                QStringLiteral("-z"),
                                QStringLiteral("--branch"),
                                QStringLiteral("--ahead-behind"),
-                               newFolders == NewFolders::WithFiles ? QStringLiteral("--untracked-files=all") : QStringLiteral("--untracked-files=normal")});
+                               newFolders == NewFolders::WithFiles ? QStringLiteral("--untracked-files=all") : QStringLiteral("--untracked-files=normal"),
+                               ignored == Ignored::Included ? QStringLiteral("--ignored=traditional") : QStringLiteral("--ignored=no")});
     return result.ok ? GitStatus::parse(result.output) : GitStatus();
 }
 
@@ -141,6 +177,7 @@ QList<GitRepository::Commit> GitRepository::log(int count) const
                                QStringLiteral("-z"),
                                QStringLiteral("--no-show-signature"),
                                QStringLiteral("--no-color"),
+                               QStringLiteral("--decorate=full"),
                                QStringLiteral("--max-count=%1").arg(count),
                                QStringLiteral("--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%s")});
     QList<Commit> commits;
@@ -156,7 +193,7 @@ QList<GitRepository::Commit> GitRepository::log(int count) const
                             fields.at(2),
                             QDateTime::fromString(fields.at(3), Qt::ISODate),
                             fields.mid(5).join(QLatin1Char(' ')),
-                            fields.at(4)});
+                            parseRefs(fields.at(4))});
         }
     }
     return commits;

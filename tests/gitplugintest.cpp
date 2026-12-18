@@ -183,7 +183,7 @@ void GitPluginTest::testActionsForNewFiles()
         for (const QAction *action : actions) {
             list.append(action->objectName());
         }
-        return list.mid(1); // the first one is "Git Commit…"
+        return list.mid(2); // the first ones are "Git Commit…" and "Git Check for Modifications…"
     };
     write(QStringLiteral("new folder/x.txt"));
     QTemporaryDir elsewhere;
@@ -202,7 +202,7 @@ void GitPluginTest::testActionsForNewFiles()
     const QList<QAction *> actions = plugin.versionControlActions({linked, KFileItem(QUrl::fromLocalFile(link + QStringLiteral("/modified.txt")))});
     QCOMPARE(names(actions), QStringList({QStringLiteral("gitAdd"), QStringLiteral("gitIgnore"), QStringLiteral("gitIgnoreType")}));
     QSignalSpy changed(&plugin, &KVersionControlPlugin::itemVersionsChanged);
-    actions.at(1)->trigger();
+    actions.at(2)->trigger();
     QVERIFY(changed.wait());
     QVERIFY(plugin.beginRetrieval(link));
     QCOMPARE(plugin.itemVersion(linked), KVersionControlPlugin::AddedVersion);

@@ -12,6 +12,8 @@
 #include "gitpanel.h"
 #include "gitrepository.h"
 
+#include "workingtreewindow.h"
+
 #include <KLocalizedString>
 
 #include <Orcinus/PanelInfo>
@@ -19,13 +21,24 @@
 
 #include <QAction>
 #include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 #include <QMessageBox>
 #include <QPushButton>
 
+namespace
+{
+QList<GitWindowExtension *> &extensions()
+{
+    static QList<GitWindowExtension *> list;
+    return list;
+}
+}
+
 GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     : Orcinus::WindowExtension(context)
 {
+    extensions().append(this);
     m_actions = {
         createAction(QStringLiteral("fetch"),
                      QStringLiteral("cloud-download"),
@@ -52,6 +65,12 @@ GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     m_actions.prepend(commit);
     m_separator = new QAction(this);
     m_separator->setSeparator(true);
+    m_overviewAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@action:inmenu Git", "Check for &Modifications…"), this);
+    m_overviewAction->setObjectName(QStringLiteral("overview"));
+    m_overviewAction->setToolTip(i18nc("@info:tooltip", "Show the changes of the repository in a window of their own"));
+    connect(m_overviewAction, &QAction::triggered, this, [this]() {
+        WorkingTreeWindow::open(m_root, {}, this->context());
+    });
     m_branchMenu = std::make_unique<BranchMenu>(context->window());
     m_branchAction = m_branchMenu->menuAction();
     m_branchAction->setObjectName(QStringLiteral("branches"));
@@ -60,7 +79,37 @@ GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     updateRepository();
 }
 
-GitWindowExtension::~GitWindowExtension() = default;
+GitWindowExtension::~GitWindowExtension()
+{
+    extensions().removeAll(this);
+}
+
+Orcinus::WindowContext *GitWindowExtension::contextOf(const QWidget *window)
+{
+    for (const GitWindowExtension *extension : std::as_const(extensions())) {
+        if (window && extension->context()->window() == window) {
+            return extension->context();
+        }
+    }
+    return nullptr;
+}
+
+void GitWindowExtension::showInView(Orcinus::WindowContext *context, const QString &shownRoot, const QString &path)
+{
+    const QString file = QDir::cleanPath(shownRoot + QLatin1Char('/') + path);
+    // The folder of a deleted file may be gone as well.
+    QString folder = QFileInfo(file).path();
+    while (folder.size() > shownRoot.size() && !QFileInfo::exists(folder)) {
+        folder = QFileInfo(folder).path();
+    }
+    const QUrl folderUrl = QUrl::fromLocalFile(folder);
+    if (!context->url().matches(folderUrl, QUrl::StripTrailingSlash)) {
+        context->openUrl(folderUrl);
+    }
+    if (QFileInfo::exists(file) || QFileInfo(file).isSymLink()) {
+        context->selectItems({QUrl::fromLocalFile(file)});
+    }
+}
 
 QList<Orcinus::PanelInfo> GitWindowExtension::panels() const
 {
@@ -72,14 +121,16 @@ Orcinus::Panel *GitWindowExtension::createPanel(const QString &id)
     if (id != QLatin1String("workbench")) {
         return nullptr;
     }
-    m_panel = new GitPanel(context(), m_actions);
+    // In the order in which they are needed; the menu has fetch before pull.
+    const QList<QAction *> actions{m_actions.at(0), m_actions.at(2), m_actions.at(3), m_actions.at(1)};
+    m_panel = new GitPanel(context(), actions);
     m_panel->setRepository(m_root, m_shownRoot);
     return m_panel;
 }
 
 QList<QAction *> GitWindowExtension::actions() const
 {
-    return m_actions + QList<QAction *>{m_separator, m_branchAction};
+    return m_actions + QList<QAction *>{m_separator, m_overviewAction, m_branchAction};
 }
 
 QString GitWindowExtension::menuTitle() const
@@ -118,6 +169,7 @@ void GitWindowExtension::updateActions()
         action->setEnabled(enabled);
     }
     m_branchAction->setEnabled(enabled);
+    m_overviewAction->setEnabled(!m_root.isEmpty());
 }
 
 void GitWindowExtension::run(GitJob::Operation operation)

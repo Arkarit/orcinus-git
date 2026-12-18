@@ -50,6 +50,9 @@ public:
         bool upstreamExists = false; ///< false if the upstream branch was deleted
         int ahead = 0;
         int behind = 0;
+
+        QString shownName() const; ///< the name, or the commit when detached
+        QString aheadBehind() const; ///< the commits to push and to pull, e.g. "↑2 ↓0"
     };
 
     /// Parses the output of `git status --porcelain=v2 -z`, also with --ignored and --branch.
@@ -64,6 +67,9 @@ public:
 
     /// @return The state of @p entry as a word for lists, e.g. "Added", as TortoiseGit names it.
     static QString stateText(const Entry &entry);
+
+    /// @return Whether @p path is @p folder or below it; both relative to the root, with or without '/' at the end.
+    static bool isBelow(const QString &path, const QString &folder);
 
     QList<Entry> entries() const;
     /// The entries in the order of their paths.

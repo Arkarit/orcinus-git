@@ -29,9 +29,11 @@ for every Orcinus version.
   - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost.
 - *Git Add*, *Git Ignore* and *Git Ignore All \*.type* in the context menu of files that are not
   added yet, also in the panel. The last two write to the `.gitignore` in the root.
-- A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, the last 20
-  commits. A double click compares a file with the last commit, in the diff program
-  set in git or an installed one (Kompare, Meld, KDiff3); the context menu has more.
+- A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, and the last 20
+  commits with their branches and tags. A double click compares a file with the last commit, in the diff
+  program set in git or an installed one (Kompare, Meld, KDiff3); the context menu has more.
+- *Check for Modifications…* (*Git* menu, context menu, panel): the same files in a window of their own,
+  with more columns, a filter, and optionally the ignored files.
 
 Not included yet: settings, resolving conflicts, continuing a rebase, stashes, tags.
 

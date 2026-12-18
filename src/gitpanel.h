@@ -7,7 +7,7 @@
 #ifndef ORCINUSGIT_GITPANEL_H
 #define ORCINUSGIT_GITPANEL_H
 
-#include "gitrepository.h"
+#include "repositorymonitor.h"
 
 #include <Orcinus/Panel>
 
@@ -17,12 +17,12 @@
 
 class BranchMenu;
 class KDirWatch;
+class CommitList;
 class GitFileList;
 class QAction;
 class QLabel;
 class QStackedWidget;
 class QToolButton;
-class QTreeWidget;
 
 namespace Orcinus
 {
@@ -57,32 +57,12 @@ Q_SIGNALS:
     void updated();
 
 private:
-    struct Data {
-        QString root;
-        GitStatus status;
-        QList<GitRepository::Commit> commits;
-        GitRepository::Pending pending = GitRepository::Pending::None;
-        QString gitDirectory;
-        QString commonDirectory;
-    };
-    static Data read(const QString &root);
-
-    void scheduleUpdate();
-    void startUpdate();
-    void show(const Data &data);
-    void showCommits(const QList<GitRepository::Commit> &commits);
-    void watch(const Data &data);
-    void showInView(const QString &path);
+    void show(const RepositoryMonitor::Data &data);
+    void setCommitsShown(bool shown);
 
     Orcinus::WindowContext *const m_context;
-    QString m_root;
     QString m_shownRoot;
-    bool m_active = false;
-    bool m_updateAgain = false; ///< something changed while the worker was reading
-    QTimer m_updateTimer;
-    QFutureWatcher<Data> m_reader;
-    std::unique_ptr<KDirWatch> m_watch;
-    QString m_watched; ///< the root the watch is for
+    RepositoryMonitor m_monitor;
 
     QPointer<QStackedWidget> m_widget;
     BranchMenu *m_branchMenu = nullptr;
@@ -90,7 +70,9 @@ private:
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
     GitFileList *m_changes = nullptr;
-    QTreeWidget *m_commits = nullptr;
+    QLabel *m_lines = nullptr;
+    QToolButton *m_commitsToggle = nullptr;
+    CommitList *m_commits = nullptr;
 };
 
 #endif
