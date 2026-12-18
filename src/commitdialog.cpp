@@ -7,6 +7,7 @@
 #include "commitdialog.h"
 
 #include "diffhighlighter.h"
+#include "gitfilelist.h"
 #include "gitoperations.h"
 
 #include <KLocalizedString>
@@ -18,7 +19,6 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QLabel>
-#include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSplitter>
@@ -32,19 +32,6 @@ constexpr int SummaryLength = 72;
 bool isConflict(const GitStatus::Entry &entry)
 {
     return entry.version == KVersionControlPlugin::ConflictingVersion;
-}
-
-/// Conflicts first, then the changes, then the files not added.
-int rank(const GitStatus::Entry &entry)
-{
-    return isConflict(entry) ? 0 : entry.untracked ? 2 : 1;
-}
-
-QString listText(const GitStatus::Entry &entry)
-{
-    const QString state =
-        entry.originalPath.isEmpty() ? GitStatus::stateText(entry) : i18nc("@item:intable git file state", "renamed from %1", entry.originalPath);
-    return state.isEmpty() ? entry.path : QStringLiteral("%1   (%2)").arg(entry.path, state);
 }
 
 bool hasConflictMarkers(const QString &path)
@@ -72,15 +59,11 @@ QLabel *createPlainLabel(const QString &objectName)
 }
 }
 
-CommitDialog::CommitDialog(const QString &root, QWidget *parent)
+CommitDialog::CommitDialog(const QString &root, QWidget *parent, const QStringList &paths)
     : QDialog(parent)
     , m_repository(root)
 {
     const GitStatus changes = m_repository.changes(GitRepository::NewFolders::WithFiles);
-    m_entries = changes.sortedEntries();
-    std::stable_sort(m_entries.begin(), m_entries.end(), [](const GitStatus::Entry &a, const GitStatus::Entry &b) {
-        return rank(a) < rank(b);
-    });
     m_pending = m_repository.pending();
     const QString branch = changes.branch().name;
     setWindowTitle(i18nc("@title:window", "Git Commit – %1", QDir(root).dirName()));
@@ -93,9 +76,9 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent)
     splitter->setChildrenCollapsible(false);
     auto *changesSplitter = new QSplitter(Qt::Horizontal);
     changesSplitter->setChildrenCollapsible(false);
-    m_files = new QListWidget;
-    m_files->setObjectName(QStringLiteral("gitCommitFiles"));
-    m_files->setTextElideMode(Qt::ElideMiddle);
+    m_files = new GitFileList(GitFileList::Form::Full, QStringLiteral("gitCommitFiles"));
+    m_files->setCheckable(true);
+    m_files->setColumnShownByDefault(GitFileModel::ExtensionColumn, false); // the list is narrow
     changesSplitter->addWidget(m_files);
     m_diff = new QPlainTextEdit;
     m_diff->setObjectName(QStringLiteral("gitCommitDiff"));
@@ -105,8 +88,8 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent)
     m_diff->setPlaceholderText(i18nc("@info:placeholder", "Choose a file to see its changes."));
     new DiffHighlighter(m_diff->document());
     changesSplitter->addWidget(m_diff);
-    changesSplitter->setStretchFactor(0, 2);
-    changesSplitter->setStretchFactor(1, 3);
+    changesSplitter->setStretchFactor(0, 1);
+    changesSplitter->setStretchFactor(1, 1);
     splitter->addWidget(changesSplitter);
 
     auto *messagePart = new QWidget;
@@ -143,18 +126,28 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent)
     connect(m_buttons, &QDialogButtonBox::rejected, this, &CommitDialog::reject);
     layout->addWidget(m_buttons);
 
-    addFiles();
+    m_files->setFiles(root, changes.sortedEntries());
+    m_entries = changes.sortedEntries();
+    for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
+        setUpFile(entry, paths);
+    }
     if (m_pending != GitRepository::Pending::None) {
         m_message->setPlainText(m_repository.preparedMessage());
     }
 
-    connect(m_files, &QListWidget::itemChanged, this, [this](const QListWidgetItem *item) {
+    connect(m_files->files(), &GitFileModel::checkStateChanged, this, [this](const QString &path) {
         update();
-        if (item == m_files->currentItem()) {
+        if (path == m_files->currentPath()) {
             updateDiff(); // of the staged part, or of all changes
         }
     });
-    connect(m_files, &QListWidget::currentItemChanged, this, &CommitDialog::updateDiff);
+    connect(m_files, &GitFileList::currentPathChanged, this, &CommitDialog::updateDiff);
+    // Files were added or ignored in the context menu.
+    connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, [this](const QString &changed) {
+        if (changed == m_repository.root() && !m_commit.isRunning()) {
+            reload();
+        }
+    });
     connect(m_message, &QPlainTextEdit::textChanged, this, [this]() {
         updateMessageHint();
         update();
@@ -173,11 +166,10 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent)
 
     updateMessageHint();
     update();
-    if (m_files->count() > 0) {
-        m_files->setCurrentRow(0);
-    }
+    const QModelIndex group = m_files->model()->index(0, 0);
+    m_files->setCurrentIndex(m_files->model()->index(0, 0, group));
     m_message->setFocus();
-    resize(900, 650);
+    resize(1050, 700);
 }
 
 CommitDialog::~CommitDialog()
@@ -186,61 +178,87 @@ CommitDialog::~CommitDialog()
     m_commit.disconnect(this);
 }
 
-void CommitDialog::commitIn(const QString &root, QWidget *parent)
+void CommitDialog::commitIn(const QString &root, QWidget *parent, const QStringList &paths)
 {
     if (root.isEmpty() || GitOperations::instance()->isRunning(root)) {
         return;
     }
-    CommitDialog dialog(root, parent);
+    CommitDialog dialog(root, parent, paths);
     if (dialog.exec() == QDialog::Accepted) {
         GitOperations::instance()->notifyChanged(root, dialog.summary());
     }
 }
 
-void CommitDialog::addFiles()
+void CommitDialog::setUpFile(const GitStatus::Entry &entry, const QStringList &chosen)
 {
+    GitFileModel *files = m_files->files();
     const bool pending = m_pending != GitRepository::Pending::None;
-    for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
-        auto *item = new QListWidgetItem(listText(entry), m_files);
-        Qt::CheckState state = Qt::Unchecked;
-        if (isConflict(entry)) {
-            item->setToolTip(i18nc("@info:tooltip", "Check the file when you have resolved its conflicts."));
-        } else if (entry.isPartlyStaged()) {
-            state = Qt::PartiallyChecked;
-            item->setFlags(item->flags() | Qt::ItemIsUserTristate);
-            item->setToolTip(i18nc("@info:tooltip", "Partially checked: only the part shown on the right is committed. Checked: all changes of the file."));
-        } else if (entry.staged || (!pending && !entry.untracked)) {
+    Qt::CheckState state = Qt::Unchecked;
+    if (isConflict(entry)) {
+        files->setNote(entry.path, i18nc("@info:tooltip", "Check the file when you have resolved its conflicts."));
+    } else if (entry.isPartlyStaged()) {
+        state = Qt::PartiallyChecked;
+        files->setNote(entry.path,
+                       i18nc("@info:tooltip", "Partially checked: only the part shown on the right is committed. Checked: all changes of the file."));
+    } else if (entry.staged || (!pending && !entry.untracked)) {
+        state = Qt::Checked;
+    }
+    if (pending && entry.staged && !isConflict(entry)) {
+        files->setLocked(entry.path, true);
+        files->setNote(entry.path, i18nc("@info:tooltip", "Belongs to the operation in progress."));
+    } else if (!chosen.isEmpty()) {
+        // Opened for some files or folders: the others are there, but not checked.
+        bool isChosen = false;
+        bool isNamed = false;
+        for (QString path : chosen) {
+            isNamed = isNamed || path == entry.path;
+            if (!path.endsWith(QLatin1Char('/'))) {
+                path += QLatin1Char('/');
+            }
+            isChosen = isChosen || isNamed || entry.path.startsWith(path);
+        }
+        if (!isChosen) {
+            state = Qt::Unchecked;
+        } else if (isNamed && entry.untracked) {
             state = Qt::Checked;
         }
-        if (pending && entry.staged && !isConflict(entry)) {
-            item->setFlags(item->flags() & ~(Qt::ItemIsUserCheckable | Qt::ItemIsUserTristate));
-            item->setToolTip(i18nc("@info:tooltip", "Belongs to the operation in progress."));
-        }
-        item->setCheckState(state);
     }
+    files->setCheckState(entry.path, state);
 }
 
-const GitStatus::Entry &CommitDialog::entryOf(const QListWidgetItem *item) const
+void CommitDialog::reload()
 {
-    return m_entries.at(m_files->row(item));
-}
-
-QListWidgetItem *CommitDialog::itemOf(const QString &path) const
-{
-    for (int i = 0; i < m_files->count(); ++i) {
-        if (m_entries.at(i).path == path) {
-            return m_files->item(i);
+    QHash<QString, std::pair<GitStatus::Entry, Qt::CheckState>> before;
+    for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
+        before.insert(entry.path, {entry, checkState(entry.path)});
+    }
+    const QList<GitStatus::Entry> entries = m_repository.changes(GitRepository::NewFolders::WithFiles).sortedEntries();
+    m_entries = entries;
+    m_files->setFiles(m_repository.root(), entries);
+    for (const GitStatus::Entry &entry : entries) {
+        setUpFile(entry, {});
+        const auto known = before.constFind(entry.path);
+        // What the user chose, unless the file became another kind of change, e.g. it was added.
+        if (known != before.constEnd() && known->first.version == entry.version && !m_files->files()->isLocked(entry.path)
+            && (known->second != Qt::PartiallyChecked || entry.isPartlyStaged())) {
+            m_files->files()->setCheckState(entry.path, known->second);
         }
     }
-    return nullptr;
+    update();
+    updateDiff();
+}
+
+const GitStatus::Entry *CommitDialog::entryOf(const QString &path) const
+{
+    return m_files->files()->entry(m_files->files()->indexOf(path));
 }
 
 QStringList CommitDialog::checkedPaths() const
 {
     QStringList paths;
-    for (int i = 0; i < m_files->count(); ++i) {
-        if (m_files->item(i)->checkState() != Qt::Unchecked) {
-            paths.append(m_entries.at(i).path);
+    for (const GitStatus::Entry &entry : m_entries) {
+        if (checkState(entry.path) != Qt::Unchecked) {
+            paths.append(entry.path);
         }
     }
     return paths;
@@ -248,16 +266,13 @@ QStringList CommitDialog::checkedPaths() const
 
 Qt::CheckState CommitDialog::checkState(const QString &path) const
 {
-    const QListWidgetItem *item = itemOf(path);
-    return item ? item->checkState() : Qt::Unchecked;
+    return m_files->files()->checkState(path);
 }
 
 void CommitDialog::setCheckState(const QString &path, Qt::CheckState state)
 {
-    if (QListWidgetItem *item = itemOf(path)) {
-        m_files->setCurrentItem(item);
-        item->setCheckState(state);
-    }
+    m_files->setCurrentPath(path);
+    m_files->files()->setCheckState(path, state);
 }
 
 void CommitDialog::setMessage(const QString &message)
@@ -315,9 +330,8 @@ QString CommitDialog::obstacle() const
     }
     QString fromIndex;
     QString leftOut;
-    for (int i = 0; i < m_files->count(); ++i) {
-        const GitStatus::Entry &entry = m_entries.at(i);
-        const Qt::CheckState state = m_files->item(i)->checkState();
+    for (const GitStatus::Entry &entry : m_entries) {
+        const Qt::CheckState state = checkState(entry.path);
         if (isConflict(entry) && state == Qt::Unchecked) {
             return i18nc("@info", "Resolve the conflicts first, then check these files.");
         }
@@ -381,13 +395,14 @@ void CommitDialog::updateDiff()
     if (m_diffOutdated) {
         return; // again when the reader is done
     }
-    const QListWidgetItem *item = m_files->currentItem();
-    if (!item) {
+    const QString path = m_files->currentPath();
+    const GitStatus::Entry *current = entryOf(path);
+    if (!current) {
         m_diff->clear();
         return;
     }
-    const auto of = item->checkState() == Qt::PartiallyChecked ? GitRepository::DiffOf::Staged : GitRepository::DiffOf::WorkingTree;
-    m_diffReader.setFuture(QtConcurrent::run([repository = m_repository, entry = entryOf(item), of]() {
+    const auto of = checkState(path) == Qt::PartiallyChecked ? GitRepository::DiffOf::Staged : GitRepository::DiffOf::WorkingTree;
+    m_diffReader.setFuture(QtConcurrent::run([repository = m_repository, entry = *current, of]() {
         return repository.diff(entry, of);
     }));
 }
@@ -416,14 +431,13 @@ void CommitDialog::accept()
     request.amend = m_amend->isChecked();
     request.wholeIndex = m_pending != GitRepository::Pending::None;
     int count = 0;
-    for (int i = 0; i < m_files->count(); ++i) {
-        const Qt::CheckState state = m_files->item(i)->checkState();
-        request.wholeIndex = request.wholeIndex || isFromIndex(m_entries.at(i), state);
+    for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
+        const Qt::CheckState state = checkState(entry.path);
+        request.wholeIndex = request.wholeIndex || isFromIndex(entry, state);
         count += state == Qt::Unchecked ? 0 : 1;
     }
-    for (int i = 0; i < m_files->count(); ++i) {
-        const GitStatus::Entry &entry = m_entries.at(i);
-        if (m_files->item(i)->checkState() != Qt::Checked) {
+    for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
+        if (checkState(entry.path) != Qt::Checked) {
             continue;
         }
         if (isConflict(entry) && hasConflictMarkers(QDir(m_repository.root()).filePath(entry.path))) {

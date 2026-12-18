@@ -5,9 +5,11 @@
  */
 
 #include "commitdialog.h"
+#include "gitoperations.h"
 #include "testrepository.h"
 
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTest>
 
 class CommitDialogTest : public QObject
@@ -38,6 +40,8 @@ private Q_SLOTS:
     void testMerge();
     void testRebaseIsRefused();
     void testDiff();
+    void testOpenedForSomeFiles();
+    void testFilesAddedMeanwhile();
 
 private:
     /// Commits; @return the error or an empty string.
@@ -50,6 +54,7 @@ private:
 void CommitDialogTest::initTestCase()
 {
     isolateGit();
+    QStandardPaths::setTestModeEnabled(true);
 }
 
 void CommitDialogTest::init()
@@ -383,6 +388,41 @@ void CommitDialogTest::testDiff()
     QTRY_VERIFY(dialog.diffText().contains(QLatin1String("+brand new")));
     dialog.setCheckState(QStringLiteral("Müller.txt"), Qt::Checked);
     QTRY_VERIFY(dialog.diffText().contains(QStringLiteral("b/Müller.txt")));
+}
+
+void CommitDialogTest::testOpenedForSomeFiles()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("b.txt"), "changed\n");
+    m_repo->write(QStringLiteral("sub/x.txt"), "x\n");
+    m_repo->write(QStringLiteral("sub2/y.txt"), "y\n");
+    m_repo->git("add sub2");
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+    // All are listed, but only the chosen ones are checked; a new file only if it was named itself.
+    const CommitDialog files(m_repo->root(), nullptr, {QStringLiteral("b.txt"), QStringLiteral("new.txt")});
+    QCOMPARE(files.checkedPaths(), QStringList({QStringLiteral("b.txt"), QStringLiteral("new.txt")}));
+    const CommitDialog folder(m_repo->root(), nullptr, {QStringLiteral("sub/")});
+    QCOMPARE(folder.checkedPaths(), QStringList());
+    const CommitDialog folder2(m_repo->root(), nullptr, {QStringLiteral("sub2/")});
+    QCOMPARE(folder2.checkedPaths(), QStringList{QStringLiteral("sub2/y.txt")});
+}
+
+void CommitDialogTest::testFilesAddedMeanwhile()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("b.txt"), "changed\n");
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+    CommitDialog dialog(m_repo->root());
+    dialog.setMessage(QStringLiteral("Message"));
+    dialog.setCheckState(QStringLiteral("a.txt"), Qt::Unchecked);
+    QCOMPARE(dialog.checkedPaths(), QStringList{QStringLiteral("b.txt")});
+    // With the context menu of the list.
+    m_repo->git("add new.txt");
+    GitOperations::instance()->notifyChanged(m_repo->root(), QString());
+    QCOMPARE(dialog.checkedPaths(), QStringList({QStringLiteral("b.txt"), QStringLiteral("new.txt")}));
+    QCOMPARE(dialog.message(), QStringLiteral("Message"));
+    QCOMPARE(commit(&dialog), QString());
+    QCOMPARE(lastFiles(), QStringLiteral("M b.txt,A new.txt"));
 }
 
 QTEST_MAIN(CommitDialogTest)

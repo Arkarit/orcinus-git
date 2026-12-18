@@ -10,6 +10,7 @@
 #include "gitstatus.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QString>
 #include <QStringList>
 
@@ -106,6 +107,22 @@ public:
     /// @return The remote to publish the current branch to, or an empty string if it is not clear.
     QString defaultPushRemote() const;
 
+    /// @return A setting of git, or an empty string.
+    QString config(const QString &key) const;
+
+    /// @return Whether there is a commit on the current branch.
+    bool hasCommits() const;
+
+    /// A path as git's pathspec, without a meaning for '*' or a leading ':'.
+    static QString literal(const QString &path);
+
+    struct LineCount {
+        int added = -1; ///< -1: unknown, or a binary file
+        int removed = -1;
+    };
+    /// @return The changed lines since the last commit for each changed file that git knows.
+    QHash<QString, LineCount> lineCounts() const;
+
     /// Makes git know new files, so they belong to the changes. @param paths Files and folders,
     /// relative to the root. @return An error message, or an empty string on success.
     QString add(const QStringList &paths) const;
@@ -154,7 +171,6 @@ private:
         QByteArray output;
         QString error;
     };
-    QString config(const QString &key) const;
     /// @param timeout In milliseconds, -1 for none.
     Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000) const;
 

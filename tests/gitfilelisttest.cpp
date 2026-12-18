@@ -1,0 +1,272 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "gitfilelist.h"
+#include "diffviewer.h"
+#include "testrepository.h"
+
+#include <QAbstractItemModelTester>
+#include <QApplication>
+#include <QClipboard>
+#include <QDialog>
+#include <QHeaderView>
+#include <QMenu>
+#include <QPlainTextEdit>
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTest>
+
+class GitFileListTest : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase();
+    void init();
+
+    void testModel();
+    void testLineCounts();
+    void testSorting();
+    void testCheckBoxes();
+    void testColumnsAreKept();
+    void testContextMenu();
+    void testCopy();
+    void testDiffTool();
+    void testUnifiedDiffWithoutTool();
+
+private:
+    void fill(GitFileList *list) const;
+    /// The paths in the order the list shows them.
+    static QStringList shown(const GitFileList &list);
+
+    std::unique_ptr<TestRepository> m_repo;
+};
+
+void GitFileListTest::initTestCase()
+{
+    isolateGit();
+    QStandardPaths::setTestModeEnabled(true);
+}
+
+void GitFileListTest::init()
+{
+    QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QStringLiteral("/orcinus-gitstaterc"));
+    m_repo = std::make_unique<TestRepository>();
+    m_repo->write(QStringLiteral("a.txt"), "1\n2\n3\n");
+    m_repo->write(QStringLiteral("b.cpp"), "1\n2\n3\n");
+    m_repo->write(QStringLiteral("binary.bin"), QByteArray("\0\1\2", 3));
+    m_repo->write(QStringLiteral("old.txt"), "a text long enough to recognize the file\nand a second line\n");
+    m_repo->commitAll("start");
+    m_repo->write(QStringLiteral("a.txt"), "1\n2\n3\n4\n5\n");
+    m_repo->write(QStringLiteral("b.cpp"), "1\n");
+    m_repo->write(QStringLiteral("binary.bin"), QByteArray("\0\1\2\3", 4));
+    m_repo->git("mv old.txt sub\tnew.txt");
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+}
+
+void GitFileListTest::fill(GitFileList *list) const
+{
+    list->setFiles(m_repo->root(), GitRepository(m_repo->root()).changes().sortedEntries());
+}
+
+QStringList GitFileListTest::shown(const GitFileList &list)
+{
+    QStringList paths;
+    for (int group = 0; group < list.model()->rowCount(); ++group) {
+        const QModelIndex parent = list.model()->index(group, 0);
+        for (int row = 0; row < list.model()->rowCount(parent); ++row) {
+            paths.append(list.model()->index(row, 0, parent).data(GitFileModel::PathRole).toString());
+        }
+    }
+    return paths;
+}
+
+void GitFileListTest::testModel()
+{
+    GitFileModel model;
+    model.setCheckable(true);
+    const QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+    model.setFiles(m_repo->root(), GitRepository(m_repo->root()).changes().sortedEntries());
+    QCOMPARE(model.rowCount(), 2);
+    QCOMPARE(model.index(1, 0).data().toString(), QStringLiteral("Not Versioned Files (1)"));
+    const QModelIndex file = model.indexOf(QStringLiteral("b.cpp"));
+    QCOMPARE(file.siblingAtColumn(GitFileModel::ExtensionColumn).data().toString(), QStringLiteral(".cpp"));
+    QVERIFY(!file.siblingAtColumn(GitFileModel::ModifiedColumn).data().toString().isEmpty());
+    QCOMPARE(file.siblingAtColumn(GitFileModel::SizeColumn).data(GitFileModel::SortRole).toLongLong(), 2);
+    QVERIFY(!model.indexOf(QStringLiteral("missing")).isValid());
+    model.setFiles(m_repo->root(), {});
+    QCOMPARE(model.rowCount(), 0);
+}
+
+void GitFileListTest::testLineCounts()
+{
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    fill(&list);
+    const GitFileModel *model = list.files();
+    const auto lines = [model](const QString &path) {
+        const QModelIndex index = model->indexOf(path);
+        return index.siblingAtColumn(GitFileModel::AddedColumn).data().toString() + QLatin1Char('/')
+            + index.siblingAtColumn(GitFileModel::RemovedColumn).data().toString();
+    };
+    QTRY_COMPARE(lines(QStringLiteral("a.txt")), QStringLiteral("2/0"));
+    QCOMPARE(lines(QStringLiteral("b.cpp")), QStringLiteral("0/2"));
+    QCOMPARE(lines(QStringLiteral("binary.bin")), QStringLiteral("/"));
+    QCOMPARE(lines(QStringLiteral("sub\tnew.txt")), QStringLiteral("0/0")); // renamed, with a tab in the name
+    QCOMPARE(lines(QStringLiteral("new.txt")), QStringLiteral("/"));
+
+    const TestRepository empty;
+    empty.write(QStringLiteral("first.txt"), "1\n2\n");
+    empty.git("add first.txt");
+    QCOMPARE(GitRepository(empty.root()).lineCounts().value(QStringLiteral("first.txt")).added, 2);
+}
+
+void GitFileListTest::testSorting()
+{
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    fill(&list);
+    QTRY_COMPARE(list.files()->indexOf(QStringLiteral("a.txt")).siblingAtColumn(GitFileModel::AddedColumn).data().toInt(), 2);
+    list.sortByColumn(GitFileModel::RemovedColumn, Qt::DescendingOrder);
+    // Within the groups only: the new file stays in the last one.
+    QCOMPARE(shown(list).constFirst(), QStringLiteral("b.cpp"));
+    QCOMPARE(shown(list).constLast(), QStringLiteral("new.txt"));
+    list.sortByColumn(GitFileModel::PathColumn, Qt::AscendingOrder);
+    QCOMPARE(shown(list),
+             QStringList(
+                 {QStringLiteral("a.txt"), QStringLiteral("b.cpp"), QStringLiteral("binary.bin"), QStringLiteral("sub\tnew.txt"), QStringLiteral("new.txt")}));
+}
+
+void GitFileListTest::testCheckBoxes()
+{
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    list.setCheckable(true);
+    fill(&list);
+    GitFileModel *model = list.files();
+    model->setCheckState(QStringLiteral("a.txt"), Qt::Checked);
+    model->setCheckState(QStringLiteral("binary.bin"), Qt::Checked);
+    model->setLocked(QStringLiteral("binary.bin"), true);
+    QSignalSpy changed(model, &GitFileModel::checkStateChanged);
+
+    // Space sets all selected files to the same state, but not the locked one.
+    list.setCurrentPath(QStringLiteral("a.txt"));
+    list.setSelectedPaths({QStringLiteral("a.txt"), QStringLiteral("b.cpp"), QStringLiteral("binary.bin")});
+    QTest::keyClick(&list, Qt::Key_Space);
+    QCOMPARE(model->checkState(QStringLiteral("a.txt")), Qt::Unchecked);
+    QCOMPARE(model->checkState(QStringLiteral("binary.bin")), Qt::Checked);
+    QTest::keyClick(&list, Qt::Key_Space);
+    QCOMPARE(model->checkState(QStringLiteral("a.txt")), Qt::Checked);
+    QCOMPARE(model->checkState(QStringLiteral("b.cpp")), Qt::Checked);
+    QCOMPARE(changed.size(), 3);
+    QVERIFY(!model->setData(model->indexOf(QStringLiteral("binary.bin")), Qt::Unchecked, Qt::CheckStateRole));
+}
+
+void GitFileListTest::testColumnsAreKept()
+{
+    {
+        GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+        list.setColumnShownByDefault(GitFileModel::ExtensionColumn, false);
+        QVERIFY(list.header()->isSectionHidden(GitFileModel::ExtensionColumn));
+        QVERIFY(list.header()->isSectionHidden(GitFileModel::SizeColumn));
+        list.header()->setSectionHidden(GitFileModel::ExtensionColumn, false);
+        list.header()->setSortIndicator(GitFileModel::StatusColumn, Qt::DescendingOrder); // saves
+    }
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    list.setColumnShownByDefault(GitFileModel::ExtensionColumn, false); // not any more: the user chose
+    QVERIFY(!list.header()->isSectionHidden(GitFileModel::ExtensionColumn));
+    QCOMPARE(list.header()->sortIndicatorSection(), int(GitFileModel::StatusColumn));
+    const GitFileList other(GitFileList::Form::Full, QStringLiteral("other"));
+    QCOMPARE(other.header()->sortIndicatorSection(), int(GitFileModel::PathColumn));
+}
+
+void GitFileListTest::testContextMenu()
+{
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    fill(&list);
+    const auto names = [&list](const QStringList &paths) {
+        list.setSelectedPaths(paths);
+        QMenu menu;
+        list.fillContextMenu(&menu);
+        QStringList result;
+        const QList<QAction *> actions = menu.actions();
+        for (const QAction *action : actions) {
+            if (!action->isSeparator() && !action->menu()) {
+                result.append(action->objectName());
+            }
+        }
+        return result.join(QLatin1Char(' '));
+    };
+    QCOMPARE(names({}), QString());
+    QCOMPARE(names({QStringLiteral("a.txt")}), QStringLiteral("compare unifiedDiff open openWith"));
+    QCOMPARE(names({QStringLiteral("new.txt")}), QStringLiteral("gitAdd gitIgnore gitIgnoreType open openWith"));
+    list.setCommitOffered(true);
+    list.setShowInViewOffered(true);
+    QCOMPARE(names({QStringLiteral("a.txt"), QStringLiteral("b.cpp")}), QStringLiteral("unifiedDiff commit"));
+    QCOMPARE(names({QStringLiteral("a.txt"), QStringLiteral("new.txt")}), QStringLiteral("commit"));
+    QVERIFY(QFile::remove(m_repo->path(QStringLiteral("a.txt"))));
+    QCOMPARE(names({QStringLiteral("a.txt")}), QStringLiteral("compare unifiedDiff commit showInView")); // nothing to open
+}
+
+void GitFileListTest::testCopy()
+{
+    GitFileList list(GitFileList::Form::Compact, QStringLiteral("test"));
+    fill(&list);
+    list.setSelectedPaths({QStringLiteral("a.txt"), QStringLiteral("new.txt")});
+    QTest::keySequence(&list, QKeySequence::Copy);
+    QCOMPARE(QApplication::clipboard()->text(), QStringLiteral("a.txt\nnew.txt"));
+    QMenu menu;
+    list.fillContextMenu(&menu);
+    menu.findChild<QAction *>(QStringLiteral("copyFullPaths"))->trigger();
+    QCOMPARE(QApplication::clipboard()->text(), m_repo->path(QStringLiteral("a.txt")) + QLatin1Char('\n') + m_repo->path(QStringLiteral("new.txt")));
+}
+
+void GitFileListTest::testDiffTool()
+{
+    // The tool the user set in git; one for the terminal does not count.
+    m_repo->git("config diff.tool vimdiff");
+    QVERIFY(DiffViewer::tool(m_repo->root()) != QLatin1String("vimdiff"));
+    m_repo->git("config diff.guitool mine");
+    QCOMPARE(DiffViewer::tool(m_repo->root()), QStringLiteral("mine"));
+
+    QTemporaryDir elsewhere;
+    const QString result = elsewhere.filePath(QStringLiteral("result"));
+    QProcess::execute(QStringLiteral("git"),
+                      {QStringLiteral("-C"),
+                       m_repo->root(),
+                       QStringLiteral("config"),
+                       QStringLiteral("difftool.mine.cmd"),
+                       QStringLiteral("cat \"$LOCAL\" \"$REMOTE\" > '%1.part' && mv '%1.part' '%1'").arg(result)});
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    fill(&list);
+    list.setCurrentPath(QStringLiteral("b.cpp"));
+    QTest::keyClick(&list, Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(QFile::exists(result), 10000);
+    QFile file(result);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("1\n2\n3\n1\n"));
+}
+
+void GitFileListTest::testUnifiedDiffWithoutTool()
+{
+    const QByteArray path = qgetenv("PATH");
+    // Only git, no diff program.
+    QTemporaryDir bin;
+    QVERIFY(QFile::link(QStandardPaths::findExecutable(QStringLiteral("git")), bin.filePath(QStringLiteral("git"))));
+    qputenv("PATH", bin.path().toUtf8());
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    fill(&list);
+    list.compareWithBase(QStringLiteral("a.txt"));
+    const auto *window = list.findChild<QDialog *>(QStringLiteral("gitDiffWindow"));
+    const bool hasWindow = window != nullptr;
+    const bool hasText = hasWindow && QTest::qWaitFor([window]() {
+                             return window->findChild<QPlainTextEdit *>()->toPlainText().contains(QLatin1String("+5"));
+                         });
+    qputenv("PATH", path);
+    QVERIFY(hasWindow);
+    QVERIFY(hasText);
+}
+
+QTEST_MAIN(GitFileListTest)
+
+#include "gitfilelisttest.moc"

@@ -23,6 +23,7 @@ Each document says how TortoiseGit does it, how we do it, and what is open.
 6. [Fetch, pull, push, sync](06-sync.md)
 7. [Branches, merge, conflicts](07-branches.md)
 8. [The log](08-log.md)
+9. [Settings](09-settings.md): what has to be configurable
 
 Sections 1 to 4 have mockups. They show layout and wording; the real widgets follow the user's
 style and colors. `mockups/generate.py` draws them.

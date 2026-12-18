@@ -1,0 +1,106 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#ifndef ORCINUSGIT_GITFILELIST_H
+#define ORCINUSGIT_GITFILELIST_H
+
+#include "gitfilemodel.h"
+
+#include <QFutureWatcher>
+#include <QTreeView>
+
+class NewFileActions;
+class QMenu;
+class QSortFilterProxyModel;
+
+/**
+ * The list of changed files, wherever one is shown: in the panel, in the commit dialog, … It has
+ * the same look and the same context menu everywhere. See docs/design/01-file-list.md.
+ */
+class GitFileList : public QTreeView
+{
+    Q_OBJECT
+
+public:
+    enum class Form {
+        Compact, ///< for a narrow panel: the name, the folder dimmed behind it, the state
+        Full, ///< with columns the user can choose
+    };
+    /// @param name The user's choice of columns is kept under this name.
+    GitFileList(Form form, const QString &name, QWidget *parent = nullptr);
+    ~GitFileList() override;
+
+    /// Files get check boxes. Set it before the first files.
+    void setCheckable(bool checkable);
+    /// For @p column if the user has not chosen the columns.
+    void setColumnShownByDefault(GitFileModel::Column column, bool shown);
+
+    /**
+     * Shows files and keeps the selection, the scroll position and the collapsed groups.
+     * @param root The working tree as git reports it.
+     */
+    void setFiles(const QString &root, const QList<GitStatus::Entry> &files);
+    /// Shows nothing, e.g. until the files are read.
+    void clear();
+
+    GitFileModel *files() const;
+    /// The paths of the selected files in the order of the list, relative to the root.
+    QStringList selectedPaths() const;
+    void setSelectedPaths(const QStringList &paths);
+    /// @return The path of the current file, or an empty string.
+    QString currentPath() const;
+    void setCurrentPath(const QString &path);
+
+    /// Fills @p menu for the selected files; empty without any.
+    void fillContextMenu(QMenu *menu);
+
+    /// The entry "Commit…" in the menu.
+    void setCommitOffered(bool offered);
+    /// The entry "Show in View" in the menu.
+    void setShowInViewOffered(bool offered);
+
+    /// Shows the changes of a file in an external program, or of a new file the file itself.
+    void compareWithBase(const QString &path);
+
+Q_SIGNALS:
+    void currentPathChanged();
+    void commitRequested(const QStringList &paths);
+    void showInViewRequested(const QString &path);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void currentChanged(const QModelIndex &current, const QModelIndex &previous) override;
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    QString pathOf(const QModelIndex &proxyIndex) const;
+    QModelIndex proxyIndexOf(const QString &path) const;
+    QString fullPath(const QString &path) const;
+    void setUpHeader();
+    void showHeaderMenu(const QPoint &position);
+    void saveHeader() const;
+    void readLineCounts();
+    void toggleSelected();
+    void open(const QString &path, bool choose);
+
+    const Form m_form;
+    const QString m_name;
+    GitFileModel *m_model = nullptr;
+    QSortFilterProxyModel *m_proxy = nullptr;
+    NewFileActions *m_newFileActions = nullptr;
+    QString m_root;
+    bool m_filled = false;
+    bool m_commitOffered = false;
+    bool m_showInViewOffered = false;
+    bool m_updating = false; ///< while files are replaced
+    bool m_headerRestored = false;
+    QFutureWatcher<QHash<QString, GitRepository::LineCount>> m_lineReader;
+    bool m_linesOutdated = false;
+};
+
+#endif

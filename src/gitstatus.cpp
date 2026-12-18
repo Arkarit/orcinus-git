@@ -80,15 +80,15 @@ QString GitStatus::stateText(const Entry &entry)
 {
     switch (entry.version) {
     case KVersionControlPlugin::UnversionedVersion:
-        return i18nc("@item:intable git file state", "not added");
+        return i18nc("@item:intable git file state", "Unknown");
     case KVersionControlPlugin::AddedVersion:
-        return i18nc("@item:intable git file state", "added");
+        return i18nc("@item:intable git file state", "Added");
     case KVersionControlPlugin::RemovedVersion:
-        return i18nc("@item:intable git file state", "deleted");
+        return i18nc("@item:intable git file state", "Deleted");
     case KVersionControlPlugin::ConflictingVersion:
-        return i18nc("@item:intable git file state", "conflict");
+        return i18nc("@item:intable git file state", "Conflict");
     default:
-        return entry.originalPath.isEmpty() ? QString() : i18nc("@item:intable git file state", "renamed");
+        return entry.originalPath.isEmpty() ? i18nc("@item:intable git file state", "Modified") : i18nc("@item:intable git file state", "Renamed");
     }
 }
 

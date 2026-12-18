@@ -30,7 +30,8 @@ for every Orcinus version.
 - *Git Add*, *Git Ignore* and *Git Ignore All \*.type* in the context menu of files that are not
   added yet, also in the panel. The last two write to the `.gitignore` in the root.
 - A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, the last 20
-  commits. Activating a file shows it in the view.
+  commits. A double click compares a file with the last commit, in the diff program
+  set in git or an installed one (Kompare, Meld, KDiff3); the context menu has more.
 
 Not included yet: settings, resolving conflicts, continuing a rebase, stashes, tags.
 
@@ -41,7 +42,7 @@ loads it.
 
 ## Building
 
-Needs Qt 6, KDE Frameworks 6 (ColorScheme, CoreAddons, I18n, KIO), git, and the Orcinus plugin SDK (Orcinus
+Needs Qt 6, KDE Frameworks 6 (ColorScheme, Config, CoreAddons, I18n, KIO), git, and the Orcinus plugin SDK (Orcinus
 configured with `-DWHALE_INSTALL_PLUGIN_SDK=ON` and installed):
 
 ```bash

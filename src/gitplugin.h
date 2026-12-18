@@ -49,6 +49,7 @@ private:
     QString m_root; ///< as git reports it, without symbolic links
     QString m_shownRoot; ///< the same folder in the paths of the items, maybe through a link
     GitStatus m_status;
+    mutable QStringList m_chosen; ///< what the context menu was opened for, relative to the root
     QPointer<QAction> m_commitAction;
     NewFileActions *m_newFileActions = nullptr;
 };

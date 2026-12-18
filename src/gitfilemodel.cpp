@@ -1,0 +1,397 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "gitfilemodel.h"
+
+#include <KColorScheme>
+#include <KFormat>
+#include <KLocalizedString>
+
+#include <QDir>
+#include <QFileInfo>
+#include <QFont>
+#include <QLocale>
+#include <QMimeDatabase>
+
+namespace
+{
+QString groupTitle(GitFileModel::Group group, int count)
+{
+    switch (group) {
+    case GitFileModel::ConflictGroup:
+        return i18nc("@title:group Git, with the number of files", "Conflicts (%1)", count);
+    case GitFileModel::ChangeGroup:
+        return i18nc("@title:group Git, with the number of files", "Modified Files (%1)", count);
+    case GitFileModel::NewGroup:
+        return i18nc("@title:group Git, with the number of files", "Not Versioned Files (%1)", count);
+    case GitFileModel::GroupCount:
+        break;
+    }
+    return QString();
+}
+
+GitFileModel::Group groupOf(const GitStatus::Entry &entry)
+{
+    if (entry.version == KVersionControlPlugin::ConflictingVersion) {
+        return GitFileModel::ConflictGroup;
+    }
+    return entry.untracked ? GitFileModel::NewGroup : GitFileModel::ChangeGroup;
+}
+
+/// The colors mean the same as in TortoiseGit, but come from the color scheme.
+QVariant colorOf(const GitStatus::Entry &entry)
+{
+    const KColorScheme scheme(QPalette::Active, KColorScheme::View);
+    switch (entry.version) {
+    case KVersionControlPlugin::UnversionedVersion:
+        return QVariant();
+    case KVersionControlPlugin::AddedVersion:
+        return scheme.foreground(KColorScheme::VisitedText);
+    case KVersionControlPlugin::RemovedVersion:
+    case KVersionControlPlugin::ConflictingVersion:
+        return scheme.foreground(KColorScheme::NegativeText);
+    default:
+        return scheme.foreground(KColorScheme::LinkText);
+    }
+}
+
+QIcon iconOf(const QString &path)
+{
+    if (path.endsWith(QLatin1Char('/'))) {
+        return QIcon::fromTheme(QStringLiteral("folder"));
+    }
+    static const QMimeDatabase database;
+    return QIcon::fromTheme(database.mimeTypeForFile(path, QMimeDatabase::MatchExtension).iconName(), QIcon::fromTheme(QStringLiteral("unknown")));
+}
+
+constexpr quintptr GroupId = 0; // otherwise the row of the group + 1
+}
+
+GitFileModel::GitFileModel(QObject *parent)
+    : QAbstractItemModel(parent)
+{
+}
+
+GitFileModel::~GitFileModel() = default;
+
+void GitFileModel::setCheckable(bool checkable)
+{
+    m_checkable = checkable;
+}
+
+bool GitFileModel::isCheckable() const
+{
+    return m_checkable;
+}
+
+void GitFileModel::setFiles(const QString &root, const QList<GitStatus::Entry> &files)
+{
+    beginResetModel();
+    m_root = root;
+    m_groups.clear();
+    m_positions.clear();
+    QList<File> groups[GroupCount];
+    for (const GitStatus::Entry &entry : files) {
+        File file;
+        file.entry = entry;
+        groups[groupOf(entry)].append(file);
+    }
+    for (int group = 0; group < GroupCount; ++group) {
+        if (groups[group].isEmpty()) {
+            continue;
+        }
+        for (qsizetype row = 0; row < groups[group].size(); ++row) {
+            m_positions.insert(groups[group].at(row).entry.path, {int(m_groups.size()), int(row)});
+        }
+        m_groups.append({Group(group), groups[group]});
+    }
+    endResetModel();
+}
+
+void GitFileModel::setLineCounts(const QHash<QString, GitRepository::LineCount> &counts)
+{
+    for (qsizetype row = 0; row < m_groups.size(); ++row) {
+        GroupFiles &group = m_groups[row];
+        for (File &file : group.files) {
+            file.lines = counts.value(file.entry.path);
+        }
+        const QModelIndex parent = index(int(row), 0);
+        Q_EMIT dataChanged(index(0, AddedColumn, parent), index(int(group.files.size()) - 1, RemovedColumn, parent));
+    }
+}
+
+const GitFileModel::File *GitFileModel::file(const QModelIndex &index) const
+{
+    if (!index.isValid() || index.internalId() == GroupId) {
+        return nullptr;
+    }
+    return &m_groups.at(qsizetype(index.internalId()) - 1).files.at(index.row());
+}
+
+const GitFileModel::File *GitFileModel::file(const QString &path) const
+{
+    const auto position = m_positions.constFind(path);
+    return position == m_positions.constEnd() ? nullptr : &m_groups.at(position->first).files.at(position->second);
+}
+
+GitFileModel::File *GitFileModel::file(const QString &path)
+{
+    const auto position = m_positions.constFind(path);
+    return position == m_positions.constEnd() ? nullptr : &m_groups[position->first].files[position->second];
+}
+
+const GitStatus::Entry *GitFileModel::entry(const QModelIndex &index) const
+{
+    const File *found = file(index);
+    return found ? &found->entry : nullptr;
+}
+
+QModelIndex GitFileModel::indexOf(const QString &path) const
+{
+    const auto position = m_positions.constFind(path);
+    return position == m_positions.constEnd() ? QModelIndex() : index(position->second, 0, index(position->first, 0));
+}
+
+Qt::CheckState GitFileModel::checkState(const QString &path) const
+{
+    const File *found = file(path);
+    return found ? found->checkState : Qt::Unchecked;
+}
+
+void GitFileModel::setCheckState(const QString &path, Qt::CheckState state)
+{
+    File *found = file(path);
+    if (!found || found->checkState == state) {
+        return;
+    }
+    found->checkState = state;
+    const QModelIndex changed = indexOf(path);
+    Q_EMIT dataChanged(changed, changed, {Qt::CheckStateRole});
+    Q_EMIT checkStateChanged(path);
+}
+
+void GitFileModel::setLocked(const QString &path, bool locked)
+{
+    if (File *found = file(path)) {
+        found->locked = locked;
+    }
+}
+
+bool GitFileModel::isLocked(const QString &path) const
+{
+    const File *found = file(path);
+    return found && found->locked;
+}
+
+void GitFileModel::setNote(const QString &path, const QString &note)
+{
+    if (File *found = file(path)) {
+        found->note = note;
+    }
+}
+
+QModelIndex GitFileModel::index(int row, int column, const QModelIndex &parent) const
+{
+    if (!hasIndex(row, column, parent)) {
+        return QModelIndex();
+    }
+    return createIndex(row, column, parent.isValid() ? quintptr(parent.row()) + 1 : GroupId);
+}
+
+QModelIndex GitFileModel::parent(const QModelIndex &index) const
+{
+    if (!index.isValid() || index.internalId() == GroupId) {
+        return QModelIndex();
+    }
+    return createIndex(int(index.internalId()) - 1, 0, GroupId);
+}
+
+int GitFileModel::rowCount(const QModelIndex &parent) const
+{
+    if (!parent.isValid()) {
+        return int(m_groups.size());
+    }
+    return parent.internalId() == GroupId && parent.column() == 0 ? int(m_groups.at(parent.row()).files.size()) : 0;
+}
+
+int GitFileModel::columnCount(const QModelIndex &parent) const
+{
+    Q_UNUSED(parent)
+    return ColumnCount;
+}
+
+QVariant GitFileModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid()) {
+        return QVariant();
+    }
+    if (const File *found = file(index)) {
+        return fileData(*found, m_groups.at(qsizetype(index.internalId()) - 1).group, index.column(), role);
+    }
+    return groupData(m_groups.at(index.row()), index.column(), role);
+}
+
+QVariant GitFileModel::groupData(const GroupFiles &group, int column, int role) const
+{
+    if (role == GroupRole || role == SortRole) {
+        return int(group.group);
+    }
+    if (column != PathColumn) {
+        return QVariant();
+    }
+    switch (role) {
+    case Qt::DisplayRole:
+        return groupTitle(group.group, int(group.files.size()));
+    case Qt::FontRole: {
+        QFont font;
+        font.setBold(true);
+        return font;
+    }
+    case Qt::ToolTipRole:
+        if (group.group == NewGroup) {
+            return i18nc("@info:tooltip", "Git does not know these files yet. Add them, ignore them, or check them when you commit.");
+        }
+        break;
+    default:
+        break;
+    }
+    return QVariant();
+}
+
+void GitFileModel::readInfo(const File &file) const
+{
+    if (file.infoRead) {
+        return;
+    }
+    file.infoRead = true;
+    const QFileInfo info(QDir(m_root).filePath(file.entry.path));
+    if (info.exists()) {
+        file.modified = info.lastModified();
+        file.size = info.isDir() ? -1 : info.size();
+    }
+}
+
+QVariant GitFileModel::fileData(const File &file, Group group, int column, int role) const
+{
+    const GitStatus::Entry &entry = file.entry;
+    switch (role) {
+    case PathRole:
+        return entry.path;
+    case GroupRole:
+        return int(group);
+    case Qt::ForegroundRole:
+        return colorOf(entry);
+    case Qt::FontRole:
+        if (column == PathColumn && (entry.version == KVersionControlPlugin::RemovedVersion || entry.version == KVersionControlPlugin::ConflictingVersion)) {
+            QFont font;
+            font.setStrikeOut(entry.version == KVersionControlPlugin::RemovedVersion); // color is not the only sign
+            font.setBold(entry.version == KVersionControlPlugin::ConflictingVersion);
+            return font;
+        }
+        return QVariant();
+    case Qt::TextAlignmentRole:
+        return column == AddedColumn || column == RemovedColumn || column == SizeColumn ? QVariant(Qt::AlignRight | Qt::AlignVCenter) : QVariant();
+    case Qt::DecorationRole:
+        return column == PathColumn ? QVariant(iconOf(entry.path)) : QVariant();
+    case Qt::CheckStateRole:
+        return column == PathColumn && m_checkable ? QVariant(file.checkState) : QVariant();
+    case Qt::ToolTipRole: {
+        QString text = entry.originalPath.isEmpty()
+            ? entry.path.toHtmlEscaped()
+            : i18nc("@info:tooltip Git: the old and the new name of a file", "%1 → %2", entry.originalPath.toHtmlEscaped(), entry.path.toHtmlEscaped());
+        if (!file.note.isEmpty()) {
+            text += QLatin1String("<br/>") + file.note.toHtmlEscaped();
+        }
+        return text;
+    }
+    case Qt::DisplayRole:
+    case SortRole:
+        break;
+    default:
+        return QVariant();
+    }
+
+    const bool sort = role == SortRole;
+    switch (column) {
+    case PathColumn:
+        return entry.path;
+    case ExtensionColumn: {
+        const QString suffix = entry.path.endsWith(QLatin1Char('/')) ? QString() : QFileInfo(entry.path).suffix();
+        return suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix;
+    }
+    case StatusColumn:
+        return GitStatus::stateText(entry);
+    case AddedColumn:
+        return sort || file.lines.added >= 0 ? QVariant(file.lines.added) : QVariant();
+    case RemovedColumn:
+        return sort || file.lines.removed >= 0 ? QVariant(file.lines.removed) : QVariant();
+    case ModifiedColumn:
+        readInfo(file);
+        return sort ? QVariant(file.modified) : QVariant(file.modified.isValid() ? QLocale().toString(file.modified, QLocale::ShortFormat) : QString());
+    case SizeColumn:
+        readInfo(file);
+        return sort ? QVariant(file.size) : QVariant(file.size >= 0 ? KFormat().formatByteSize(double(file.size)) : QString());
+    default:
+        return QVariant();
+    }
+}
+
+bool GitFileModel::setData(const QModelIndex &index, const QVariant &value, int role)
+{
+    const File *found = file(index);
+    if (!found || role != Qt::CheckStateRole || !m_checkable || found->locked) {
+        return false;
+    }
+    // Partially checked is what a file starts with; a click checks or unchecks all of it.
+    setCheckState(found->entry.path, Qt::CheckState(value.toInt()));
+    return true;
+}
+
+QVariant GitFileModel::headerData(int section, Qt::Orientation orientation, int role) const
+{
+    if (orientation != Qt::Horizontal) {
+        return QVariant();
+    }
+    if (role == Qt::TextAlignmentRole && (section == AddedColumn || section == RemovedColumn || section == SizeColumn)) {
+        return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+    }
+    if (role != Qt::DisplayRole) {
+        return QVariant();
+    }
+    switch (section) {
+    case PathColumn:
+        return i18nc("@title:column", "Path");
+    case ExtensionColumn:
+        return i18nc("@title:column of a file name", "Extension");
+    case StatusColumn:
+        return i18nc("@title:column", "Status");
+    case AddedColumn:
+        return i18nc("@title:column", "Lines Added");
+    case RemovedColumn:
+        return i18nc("@title:column", "Lines Removed");
+    case ModifiedColumn:
+        return i18nc("@title:column", "Last Modified");
+    case SizeColumn:
+        return i18nc("@title:column", "Size");
+    default:
+        return QVariant();
+    }
+}
+
+Qt::ItemFlags GitFileModel::flags(const QModelIndex &index) const
+{
+    const File *found = file(index);
+    if (!found) {
+        return index.isValid() ? Qt::ItemIsEnabled : Qt::NoItemFlags;
+    }
+    Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemNeverHasChildren;
+    if (m_checkable && !found->locked && index.column() == PathColumn) {
+        flags |= Qt::ItemIsUserCheckable;
+    }
+    return flags;
+}
+
+#include "moc_gitfilemodel.cpp"

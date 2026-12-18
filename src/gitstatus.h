@@ -62,7 +62,7 @@ public:
      */
     ItemVersion versionOf(const QString &path, bool isDir) const;
 
-    /// @return The state of @p entry as a word for lists, e.g. "added"; empty if it is just changed.
+    /// @return The state of @p entry as a word for lists, e.g. "Added", as TortoiseGit names it.
     static QString stateText(const Entry &entry);
 
     QList<Entry> entries() const;

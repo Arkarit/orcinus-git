@@ -35,9 +35,9 @@ later the log. Options: check boxes, compact (for the panel), the columns shown 
 - Colors from the color scheme: link color for modified, visited link for added, negative for deleted,
   negative and bold for conflicts. Deleted files are also struck out, so color is never the only sign.
 - An empty group is not shown. Groups can be collapsed; the list remembers that.
-- Sorting by each column, within the groups. Ctrl+C copies the paths.
-- **Double click and Enter:** the diff; in the commit dialog the diff is next to the list, so there it opens
-  the external diff program.
+- Sorting by each column, within the groups. Ctrl+C copies the relative paths.
+- **Double click and Enter:** the diff; in the commit dialog too, although a diff is next to the list. For a file
+  that is not versioned: opens it.
 - **Space** toggles the check boxes of all chosen files.
 
 The menu, with what is in our scope:
@@ -53,7 +53,13 @@ The menu, with what is in our scope:
 **Large repositories:** the list is a model with a view (`QAbstractItemModel`, `QTreeView`), not a tree of
 items. The line counts come from a second call (`git diff --numstat`) after the list is already shown.
 
-## Open
+## Decided
 
-- Which external diff program? Proposal: the one set in git (`diff.tool`), otherwise Kompare, Meld or
-  KDiff3, whichever is installed.
+- The external diff program: the one set in git, otherwise an installed one (Kompare, Meld, KDiff3). Without any, our
+  own window with the unified diff opens. Later configurable, see [Settings](09-settings.md).
+
+## State
+
+Done (2026-12-18): the list with columns, groups, colors, sorting, check boxes and menu, used by the panel and the commit
+dialog. Still to come with their sections: Revert, Show Log, Move to Trash, ignoring a folder, the entries for conflicts and
+LFS, line counts for files that are not versioned.

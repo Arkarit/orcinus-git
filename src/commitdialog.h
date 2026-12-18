@@ -12,11 +12,10 @@
 #include <QDialog>
 #include <QFutureWatcher>
 
+class GitFileList;
 class QCheckBox;
 class QDialogButtonBox;
 class QLabel;
-class QListWidget;
-class QListWidgetItem;
 class QPlainTextEdit;
 
 /**
@@ -35,11 +34,12 @@ class CommitDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit CommitDialog(const QString &root, QWidget *parent = nullptr);
+    /// @param paths Files and folders (relative to the root) to check; all changes if empty.
+    explicit CommitDialog(const QString &root, QWidget *parent = nullptr, const QStringList &paths = QStringList());
     ~CommitDialog() override;
 
     /// Shows the dialog for @p root and tells the views about the commit.
-    static void commitIn(const QString &root, QWidget *parent);
+    static void commitIn(const QString &root, QWidget *parent, const QStringList &paths = QStringList());
 
     /// The paths that are checked, also partially, relative to the root.
     QStringList checkedPaths() const;
@@ -62,9 +62,10 @@ public:
     void reject() override;
 
 private:
-    QListWidgetItem *itemOf(const QString &path) const;
-    const GitStatus::Entry &entryOf(const QListWidgetItem *item) const;
-    void addFiles();
+    const GitStatus::Entry *entryOf(const QString &path) const;
+    /// Sets the check state a file starts with.
+    void setUpFile(const GitStatus::Entry &entry, const QStringList &chosen);
+    void reload();
     void toggleAmend(bool amend);
     void update();
     void updateDiff();
@@ -76,9 +77,9 @@ private:
     void committed(const QString &error);
 
     const GitRepository m_repository;
-    QList<GitStatus::Entry> m_entries; ///< in the order of the list
+    QList<GitStatus::Entry> m_entries; ///< all files in the list
     GitRepository::Pending m_pending = GitRepository::Pending::None;
-    QListWidget *m_files = nullptr;
+    GitFileList *m_files = nullptr;
     QPlainTextEdit *m_diff = nullptr;
     QPlainTextEdit *m_message = nullptr;
     QLabel *m_messageHint = nullptr;

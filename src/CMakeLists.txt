@@ -16,6 +16,9 @@ add_library(orcinusgitcore STATIC
     diffhighlighter.cpp
     gitpanel.cpp
     newfileactions.cpp
+    gitfilemodel.cpp
+    gitfilelist.cpp
+    diffviewer.cpp
 )
 set_target_properties(orcinusgitcore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(orcinusgitcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -30,6 +33,8 @@ target_link_libraries(orcinusgitcore PUBLIC
     KF6::CoreAddons
     KF6::I18n
     KF6::KIOCore
+    KF6::KIOGui
+    KF6::ConfigCore
 )
 
 # The metadata names the API version the plugin is built against.

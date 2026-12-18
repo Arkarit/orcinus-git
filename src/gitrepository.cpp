@@ -19,18 +19,12 @@ namespace
 {
 constexpr int Timeout = 60 * 1000;
 
-/// A path as git's pathspec, without a meaning for '*' or a leading ':'.
-QString literal(const QString &path)
-{
-    return QStringLiteral(":(literal)") + path;
-}
-
 /// For stdin, so names with special characters and long lists are no problem.
 QByteArray pathList(const QStringList &paths)
 {
     QByteArray data;
     for (const QString &path : paths) {
-        data += literal(path).toUtf8() + '\0';
+        data += GitRepository::literal(path).toUtf8() + '\0';
     }
     return data;
 }
@@ -303,6 +297,49 @@ QString GitRepository::defaultPushRemote() const
     return remotes.contains(origin) ? origin : QString();
 }
 
+QString GitRepository::literal(const QString &path)
+{
+    return QStringLiteral(":(literal)") + path;
+}
+
+bool GitRepository::hasCommits() const
+{
+    return run({QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), QStringLiteral("HEAD")}).ok;
+}
+
+QHash<QString, GitRepository::LineCount> GitRepository::lineCounts() const
+{
+    const Result result = run({QStringLiteral("diff"),
+                               QStringLiteral("--numstat"),
+                               QStringLiteral("-z"),
+                               QStringLiteral("--no-ext-diff"),
+                               QStringLiteral("--find-renames"),
+                               hasCommits() ? QStringLiteral("HEAD") : QStringLiteral("--cached")});
+    QHash<QString, LineCount> counts;
+    const QList<QByteArray> records = result.output.split('\0');
+    for (qsizetype i = 0; i < records.size(); ++i) {
+        // "3<tab>1<tab>path", "-" for binary files; of a renamed file the path is empty and the old
+        // and the new one follow as records of their own.
+        const QList<QByteArray> fields = records.at(i).split('\t');
+        if (fields.size() < 3) {
+            continue;
+        }
+        QByteArray path = fields.mid(2).join('\t');
+        if (path.isEmpty()) {
+            i += 2;
+            path = records.value(i);
+        }
+        bool isText = false;
+        LineCount count;
+        const int added = fields.at(0).toInt(&isText);
+        if (isText) {
+            count = {added, fields.at(1).toInt()};
+        }
+        counts.insert(QString::fromUtf8(path), count);
+    }
+    return counts;
+}
+
 QString GitRepository::add(const QStringList &paths) const
 {
     const Result result = run({QStringLiteral("add"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")}, pathList(paths));
@@ -450,7 +487,7 @@ QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
     } else {
         if (of == DiffOf::Staged) {
             arguments << QStringLiteral("--cached");
-        } else if (run({QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), QStringLiteral("HEAD")}).ok) {
+        } else if (hasCommits()) {
             arguments << QStringLiteral("HEAD");
         } else {
             arguments << QStringLiteral("--cached"); // before the first commit

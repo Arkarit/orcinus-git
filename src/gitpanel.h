@@ -17,13 +17,12 @@
 
 class BranchMenu;
 class KDirWatch;
-class NewFileActions;
+class GitFileList;
 class QAction;
 class QLabel;
 class QStackedWidget;
 class QToolButton;
 class QTreeWidget;
-class QTreeWidgetItem;
 
 namespace Orcinus
 {
@@ -53,9 +52,6 @@ public:
      */
     void setRepository(const QString &root, const QString &shownRoot);
 
-    /// The actions for the chosen files that are not added yet, for the context menu.
-    QList<QAction *> newFileActions() const;
-
 Q_SIGNALS:
     /// The panel shows the current state of the repository.
     void updated();
@@ -74,10 +70,9 @@ private:
     void scheduleUpdate();
     void startUpdate();
     void show(const Data &data);
-    void showChanges(const GitStatus &status);
     void showCommits(const QList<GitRepository::Commit> &commits);
     void watch(const Data &data);
-    void showInView(const QTreeWidgetItem *item);
+    void showInView(const QString &path);
 
     Orcinus::WindowContext *const m_context;
     QString m_root;
@@ -94,8 +89,7 @@ private:
     QToolButton *m_branch = nullptr;
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
-    QTreeWidget *m_changes = nullptr;
-    NewFileActions *m_newFileActions = nullptr;
+    GitFileList *m_changes = nullptr;
     QTreeWidget *m_commits = nullptr;
 };
 

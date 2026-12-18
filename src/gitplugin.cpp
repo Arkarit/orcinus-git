@@ -84,11 +84,18 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
 {
     QMutexLocker locker(&m_mutex);
     QStringList newFiles;
+    m_chosen.clear();
+    bool rootChosen = false;
     for (const KFileItem &item : items) {
         const QString path = relativePath(item);
+        rootChosen = rootChosen || path.isEmpty();
+        m_chosen.append(item.isDir() ? path + QLatin1Char('/') : path);
         if (!path.isEmpty() && m_status.versionOf(path, item.isDir()) == UnversionedVersion) {
             newFiles.append(item.isDir() ? path + QLatin1Char('/') : path);
         }
+    }
+    if (rootChosen) {
+        m_chosen.clear(); // all of it
     }
     m_commitAction->setEnabled(!m_root.isEmpty() && !GitOperations::instance()->isRunning(m_root));
     return QList<QAction *>{m_commitAction} + m_newFileActions->actionsFor(m_root, newFiles);
@@ -117,11 +124,13 @@ void GitPlugin::repositoryChanged(const QString &root, const QString &message)
 void GitPlugin::commit()
 {
     QString root;
+    QStringList chosen;
     {
         QMutexLocker locker(&m_mutex);
         root = m_root;
+        chosen = m_chosen;
     }
-    CommitDialog::commitIn(root, QApplication::activeWindow());
+    CommitDialog::commitIn(root, QApplication::activeWindow(), chosen);
 }
 
 #include "moc_gitplugin.cpp"
