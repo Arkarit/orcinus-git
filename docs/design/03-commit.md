@@ -43,14 +43,14 @@ window; who likes a workbench has Git next to the files all the time. Both use t
 | Place | Layout |
 |---|---|
 | Window *Commit* | message, list and diff; not modal, one per repository |
-| Panel, docked at a side | list, message below; no room for the diff |
+| Panel, docked at a side | list, below it *Diff*, *Commit* and *Last Commits*, each can be collapsed |
 | Panel, docked at the bottom or detached | message, list and diff side by side, as soon as there is room (about 800 px) |
 
 - **The state belongs to the repository**, not to the place: the message, the check boxes, the chosen changes. What is
   started in the panel can be finished in the window. Both can be open, they follow each other. The message
   is also kept when Orcinus is closed.
 - ***Git Commit…*** uses the panel if it is visible: it checks the files and puts the cursor into the message.
-  Otherwise it opens the window.
+  Otherwise it opens the window. If *Commit* is collapsed in the panel, it is opened.
 - **New changes** that appear while the user works are checked, as at the start; not versioned files are not. A box the
   user has changed stays as it is.
 - **After a commit** the message is cleared, and a line says what was committed, with the link *Push*. The panel
@@ -77,15 +77,20 @@ TortoiseGit's layout, with TortoiseHg's diff next to the list.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="mockups/panel-dark.svg">
-  <img alt="Mockup of the Git panel at the side: branch, files with check boxes, message, Commit" src="mockups/panel-light.svg">
+  <img alt="Mockup of the Git panel at the side: the same panel three times, with different parts open" src="mockups/panel-light.svg">
 </picture>
 
 - The message is below the list here: the way goes from top to bottom, and *Commit* is at the same place as in the window.
 - The button with the arrow has the recent messages.
-- In a narrow panel a file opens its diff with a double click. To choose single changes, *Choose Changes…* in the
-  context menu opens the window at this file.
+- **Diff, Commit and Last Commits can be collapsed** (idea of the user, 2026-12-19), each on its own. At the start
+  only *Commit* is open. The panel remembers which parts are open and how high they are; the borders between them can
+  be dragged. The file list is always there and gets the room that is left.
+- **A collapsed part still says the essential**: the file of the diff, how many files are chosen.
+- The diff follows the current file and has the check boxes for single changes, as in the window. While it is
+  collapsed, it is not read. A double click still opens the diff program.
+- If the panel is too low for all open parts, it scrolls as a whole instead of squeezing them.
 
-Docked at the bottom, or detached:
+Docked at the bottom, or detached, the parts are side by side; they can be collapsed there as well:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="mockups/panel-wide-dark.svg">

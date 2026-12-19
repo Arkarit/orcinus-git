@@ -220,27 +220,72 @@ def panel_header(s, x, w):
         s.button(x + 8 + i * 70, 72, 62, name)
 
 
-def panel(c):
+def section(s, y, title, is_open, note="", w=329):
+    """The header of a part that can be collapsed; @return where its content starts."""
+    s.rect(0, y, w, 26, "title", "line", 0)
+    shape = f"M9 {y + 11}l4 4l4-4" if is_open else f"M11 {y + 9}l4 4l-4 4"
+    s.parts.append(f'<path d="{shape}" fill="none" stroke="{s.color("text")}" stroke-width="1.4"/>')
+    s.text(26, y + 18, title, bold=True, size=12.5)
+    s.text(w - 11, y + 18, note, "dim", anchor="end", size=12)
+    return y + 26
+
+
+def narrow_diff(s, y, h):
+    """The diff in the panel: long lines are cut off, it scrolls."""
+    s.rect(0, y, 329, h, "view", "line", 0)
+    y += 1
+    for state, title, lines in ((2, "void Player::jump()", (("-", "const float height = 2.0f;"), ("+", "const float height = 2.6f;"),
+                                                            (" ", "m_velocity.y = speedFor(height);"))),
+                                (0, "void Player::update(float delta)", ((" ", "move(delta);"), ("+", "qDebug() << \"position\" << m_po…"),
+                                                                         ("+", "qDebug() << \"velocity\" << m_ve…")))):
+        s.rect(1, y, 327, 22, "hunk", None, 0)
+        s.check(10, y + 4, state)
+        s.text(32, y + 16, title, "text" if state else "dim", mono=True, size=11.5)
+        y += 22
+        for kind, line in lines:
+            if kind != " " and state:
+                s.rect(1, y, 327, 19, "plusbg" if kind == "+" else "minusbg", None, 0)
+            s.text(14, y + 14, kind, "dim" if not state else {"+": "plus", "-": "minus"}.get(kind, "text"), mono=True, size=11.5)
+            s.text(32, y + 14, line, "dim" if not state else {"+": "plus", "-": "minus"}.get(kind, "text"), mono=True, size=11.5,
+                   strike=kind != " " and not state)
+            y += 19
+        y += 5
+
+
+def panel(c, diff_open=True, commit_open=True):
     """Docked at a side."""
-    s = Svg(330, 590, c)
-    s.rect(0, 0, 329, 589, "win", "line", 0)
+    s = Svg(330, 760, c)
+    s.rect(0, 0, 329, 759, "win", "line", 0)
     s.text(12, 21, "Git", bold=True)
     panel_header(s, 0, 330)
-    compact_list(s, 0, 108, 329, 256)
-    s.text(12, 383, "5 of 7 files chosen", "dim", size=12)
-    s.text(318, 383, "+90 −14", "dim", anchor="end", size=12)
-    s.rect(8, 394, 313, 108)
-    s.text(16, 413, "Make the player jump higher", mono=True, size=12)
-    s.text(16, 445, "The first level needs it. The debug", mono=True, size=12)
-    s.text(16, 462, "output stays here for now.", mono=True, size=12)
-    s.text(314, 495, "27/72", "dim", anchor="end", size=11)
-    s.check(8, 518, 0)
-    s.text(30, 530, "Amend")
-    s.combo(88, 511, 46, "↺")
-    s.button(196, 511, 125, "Commit", menu=True, default=True)
-    s.hline(0, 552, 329)
-    s.parts.append(f'<path d="M14 563l4 4l-4 4" fill="none" stroke="{s.color("text")}" stroke-width="1.4"/>')
-    s.text(28, 571, "Last Commits")
+    bottom = 759 - 26                       # Last Commits
+    commit = bottom - 26 - (158 if commit_open else 0)
+    diff_top = commit - 26 - (170 if diff_open else 0)
+    compact_list(s, 0, 108, 329, diff_top - 108)
+    y = section(s, diff_top, "Diff", diff_open, "player.cpp, 1 of 2 chosen" if diff_open else "player.cpp")
+    if diff_open:
+        narrow_diff(s, y, 170)
+    y = section(s, commit, "Commit", commit_open, "5 of 7 files, +90 −14")
+    if commit_open:
+        s.rect(8, y + 8, 313, 104)
+        s.text(16, y + 27, "Make the player jump higher", mono=True, size=12)
+        s.text(16, y + 59, "The first level needs it. The debug", mono=True, size=12)
+        s.text(16, y + 76, "output stays here for now.", mono=True, size=12)
+        s.text(314, y + 105, "27/72", "dim", anchor="end", size=11)
+        s.check(8, y + 129, 0)
+        s.text(30, y + 141, "Amend")
+        s.combo(88, y + 122, 46, "↺")
+        s.button(196, y + 122, 125, "Commit", menu=True, default=True)
+    section(s, bottom, "Last Commits", False)
+    return s
+
+
+def panel_sections(c):
+    """The same panel with different parts open."""
+    s = Svg(1060, 800, c)
+    for i, (title, args) in enumerate((("Default", (False, True)), ("With the diff", (True, True)), ("Only the files", (False, False)))):
+        s.text(i * 365 + 165, 20, title, "dim", bold=True, anchor="middle")
+        s.parts.append(f'<g transform="translate({i * 365},34)">{"".join(panel(c, *args).parts)}</g>')
     return s
 
 
@@ -268,11 +313,11 @@ def panel_wide(c):
 
 def workbench(c):
     """The panel in its place: Git, files, AI."""
-    s = Svg(1240, 640, c)
+    s = Svg(1240, 810, c)
     s.window("mygame – Orcinus")
     inner = panel(c)
     s.parts.append(f'<g transform="translate(0,38)">{"".join(inner.parts)}</g>')
-    s.rect(336, 38, 560, 589, "view", "line", 0)
+    s.rect(336, 38, 560, 759, "view", "line", 0)
     s.text(348, 59, "mygame  ›  src", bold=True)
     s.hline(336, 68, 560)
     for i, (name, kind, color) in enumerate((("assets", "folder", None), ("levels", "folder", "warnline"), ("enemy.cpp", "file", "added"), ("enemy.h", "file", None),
@@ -284,13 +329,13 @@ def workbench(c):
         if color:
             s.parts.append(f'<circle cx="362" cy="{y + 12}" r="4.5" fill="{s.color(color)}"/>')
         s.text(374, y + 12, name)
-    s.rect(902, 38, 337, 589, "win", "line", 0)
+    s.rect(902, 38, 337, 759, "win", "line", 0)
     s.text(914, 59, "AI Assistant", bold=True)
-    s.rect(912, 72, 317, 466)
+    s.rect(912, 72, 317, 636)
     s.text(924, 98, "The jump height is now 2.6. I left two", size=12)
     s.text(924, 115, "debug lines in update() for you to check.", size=12)
-    s.rect(912, 548, 317, 64)
-    s.text(924, 570, "Message…", "dim")
+    s.rect(912, 718, 317, 64)
+    s.text(924, 740, "Message…", "dim")
     return s
 
 
@@ -376,7 +421,7 @@ def lfs_menu(c):
 
 for variant, palette in (("light", LIGHT), ("dark", DARK)):
     overview(palette).save(f"overview-{variant}.svg")
-    panel(palette).save(f"panel-{variant}.svg")
+    panel_sections(palette).save(f"panel-{variant}.svg")
     panel_wide(palette).save(f"panel-wide-{variant}.svg")
     workbench(palette).save(f"workbench-{variant}.svg")
     commit_dialog(palette).save(f"commit-{variant}.svg")

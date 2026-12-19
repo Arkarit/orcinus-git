@@ -28,7 +28,8 @@ Two forms of the same thing.
   *Working Tree*.
 - Then *Pull*, *Push*, *Sync* with text; the rest is in the *Git* menu.
 - The file list in its compact form with check boxes, always of the whole repository.
-- Below it the message and *Commit*: see [section 3](03-commit.md). There is no separate mode for committing.
+- Below it three parts that can be collapsed: *Diff*, *Commit* and *Last Commits*; see [section 3](03-commit.md).
+  There is no separate mode for committing.
 - The last commits with the labels of branches, colored as in TortoiseGit's log: the current branch red,
   remote branches peach. A double click opens the log. Collapsed by default, to leave the room to the files.
 
