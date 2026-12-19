@@ -35,6 +35,7 @@ public:
         QString gitDirectory;
         QString commonDirectory;
         bool lastCommitPublished = false; ///< on a remote repository, as far as known here
+        GitRepository::LfsFiles lfs; ///< among the changed files
     };
 
     explicit RepositoryMonitor(QObject *parent = nullptr);

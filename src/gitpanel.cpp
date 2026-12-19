@@ -16,6 +16,7 @@
 #include "workingtreewindow.h"
 
 #include <KLocalizedString>
+#include <KMessageWidget>
 
 #include <Orcinus/WindowContext>
 
@@ -147,6 +148,7 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     commitLayout->addWidget(m_controls->news);
     commitLayout->addWidget(m_controls->message, 1);
     commitLayout->addWidget(m_controls->hint);
+    commitLayout->addWidget(m_controls->lfs);
     commitLayout->addWidget(m_controls->problem);
     auto *commitRow = new QHBoxLayout;
     commitRow->addWidget(m_controls->amend);

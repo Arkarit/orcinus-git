@@ -12,6 +12,7 @@
 #include "state.h"
 
 #include <KLocalizedString>
+#include <KMessageWidget>
 
 #include <QApplication>
 #include <QCheckBox>
@@ -65,6 +66,7 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     auto *filesPart = new QWidget;
     auto *filesLayout = new QVBoxLayout(filesPart);
     filesLayout->setContentsMargins(0, 0, 0, 0);
+    filesLayout->addWidget(m_controls->lfs);
     // The groups of TortoiseGit, as links.
     const std::pair<const char *, QString> kinds[] = {{"all", i18nc("@action link: check these files", "All")},
                                                       {"none", i18nc("@action link: check these files", "None")},

@@ -7,11 +7,15 @@
 #include "gitrepository.h"
 
 #include <KLocalizedString>
+#include <KShell>
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QProcess>
+#include <QSet>
+#include <QStandardPaths>
 
 #include <memory>
 
@@ -377,9 +381,190 @@ QHash<QString, GitRepository::LineCount> GitRepository::lineCounts() const
     return counts;
 }
 
+GitRepository::LfsFiles GitRepository::lfsFiles(const QStringList &paths) const
+{
+    LfsFiles files;
+    if (paths.isEmpty()) {
+        return files;
+    }
+    QByteArray input;
+    for (const QString &path : paths) {
+        input += path.toUtf8() + '\0'; // plain paths, not pathspecs
+    }
+    const Result result = run({QStringLiteral("check-attr"), QStringLiteral("-z"), QStringLiteral("--stdin"), QStringLiteral("filter")}, input);
+    const QList<QByteArray> fields = result.output.split('\0'); // path, "filter", value
+    for (qsizetype i = 0; i + 2 < fields.size(); i += 3) {
+        if (fields.at(i + 2) == "lfs") {
+            files.paths.append(QString::fromUtf8(fields.at(i)));
+        }
+    }
+    if (!files.paths.isEmpty()) {
+        files.state = lfsState();
+    }
+    return files;
+}
+
+GitRepository::LfsState GitRepository::lfsState() const
+{
+    // Git prefers "process". Usually both are "git-lfs …", but it may be a path.
+    QString command = config(QStringLiteral("filter.lfs.process"));
+    if (command.isEmpty()) {
+        command = config(QStringLiteral("filter.lfs.clean"));
+    }
+    QString program = KShell::splitArgs(command).value(0);
+    if (program.isEmpty() || program == QLatin1String("git")) { // "git lfs …" or "git-lfs …"
+        program = QStringLiteral("git-lfs");
+    }
+    bool installed = !QStandardPaths::findExecutable(program).isEmpty();
+    if (!installed) {
+        // Git looks in its own folder as well.
+        const QString gitFolder = QString::fromUtf8(run({QStringLiteral("--exec-path")}).output).trimmed();
+        installed = !QStandardPaths::findExecutable(program, {gitFolder}).isEmpty();
+    }
+    if (!installed) {
+        return LfsState::NotInstalled;
+    }
+    return command.isEmpty() ? LfsState::NotSetUp : LfsState::Working;
+}
+
+QString GitRepository::setUpLfs() const
+{
+    const Result result = run({QStringLiteral("lfs"), QStringLiteral("install"), QStringLiteral("--local")});
+    if (result.ok) {
+        return QString();
+    }
+    if (lfsState() == LfsState::Working) {
+        // Git LFS never replaces a hook of somebody else, and neither do we. It reports this on the standard output.
+        return i18nc("@info",
+                     "Files are stored in Git LFS now, but its hooks could not be installed. Without them, a push does not upload these files.\n%1",
+                     QString::fromUtf8(result.output).trimmed());
+    }
+    return result.error;
+}
+
+QString GitRepository::lfsProblem(const QString &path, LfsState state) const
+{
+    if (state == LfsState::Working) {
+        return QString();
+    }
+    const QString size = QLocale().formattedDataSize(QFileInfo(QDir(m_root).filePath(path)).size());
+    if (state == LfsState::NotSetUp) {
+        return i18nc("@info %1 is a file, %2 its size",
+                     "“%1” (%2) should go to Git LFS, but Git LFS is not set up in this repository. "
+                     "Without it the file would become a permanent part of the history, and many servers would refuse the push.",
+                     path,
+                     size);
+    }
+    return i18nc("@info %1 is a file, %2 its size",
+                 "“%1” (%2) should go to Git LFS, but Git LFS is not installed on this computer. Install the package “git-lfs”.",
+                 path,
+                 size);
+}
+
+QStringList GitRepository::existingFiles(const QStringList &paths) const
+{
+    QStringList files;
+    QStringList folders;
+    for (const QString &path : paths) {
+        const QFileInfo info(QDir(m_root).filePath(path));
+        if (info.isDir() && !info.isSymLink()) {
+            folders.append(literal(path));
+        } else if (info.exists()) {
+            files.append(path);
+        }
+    }
+    if (!folders.isEmpty()) {
+        const Result result = run(QStringList{QStringLiteral("ls-files"),
+                                              QStringLiteral("-z"),
+                                              QStringLiteral("--cached"),
+                                              QStringLiteral("--others"),
+                                              QStringLiteral("--exclude-standard"),
+                                              QStringLiteral("--")}
+                                  + folders);
+        const QList<QByteArray> names = result.output.split('\0');
+        for (const QByteArray &name : names) {
+            if (!name.isEmpty()) {
+                files.append(QString::fromUtf8(name));
+            }
+        }
+    }
+    return files;
+}
+
+QString GitRepository::repairStagedLfsFiles(const QStringList &paths, bool wholeIndex) const
+{
+    // ":<mode> <mode> <hash> <hash> <status>", then the path.
+    const Result staged = run({QStringLiteral("diff"),
+                               QStringLiteral("--cached"),
+                               QStringLiteral("--raw"),
+                               QStringLiteral("-z"),
+                               QStringLiteral("--no-abbrev"),
+                               QStringLiteral("--no-renames"),
+                               QStringLiteral("--no-ext-diff"),
+                               QStringLiteral("--diff-filter=d")});
+    const QList<QByteArray> fields = staged.output.split('\0');
+    const QSet<QString> chosen(paths.cbegin(), paths.cend());
+    QHash<QString, QByteArray> hashes;
+    for (qsizetype i = 0; i + 1 < fields.size(); i += 2) {
+        const QString path = QString::fromUtf8(fields.at(i + 1));
+        if (wholeIndex || chosen.contains(path)) {
+            hashes.insert(path, fields.at(i).split(' ').value(3));
+        }
+    }
+    const LfsFiles lfs = lfsFiles(hashes.keys());
+    if (lfs.paths.isEmpty()) {
+        return QString();
+    }
+    if (lfs.state != LfsState::Working) {
+        return lfsProblem(lfs.paths.constFirst(), lfs.state);
+    }
+    QByteArray input;
+    for (const QString &path : lfs.paths) {
+        input += hashes.value(path) + '\n';
+    }
+    const QList<QByteArray> sizes = run({QStringLiteral("cat-file"), QStringLiteral("--batch-check=%(objectsize)")}, input).output.split('\n');
+    QStringList inFullSize;
+    for (qsizetype i = 0; i < lfs.paths.size(); ++i) {
+        constexpr qint64 MaximumPointerSize = 1024; // from the specification of Git LFS
+        if (sizes.value(i).toLongLong() >= MaximumPointerSize) {
+            inFullSize.append(lfs.paths.at(i));
+        }
+    }
+    if (inFullSize.isEmpty()) {
+        return QString();
+    }
+    if (wholeIndex) {
+        // Staged, then changed again: staging it now would commit other content than the user has chosen.
+        const Result changed = run({QStringLiteral("diff"), QStringLiteral("--name-only"), QStringLiteral("-z"), QStringLiteral("--no-ext-diff")});
+        const QList<QByteArray> names = changed.output.split('\0');
+        for (const QString &path : std::as_const(inFullSize)) {
+            if (names.contains(path.toUtf8())) {
+                return i18nc("@info", "The staged part of “%1” is not stored in Git LFS. Check the whole file.", path);
+            }
+        }
+    }
+    const Result repaired =
+        run({QStringLiteral("add"), QStringLiteral("--renormalize"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")},
+            pathList(inFullSize),
+            -1);
+    return repaired.ok ? QString() : repaired.error;
+}
+
+bool GitRepository::lfsBlocksAdding(const QStringList &paths) const
+{
+    return lfsFiles(existingFiles(paths)).state == LfsState::NotSetUp;
+}
+
 QString GitRepository::add(const QStringList &paths) const
 {
-    const Result result = run({QStringLiteral("add"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")}, pathList(paths));
+    const LfsFiles lfs = lfsFiles(existingFiles(paths));
+    if (lfs.state != LfsState::Working) {
+        return lfsProblem(lfs.paths.constFirst(), lfs.state);
+    }
+    // Git LFS copies and hashes large files: no time limit for them.
+    const Result result = run({QStringLiteral("add"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")},
+                              pathList(paths),
+                              lfs.paths.isEmpty() ? Timeout : -1);
     return result.ok ? QString() : result.error;
 }
 
@@ -466,6 +651,11 @@ QString GitRepository::commit(const CommitRequest &request) const
     if (request.paths.isEmpty() && !request.wholeIndex && !request.amend) {
         return i18nc("@info", "Nothing was chosen to commit.");
     }
+    // Again, though the window has checked it: .gitattributes or the settings may have changed since.
+    const LfsFiles lfs = lfsFiles(existingFiles(request.paths));
+    if (lfs.state != LfsState::Working) {
+        return lfsProblem(lfs.paths.constFirst(), lfs.state);
+    }
     const QStringList pathsFromInput{QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")};
 
     QStringList arguments{QStringLiteral("commit"), QStringLiteral("--cleanup=whitespace"), QStringLiteral("--message=") + request.message};
@@ -475,15 +665,23 @@ QString GitRepository::commit(const CommitRequest &request) const
 
     if (request.wholeIndex) {
         if (!request.paths.isEmpty()) {
-            const Result added = run(QStringList{QStringLiteral("add"), QStringLiteral("--all")} + pathsFromInput, pathList(request.paths));
+            const Result added = run(QStringList{QStringLiteral("add"), QStringLiteral("--all")} + pathsFromInput, pathList(request.paths), -1);
             if (!added.ok) {
                 return added.error;
             }
+        }
+        const QString error = repairStagedLfsFiles({}, true);
+        if (!error.isEmpty()) {
+            return error;
         }
         const Result committed = run(arguments, QByteArray(), -1);
         return committed.ok ? QString() : committed.error;
     }
 
+    const QString error = repairStagedLfsFiles(request.paths, false);
+    if (!error.isEmpty()) {
+        return error;
+    }
     // New files have to be known to git before a commit can name them.
     if (!request.newFiles.isEmpty()) {
         const Result added = run(QStringList{QStringLiteral("add"), QStringLiteral("--intent-to-add")} + pathsFromInput, pathList(request.newFiles));

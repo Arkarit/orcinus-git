@@ -44,6 +44,7 @@ target_link_libraries(orcinusgitcore PUBLIC
     KF6::KIOCore
     KF6::KIOGui
     KF6::ConfigCore
+    KF6::WidgetsAddons
 )
 
 # The metadata names the API version the plugin is built against.

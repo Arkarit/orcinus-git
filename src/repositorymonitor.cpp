@@ -134,13 +134,21 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
         if (newFolders == GitRepository::NewFolders::WithFiles && status.entries().size() > ManyNewFiles) {
             status = repository.changes(GitRepository::NewFolders::AsWhole, withIgnored);
         }
+        QStringList changedFiles;
+        const QList<GitStatus::Entry> entries = status.entries();
+        for (const GitStatus::Entry &entry : entries) {
+            if (entry.version != KVersionControlPlugin::RemovedVersion && entry.version != KVersionControlPlugin::IgnoredVersion) {
+                changedFiles.append(entry.path);
+            }
+        }
         return {root,
                 status,
                 commitCount > 0 ? repository.log(commitCount) : QList<GitRepository::Commit>(),
                 repository.pending(),
                 repository.gitDirectory(),
                 repository.commonDirectory(),
-                repository.isLastCommitPublished()};
+                repository.isLastCommitPublished(),
+                repository.lfsFiles(changedFiles)};
     };
 }
 

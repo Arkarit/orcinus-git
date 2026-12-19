@@ -18,6 +18,7 @@
 #include <QIcon>
 #include <QMessageBox>
 #include <QPointer>
+#include <QPushButton>
 #include <QtConcurrent>
 
 #include <algorithm>
@@ -96,12 +97,15 @@ QList<QAction *> NewFileActions::actionsFor(const QString &root, const QStringLi
 
 void NewFileActions::add()
 {
-    const QString root = m_root;
-    const QStringList paths = m_paths;
-    const QPointer<QWidget> window = QApplication::activeWindow();
+    addFiles(m_root, m_paths, QApplication::activeWindow());
+}
+
+void NewFileActions::addFiles(const QString &root, const QStringList &paths, QWidget *parentWindow)
+{
+    const QPointer<QWidget> window = parentWindow;
     // In a worker: a folder may have many files.
     auto *watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this, [watcher, root, window, count = int(paths.size())]() {
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, root, paths, window, count = int(paths.size())]() {
         watcher->deleteLater();
         const QString error = watcher->result();
         GitOperations::instance()->notifyChanged(
@@ -110,7 +114,26 @@ void NewFileActions::add()
                 ? i18ncp("@info:status", "Added %1 item. The next commit can include it.", "Added %1 items. The next commit can include them.", count)
                 : QString());
         if (!error.isEmpty()) {
-            QMessageBox::warning(window, i18nc("@title:window", "Git Add"), error);
+            QMessageBox box(QMessageBox::Warning, i18nc("@title:window", "Git Add"), error, QMessageBox::NoButton, window);
+            box.setTextFormat(Qt::PlainText);
+            QPushButton *setUp = nullptr;
+            if (GitRepository(root).lfsBlocksAdding(paths)) {
+                setUp = box.addButton(i18nc("@action:button", "Set Up LFS"), QMessageBox::AcceptRole);
+                box.addButton(QMessageBox::Cancel);
+            } else {
+                box.addButton(QMessageBox::Ok);
+            }
+            const QPointer<NewFileActions> self(this); // the view may be closed meanwhile
+            box.exec();
+            if (self && setUp && box.clickedButton() == setUp) {
+                const QString setUpError = GitRepository(root).setUpLfs();
+                if (!setUpError.isEmpty()) {
+                    QMessageBox::warning(window, i18nc("@title:window", "Git Add"), setUpError);
+                }
+                if (GitRepository(root).lfsState() == GitRepository::LfsState::Working) {
+                    addFiles(root, paths, window);
+                }
+            }
         }
     });
     watcher->setFuture(QtConcurrent::run([root, paths]() {

@@ -138,6 +138,26 @@ public:
     /// @return The changed lines since the last commit for each changed file that git knows.
     QHash<QString, LineCount> lineCounts() const;
 
+    /// Whether git can hand files over to Git LFS. If not, it may commit them in full size without an error.
+    enum class LfsState {
+        Working,
+        NotSetUp, ///< git-lfs is installed, but not configured
+        NotInstalled, ///< there is no git-lfs, whether it is configured or not
+    };
+    struct LfsFiles {
+        QStringList paths; ///< the ones a rule in .gitattributes gives to Git LFS
+        LfsState state = LfsState::Working; ///< only determined if there are any
+    };
+    /// @param paths Files that exist, relative to the root.
+    LfsFiles lfsFiles(const QStringList &paths) const;
+    LfsState lfsState() const;
+    /// Configures Git LFS and its hooks for this repository. @return As add().
+    QString setUpLfs() const;
+    /// @return Whether add() fails for these until setUpLfs() was called.
+    bool lfsBlocksAdding(const QStringList &paths) const;
+    /// @return Why @p path cannot be added or committed; empty if @p state is Working.
+    QString lfsProblem(const QString &path, LfsState state) const;
+
     /// Makes git know new files, so they belong to the changes. @param paths Files and folders,
     /// relative to the root. @return An error message, or an empty string on success.
     QString add(const QStringList &paths) const;
@@ -191,6 +211,14 @@ private:
         QByteArray output;
         QString error;
     };
+    /// @return The files among @p paths, and the ones in the folders among them that git would add.
+    QStringList existingFiles(const QStringList &paths) const;
+    /**
+     * Replaces files that were staged in full size before Git LFS was set up by their pointers.
+     * Git itself considers them up to date, and would commit them like this.
+     * @param wholeIndex All staged files are committed, not just @p paths.
+     */
+    QString repairStagedLfsFiles(const QStringList &paths, bool wholeIndex) const;
     /// @param timeout In milliseconds, -1 for none.
     Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000) const;
 

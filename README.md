@@ -41,6 +41,9 @@ for every Orcinus version.
 - Settings: *Configure Orcinus → Plugins → Git* (diff program, double click, commit dialog)
   and *Configure Orcinus → Panels → Git* (the list of the last commits).
 
+- Git LFS: if a file belongs to Git LFS by `.gitattributes`, but LFS is not set up or not installed, *Commit* and *Git Add*
+  stop and offer to set it up. Otherwise git would commit it in full size without an error.
+
 Not included yet: resolving conflicts, continuing a rebase, stashes, tags.
 
 It is one plugin module in the namespace `orcinus/plugins`, with a version control plugin (states,
@@ -50,7 +53,7 @@ loads it.
 
 ## Building
 
-Needs Qt 6, KDE Frameworks 6 (ColorScheme, Config, CoreAddons, I18n, KIO), git, and the Orcinus plugin SDK (Orcinus
+Needs Qt 6, KDE Frameworks 6 (ColorScheme, Config, CoreAddons, I18n, KIO, WidgetsAddons), git, and the Orcinus plugin SDK (Orcinus
 configured with `-DWHALE_INSTALL_PLUGIN_SDK=ON` and installed):
 
 ```bash

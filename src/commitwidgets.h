@@ -14,6 +14,8 @@
 #include <QPointer>
 
 class CommitDraft;
+class KMessageWidget;
+class QAction;
 class QCheckBox;
 class QLabel;
 class QToolButton;
@@ -95,6 +97,7 @@ public:
     QToolButton *const recent;
     QToolButton *const commit;
     QLabel *const problem;
+    KMessageWidget *const lfs; ///< files that should go to Git LFS, but cannot
     QLabel *const news; ///< changes that came while the message was written
     QLabel *const done; ///< what was committed, with a link to push it
 
@@ -113,6 +116,7 @@ private:
 
     QPointer<CommitDraft> m_draft;
     QPointer<QWidget> m_mainWindow;
+    QAction *m_setUpLfs;
     bool m_pushAfterwards = false;
 };
 

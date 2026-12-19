@@ -34,6 +34,7 @@ public:
 
 private:
     void add();
+    void addFiles(const QString &root, const QStringList &paths, QWidget *parentWindow);
     void ignore(const QStringList &patterns);
 
     QString m_root;

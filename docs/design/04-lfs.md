@@ -12,8 +12,9 @@ goes to a separate storage. **Without LFS that works, the plugin is of no use fo
 ## What already works by itself
 
 LFS hooks into git as a filter and as hooks. Everything that goes through `git add`, `git commit`,
-`git switch`, `git pull` and `git push` uses it, also the commit dialog with its ways to commit. This was
-checked with a stand-in filter; it still has to be checked with the real `git-lfs`.
+`git switch`, `git pull` and `git push` uses it, also the commit dialog with its ways to commit. Adding and committing
+were checked with the real `git-lfs` 3.7.1 (2026-12-19). The package of Debian and Ubuntu sets the filter up for the whole
+system, and `git-lfs` installs its hooks in a repository by itself when the first file is added.
 
 ## What goes wrong without support
 
@@ -25,7 +26,11 @@ checked with a stand-in filter; it still has to be checked with the real `git-lf
 3. **The diff shows the pointer**: changed `oid` and `size` lines instead of "this picture is different".
    "Lines added 2, removed 2" is wrong as well.
 4. **Pointers instead of content** in the folder, if the repository was cloned without LFS.
-5. **No progress:** `git-lfs` is silent when its output is not a terminal. A push of gigabytes looks stuck.
+5. **The repository has its own `pre-push` hook.** Then `git-lfs` does not install its hook. Adding and
+   committing work, but a push uploads only the pointers, and the content is missing for everybody else.
+6. **Files that were staged before LFS was set up** stay in the index in full size, as git considers them up to date. A
+   commit of the index, e.g. of a merge, stores them like this.
+7. **No progress:** `git-lfs` is silent when its output is not a terminal. A push of gigabytes looks stuck.
 
 ## TortoiseGit
 
@@ -49,6 +54,10 @@ We take over the locks and add what protects the user.
 - **Before a commit** the dialog checks the chosen files (`git check-attr filter`). If one belongs to LFS,
   but LFS is not set up, the commit is blocked, with the button *Set Up LFS* (`git lfs install --local`). If
   `git-lfs` is missing, it says which package to install. The same check protects *Git Add*.
+- **Files staged in full size earlier** are staged again as pointers when they are committed (`git add --renormalize`). If only a
+  part of such a file was staged, the commit stops with an explanation.
+- **A `pre-push` hook that does not call `git-lfs`**: a note before the commit, and *Push* is blocked as long as LFS is in
+  use. We never replace or change the hook of somebody else; the message says how to call `git lfs pre-push` from it.
 - **A large file without an LFS rule** (from 50 MB; GitHub refuses files over 100 MB): a warning, with the offer
   to store this type in LFS. This does not block.
 - **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", with a preview for pictures. Line counts
@@ -82,6 +91,11 @@ lock such files.
 - Lock information comes from the server (`git lfs locks --verify --json`), in the background. Between two calls
   and offline, the list shows the last known state (`--cached`).
 - Not every server supports locks. Then the entries are disabled, with the reason as tool tip.
+
+## State
+
+Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size. Next: the
+`pre-push` hook, the diff, large files, progress and missing files, in this order.
 
 ## Tests
 

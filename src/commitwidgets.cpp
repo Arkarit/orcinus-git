@@ -12,7 +12,9 @@
 #include "gitsettings.h"
 
 #include <KLocalizedString>
+#include <KMessageWidget>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QFontDatabase>
 #include <QKeyEvent>
@@ -188,6 +190,7 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
     , recent(new QToolButton(parent))
     , commit(new QToolButton(parent))
     , problem(new QLabel(parent))
+    , lfs(new KMessageWidget(parent))
     , news(new QLabel(parent))
     , done(new QLabel(parent))
 {
@@ -211,6 +214,18 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
         label->setTextFormat(Qt::PlainText);
     }
     problem->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    lfs->setObjectName(QStringLiteral("gitCommitLfs"));
+    lfs->setMessageType(KMessageWidget::Warning);
+    lfs->setCloseButtonVisible(false);
+    lfs->setWordWrap(true);
+    lfs->setTextFormat(Qt::PlainText);
+    m_setUpLfs = new QAction(i18nc("@action:button", "Set Up LFS"), this);
+    m_setUpLfs->setObjectName(QStringLiteral("gitSetUpLfs"));
+    connect(m_setUpLfs, &QAction::triggered, this, [this]() {
+        if (m_draft) {
+            m_draft->setUpLfs();
+        }
+    });
     length->setObjectName(QStringLiteral("gitCommitLength"));
     length->setToolTip(i18nc("@info:tooltip", "Length of the first line, and how long it should be at most"));
     news->setObjectName(QStringLiteral("gitCommitNews"));
@@ -386,6 +401,16 @@ void CommitControls::update()
 
     problem->setText(m_draft ? m_draft->problem() : QString());
     problem->setVisible(!problem->text().isEmpty());
+
+    const QString lfsProblem = m_draft ? m_draft->lfsProblem() : QString();
+    if (!lfsProblem.isEmpty()) {
+        const bool offered = m_draft->canSetUpLfs();
+        if (offered != lfs->actions().contains(m_setUpLfs)) {
+            offered ? lfs->addAction(m_setUpLfs) : lfs->removeAction(m_setUpLfs);
+        }
+        lfs->setText(lfsProblem);
+    }
+    lfs->setVisible(!lfsProblem.isEmpty());
 
     const QStringList changes = m_draft ? m_draft->newChanges() : QStringList();
     news->setVisible(!changes.isEmpty());

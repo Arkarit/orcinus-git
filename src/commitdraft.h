@@ -79,6 +79,11 @@ public:
     bool isCommitting() const;
     /// Why the commit is not possible or has failed, or a warning; may be empty.
     QString problem() const;
+    /// Why a checked file cannot go to Git LFS, as it should; then the commit is not possible.
+    QString lfsProblem() const;
+    /// Whether setUpLfs() solves lfsProblem().
+    bool canSetUpLfs() const;
+    void setUpLfs();
     /// What was committed last, until the next message is written.
     QString summary() const;
     /// Commits in a worker thread; then committed(), or changed() with a problem().

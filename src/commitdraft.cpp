@@ -449,10 +449,37 @@ QString CommitDraft::problem() const
     return QString();
 }
 
+QString CommitDraft::lfsProblem() const
+{
+    if (m_data.lfs.state == GitRepository::LfsState::Working) {
+        return QString();
+    }
+    for (const QString &path : m_data.lfs.paths) {
+        if (checkState(path) != Qt::Unchecked) {
+            return GitRepository(m_root).lfsProblem(path, m_data.lfs.state);
+        }
+    }
+    return QString();
+}
+
+bool CommitDraft::canSetUpLfs() const
+{
+    return m_data.lfs.state == GitRepository::LfsState::NotSetUp && !isCommitting();
+}
+
+void CommitDraft::setUpLfs()
+{
+    const QString error = GitRepository(m_root).setUpLfs();
+    readNow();
+    m_error = error;
+    Q_EMIT changed();
+}
+
 bool CommitDraft::canCommit() const
 {
     const bool anything = m_amend || m_data.pending != GitRepository::Pending::None || !checkedPaths().isEmpty();
-    return anything && !isCommitting() && !m_message.trimmed().isEmpty() && !GitOperations::instance()->isRunning(m_root) && obstacle().isEmpty();
+    return anything && !isCommitting() && !m_message.trimmed().isEmpty() && !GitOperations::instance()->isRunning(m_root) && obstacle().isEmpty()
+        && lfsProblem().isEmpty();
 }
 
 bool CommitDraft::isCommitting() const
