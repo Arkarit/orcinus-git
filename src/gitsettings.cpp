@@ -95,6 +95,16 @@ void GitSettings::setSummaryLength(int length)
     write("Commit", "SummaryLength", length, summaryLength());
 }
 
+int GitSettings::largeFileSize() const
+{
+    return std::clamp(config("Commit").readEntry("LargeFileSize", DefaultLargeFileSize), 0, 10000);
+}
+
+void GitSettings::setLargeFileSize(int size)
+{
+    write("Commit", "LargeFileSize", size, largeFileSize());
+}
+
 bool GitSettings::commitsShown() const
 {
     return config("Panel").readEntry("ShowCommits", false);

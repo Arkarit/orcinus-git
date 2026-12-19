@@ -16,6 +16,7 @@
 
 #include <QAction>
 #include <QCheckBox>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QKeyEvent>
 #include <QLabel>
@@ -226,6 +227,16 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
             m_draft->setUpLfs();
         }
     });
+    m_storeInLfs = new QAction(this);
+    m_storeInLfs->setObjectName(QStringLiteral("gitStoreInLfs"));
+    m_storeInLfs->setToolTip(i18nc("@info:tooltip",
+                                   "Adds a rule to .gitattributes. Files of this type that are versioned already count as changed then, "
+                                   "and move to Git LFS when they are committed. The history keeps its size."));
+    connect(m_storeInLfs, &QAction::triggered, this, [this]() {
+        if (m_draft) {
+            m_draft->storeLargeFileInLfs();
+        }
+    });
     length->setObjectName(QStringLiteral("gitCommitLength"));
     length->setToolTip(i18nc("@info:tooltip", "Length of the first line, and how long it should be at most"));
     news->setObjectName(QStringLiteral("gitCommitNews"));
@@ -403,11 +414,24 @@ void CommitControls::update()
     problem->setVisible(!problem->text().isEmpty());
 
     const QString lfsProblem = m_draft ? m_draft->lfsProblem() : QString();
-    const QString lfsText = !m_draft || !lfsProblem.isEmpty() ? lfsProblem : m_draft->lfsHint();
+    const QString largeFileHint = m_draft && lfsProblem.isEmpty() ? m_draft->largeFileHint() : QString();
+    // The most important one: the commit is not possible, it does lasting damage, it has to be pushed with care.
+    const QString lfsText = !lfsProblem.isEmpty() ? lfsProblem : !largeFileHint.isEmpty() ? largeFileHint : m_draft ? m_draft->lfsHint() : QString();
     if (!lfsText.isEmpty()) {
-        const bool offered = !lfsProblem.isEmpty() && m_draft->canSetUpLfs();
-        if (offered != lfs->actions().contains(m_setUpLfs)) {
-            offered ? lfs->addAction(m_setUpLfs) : lfs->removeAction(m_setUpLfs);
+        const auto offer = [this](QAction *action, bool offered) {
+            if (offered != lfs->actions().contains(action)) {
+                offered ? lfs->addAction(action) : lfs->removeAction(action);
+            }
+        };
+        offer(m_setUpLfs, !lfsProblem.isEmpty() && m_draft->canSetUpLfs());
+        offer(m_storeInLfs, !largeFileHint.isEmpty() && m_draft->canStoreInLfs());
+        if (!largeFileHint.isEmpty()) {
+            const QString path = m_draft->largeFile();
+            QString type = GitRepository::typePattern(path).isEmpty() ? QString() : QLatin1String("*.") + QFileInfo(path).suffix();
+            m_storeInLfs->setText(
+                type.isEmpty()
+                    ? i18nc("@action:button", "Store in Git LFS")
+                    : i18nc("@action:button %1 is a pattern like *.psd", "Store All %1 in Git LFS", type.replace(QLatin1Char('&'), QLatin1String("&&"))));
         }
         lfs->setText(lfsText);
     }

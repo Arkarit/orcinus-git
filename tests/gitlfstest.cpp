@@ -8,6 +8,7 @@
 #include "commitdraft.h"
 #include "gitoperations.h"
 #include "gitpush.h"
+#include "gitsettings.h"
 #include "newfileactions.h"
 #include "testrepository.h"
 
@@ -49,6 +50,9 @@ private Q_SLOTS:
     void testDiff();
     void testDiffWithChangedRule();
     void testLineCounts();
+    void testLargeFile();
+    void testLargeFileWithoutType();
+    void testLargeFileLimit();
     void testRealGitLfs();
 
 private:
@@ -76,6 +80,10 @@ install)
     git config --local filter.lfs.smudge "git-lfs smudge -- %f"
     git config --local filter.lfs.required true
     if [ -e .git/hooks/pre-push ]; then echo "Hook already exists: pre-push"; exit 2; fi
+    ;;
+track)
+    [ "$2" = --filename ] && shift
+    echo "$2 filter=lfs diff=lfs merge=lfs -text" >> .gitattributes
     ;;
 smudge)
     # The content of all test files is "xxx…".
@@ -480,6 +488,72 @@ void GitLfsTest::testLineCounts()
     QCOMPARE(counts.value(QStringLiteral("a.txt")).added, 1);
 }
 
+void GitLfsTest::testLargeFile()
+{
+    const QByteArray large(3 * 1024 * 1024, 'x');
+    GitSettings::instance()->setLargeFileSize(2);
+    m_repo->git("rm -q .gitattributes");
+    m_repo->commitAll("no-rules");
+    m_repo->write(QStringLiteral("old.bin"), m_picture);
+    m_repo->commitAll("old");
+    m_repo->write(QStringLiteral("small.bin"), QByteArray(1024 * 1024, 'x'));
+    m_repo->write(QStringLiteral("big.bin"), large);
+    m_repo->write(QStringLiteral("bigger.bin"), large + large);
+    m_repo->git("add bigger.bin"); // already staged in full size
+    CommitDialog dialog(m_repo->root());
+    auto *bar = dialog.findChild<KMessageWidget *>(QStringLiteral("gitCommitLfs"));
+    dialog.draft()->setMessage(QStringLiteral("Message"));
+    dialog.draft()->setCheckState(QStringLiteral("small.bin"), Qt::Checked);
+    dialog.draft()->setCheckState(QStringLiteral("bigger.bin"), Qt::Unchecked);
+    QVERIFY(bar->isHidden());
+    dialog.draft()->setCheckState(QStringLiteral("big.bin"), Qt::Checked);
+    dialog.draft()->setCheckState(QStringLiteral("bigger.bin"), Qt::Checked);
+    QVERIFY(!bar->isHidden());
+    QVERIFY2(bar->text().contains(QStringLiteral("“bigger.bin”")) && bar->text().contains(QLatin1String("1 more file")), qPrintable(bar->text()));
+    QVERIFY(dialog.draft()->canCommit()); // only a warning
+    QCOMPARE(bar->actions().size(), 1);
+    QCOMPARE(bar->actions().constFirst()->text(), QStringLiteral("Store All *.bin in Git LFS"));
+
+    bar->actions().constFirst()->trigger(); // also sets Git LFS up
+    QVERIFY2(bar->isHidden(), qPrintable(bar->text()));
+    QCOMPARE(dialog.draft()->problem(), QString());
+    QCOMPARE(dialog.draft()->checkState(QStringLiteral(".gitattributes")), Qt::Checked);
+    QCOMPARE(dialog.draft()->checkState(QStringLiteral("big.bin")), Qt::Checked);
+    QCOMPARE(commit(&dialog), QString());
+    QVERIFY(isPointer("HEAD:big.bin"));
+    QVERIFY(isPointer("HEAD:bigger.bin"));
+    QVERIFY(isPointer(":bigger.bin"));
+    QCOMPARE(m_repo->git("cat-file -p HEAD:.gitattributes"), QStringLiteral("*.bin filter=lfs diff=lfs merge=lfs -text"));
+    GitSettings::instance()->setLargeFileSize(GitSettings::DefaultLargeFileSize);
+}
+
+void GitLfsTest::testLargeFileWithoutType()
+{
+    GitSettings::instance()->setLargeFileSize(2);
+    m_repo->write(QStringLiteral("data/level"), QByteArray(3 * 1024 * 1024, 'x'));
+    CommitDialog dialog(m_repo->root());
+    dialog.draft()->setCheckState(QStringLiteral("data/level"), Qt::Checked);
+    auto *bar = dialog.findChild<KMessageWidget *>(QStringLiteral("gitCommitLfs"));
+    QCOMPARE(bar->actions().value(0)->text(), QStringLiteral("Store in Git LFS"));
+    bar->actions().constFirst()->trigger();
+    QVERIFY(bar->isHidden());
+    QVERIFY(m_repo->read(QStringLiteral(".gitattributes")).contains("\ndata/level filter=lfs"));
+    GitSettings::instance()->setLargeFileSize(GitSettings::DefaultLargeFileSize);
+}
+
+void GitLfsTest::testLargeFileLimit()
+{
+    m_repo->write(QStringLiteral("a.txt"), QByteArray(3 * 1024 * 1024, 'x'));
+    CommitDialog dialog(m_repo->root());
+    QCOMPARE(dialog.draft()->largeFile(), QString()); // 50 MiB
+    GitSettings::instance()->setLargeFileSize(3);
+    QCOMPARE(dialog.draft()->largeFile(), QStringLiteral("a.txt"));
+    QVERIFY(!dialog.findChild<KMessageWidget *>(QStringLiteral("gitCommitLfs"))->isHidden()); // the open window follows
+    GitSettings::instance()->setLargeFileSize(0);
+    QCOMPARE(dialog.draft()->largeFile(), QString());
+    GitSettings::instance()->setLargeFileSize(GitSettings::DefaultLargeFileSize);
+}
+
 void GitLfsTest::testRealGitLfs()
 {
     qputenv("PATH", m_originalPath);
@@ -496,6 +570,16 @@ void GitLfsTest::testRealGitLfs()
     QVERIFY(isPointer("HEAD:hero.psd"));
     QVERIFY(m_repo->read(QStringLiteral(".git/hooks/pre-push")).contains("git lfs pre-push"));
     QCOMPARE(m_repo->status(), QString());
+
+    // Rules for names with special characters.
+    const GitRepository repository(m_repo->root());
+    for (const QString &name : {QStringLiteral("a b.[x"), QStringLiteral("no [type] ü")}) {
+        m_repo->write(name, m_picture);
+        QCOMPARE(repository.storeInLfs(name), QString());
+        QCOMPARE(repository.lfsFiles({name}).paths, QStringList{name});
+        QVERIFY(QFile::remove(m_repo->path(name)));
+    }
+    m_repo->git("checkout -q .gitattributes");
 
     // Push, also if the hook is missing: the content has to arrive.
     const QTemporaryDir remote;

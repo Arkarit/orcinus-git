@@ -28,6 +28,7 @@ public:
     };
 
     static constexpr int DefaultSummaryLength = 72;
+    static constexpr int DefaultLargeFileSize = 50;
     static constexpr int DefaultCommitCount = 20;
 
     static GitSettings *instance();
@@ -50,6 +51,10 @@ public:
     /// From which length of the first line of a message the commit dialog gives a hint.
     int summaryLength() const;
     void setSummaryLength(int length);
+
+    /// From which size on, in MiB, the commit dialog warns about a file that does not go to Git LFS; 0: never.
+    int largeFileSize() const;
+    void setLargeFileSize(int size);
 
     // ---- the panel ----
     bool commitsShown() const;

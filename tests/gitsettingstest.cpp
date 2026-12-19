@@ -129,18 +129,20 @@ void GitSettingsTest::testPage()
         choose(page.findChild<QComboBox *>(QStringLiteral("gitCommitScope")), true);
         page.findChild<QCheckBox *>(QStringLiteral("gitCommitShowsNew"))->setChecked(false);
         page.findChild<QSpinBox *>(QStringLiteral("gitSummaryLength"))->setValue(50);
-        QCOMPARE(changed.count(), 4);
+        page.findChild<QSpinBox *>(QStringLiteral("gitLargeFileSize"))->setValue(0);
+        QCOMPARE(changed.count(), 5);
         if (const QString file = qEnvironmentVariable("ORCINUS_GIT_SCREENSHOT"); !file.isEmpty()) {
             QVERIFY(page.grab().save(file));
         }
         QCOMPARE(saved.count(), 0);
         page.apply();
     }
-    QCOMPARE(saved.count(), 4);
+    QCOMPARE(saved.count(), 5);
     QCOMPARE(settings->doubleClick(), GitSettings::DoubleClick::Open);
     QVERIFY(settings->commitOnlyChosen());
     QVERIFY(!settings->commitShowsNew());
     QCOMPARE(settings->summaryLength(), 50);
+    QCOMPARE(settings->largeFileSize(), 0);
 
     GitSettingsPage page;
     QCOMPARE(page.findChild<QComboBox *>(QStringLiteral("gitDoubleClick"))->currentData().toInt(), int(GitSettings::DoubleClick::Open));
@@ -149,6 +151,7 @@ void GitSettingsTest::testPage()
     QCOMPARE(settings->summaryLength(), 50); // not yet
     page.apply();
     QCOMPARE(settings->summaryLength(), 72);
+    QCOMPARE(settings->largeFileSize(), 50);
     QCOMPARE(settings->doubleClick(), GitSettings::DoubleClick::Compare);
     QVERIFY(!settings->commitOnlyChosen() && settings->commitShowsNew());
 }

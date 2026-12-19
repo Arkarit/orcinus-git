@@ -79,16 +79,15 @@ QList<QAction *> NewFileActions::actionsFor(const QString &root, const QStringLi
     }
 
     // All of one type, e.g. "*.log"; not for a file like ".log", which is only a suffix.
-    QString suffix;
-    for (const QString &path : paths) {
-        const QFileInfo info(path);
-        if (path.endsWith(QLatin1Char('/')) || info.completeBaseName().isEmpty() || info.suffix().isEmpty() || (!suffix.isEmpty() && suffix != info.suffix())) {
-            return actions;
-        }
-        suffix = info.suffix();
+    const QString pattern = GitRepository::typePattern(paths.constFirst());
+    const bool oneType = !pattern.isEmpty() && std::all_of(paths.cbegin(), paths.cend(), [&pattern](const QString &path) {
+        return GitRepository::typePattern(path) == pattern;
+    });
+    if (!oneType) {
+        return actions;
     }
-    m_typePattern = QLatin1String("*.") + GitRepository::ignorePattern(suffix).mid(1);
-    QString shown = QLatin1String("*.") + suffix;
+    m_typePattern = pattern;
+    QString shown = QLatin1String("*.") + QFileInfo(paths.constFirst()).suffix();
     m_ignoreType->setText(
         i18nc("@action:inmenu add to .gitignore, %1 is a pattern like *.log", "Git Ignore All %1", shown.replace(QLatin1Char('&'), QLatin1String("&&"))));
     actions.append(m_ignoreType);

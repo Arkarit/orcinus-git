@@ -37,6 +37,7 @@ GitSettingsPage::GitSettingsPage(QWidget *parent)
     , m_commitFiles(new QComboBox(this))
     , m_commitShowsNew(new QCheckBox(i18nc("@option:check", "Show files that are not versioned"), this))
     , m_summaryLength(new QSpinBox(this))
+    , m_largeFileSize(new QSpinBox(this))
 {
     const GitSettings *settings = GitSettings::instance();
     auto *layout = new QFormLayout(this);
@@ -73,11 +74,19 @@ GitSettingsPage::GitSettingsPage(QWidget *parent)
     m_summaryLength->setSuffix(i18nc("@item:valuesuffix", " characters"));
     layout->addRow(i18nc("@label:spinbox", "Hint when the first line is longer than:"), m_summaryLength);
 
+    m_largeFileSize->setObjectName(QStringLiteral("gitLargeFileSize"));
+    m_largeFileSize->setRange(0, 10000);
+    m_largeFileSize->setSpecialValueText(i18nc("@item:inrange no warning about large files", "Never"));
+    m_largeFileSize->setValue(settings->largeFileSize());
+    m_largeFileSize->setSuffix(i18nc("@item:valuesuffix mebibytes", " MiB"));
+    layout->addRow(i18nc("@label:spinbox", "Warn about files without Git LFS from:"), m_largeFileSize);
+
     connect(m_diffProgram, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
     connect(m_doubleClick, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
     connect(m_commitFiles, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
     connect(m_commitShowsNew, &QCheckBox::toggled, this, &GitSettingsPage::changed);
     connect(m_summaryLength, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
+    connect(m_largeFileSize, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
 }
 
 GitSettingsPage::~GitSettingsPage() = default;
@@ -116,6 +125,7 @@ void GitSettingsPage::apply()
     settings->setCommitOnlyChosen(m_commitFiles->currentData().toBool());
     settings->setCommitShowsNew(m_commitShowsNew->isChecked());
     settings->setSummaryLength(m_summaryLength->value());
+    settings->setLargeFileSize(m_largeFileSize->value());
 }
 
 void GitSettingsPage::restoreDefaults()
@@ -125,6 +135,7 @@ void GitSettingsPage::restoreDefaults()
     choose(m_commitFiles, false);
     m_commitShowsNew->setChecked(true);
     m_summaryLength->setValue(GitSettings::DefaultSummaryLength);
+    m_largeFileSize->setValue(GitSettings::DefaultLargeFileSize);
 }
 
 GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)

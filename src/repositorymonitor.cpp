@@ -10,7 +10,10 @@
 
 #include <KDirWatch>
 
+#include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
+#include <QSet>
 #include <QtConcurrent>
 
 RepositoryMonitor::RepositoryMonitor(QObject *parent)
@@ -141,6 +144,16 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
                 changedFiles.append(entry.path);
             }
         }
+        const GitRepository::LfsFiles lfs = repository.lfsFiles(changedFiles);
+        const QSet<QString> lfsPaths(lfs.paths.cbegin(), lfs.paths.cend());
+        QHash<QString, qint64> largeFiles;
+        for (const QString &path : std::as_const(changedFiles)) {
+            const QFileInfo info(QDir(root).filePath(path));
+            if (!lfsPaths.contains(path) && info.isFile() && !info.isSymLink() && info.size() >= 1024 * 1024) {
+                largeFiles.insert(path, info.size());
+            }
+        }
+        const bool lfsInstalled = !largeFiles.isEmpty() && repository.lfsState() != GitRepository::LfsState::NotInstalled;
         return {root,
                 status,
                 commitCount > 0 ? repository.log(commitCount) : QList<GitRepository::Commit>(),
@@ -148,7 +161,9 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
                 repository.gitDirectory(),
                 repository.commonDirectory(),
                 repository.isLastCommitPublished(),
-                repository.lfsFiles(changedFiles)};
+                lfs,
+                largeFiles,
+                lfsInstalled};
     };
 }
 

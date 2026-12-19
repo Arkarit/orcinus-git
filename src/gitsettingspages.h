@@ -33,6 +33,7 @@ private:
     QComboBox *m_commitFiles;
     QCheckBox *m_commitShowsNew;
     QSpinBox *m_summaryLength;
+    QSpinBox *m_largeFileSize;
 };
 
 /// The settings of the workbench panel.

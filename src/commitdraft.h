@@ -83,6 +83,14 @@ public:
     QString lfsProblem() const;
     /// What will go wrong with the checked files when they are pushed; the commit is possible.
     QString lfsHint() const;
+    /// The largest checked file that should rather go to Git LFS, by the limit in the settings; may be empty.
+    QString largeFile() const;
+    /// What largeFile() means; the commit is possible.
+    QString largeFileHint() const;
+    /// Whether storeLargeFileInLfs() can work.
+    bool canStoreInLfs() const;
+    /// Gives largeFile(), and all others of its type, to Git LFS.
+    void storeLargeFileInLfs();
     /// Whether setUpLfs() solves lfsProblem().
     bool canSetUpLfs() const;
     void setUpLfs();
@@ -118,6 +126,7 @@ private:
     void replaceMessage(const QString &message);
     void saveMessage();
     QString obstacle() const;
+    QStringList largeFiles() const;
     /// @return Whether the chosen state of the file exists only in git's index, not as a file.
     bool isFromIndex(const GitStatus::Entry &entry, Qt::CheckState state) const;
     void finished(const QString &error);

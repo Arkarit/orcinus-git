@@ -618,6 +618,41 @@ QString GitRepository::repairStagedLfsFiles(const QStringList &paths, bool whole
     return repaired.ok ? QString() : repaired.error;
 }
 
+QString GitRepository::typePattern(const QString &path)
+{
+    const QFileInfo info(path);
+    if (path.endsWith(QLatin1Char('/')) || info.completeBaseName().isEmpty() || info.suffix().isEmpty()) {
+        return QString(); // also for a file like ".log", which is only a suffix
+    }
+    return QLatin1String("*.") + ignorePattern(info.suffix()).mid(1);
+}
+
+QString GitRepository::storeInLfs(const QString &path) const
+{
+    QString error;
+    if (lfsState() != LfsState::Working) {
+        error = setUpLfs();
+        if (lfsState() != LfsState::Working) {
+            return error;
+        }
+    }
+    QStringList arguments{QStringLiteral("lfs"), QStringLiteral("track")};
+    // Not typePattern(): "git lfs track" would escape the backslashes in it.
+    QString pattern = QStringLiteral("*.");
+    const QString suffix = QFileInfo(path).suffix();
+    for (const QChar c : suffix) {
+        const bool special = c == QLatin1Char('*') || c == QLatin1Char('?') || c == QLatin1Char('[');
+        pattern += special ? QLatin1Char('[') + QString(c) + QLatin1Char(']') : QString(c);
+    }
+    if (typePattern(path).isEmpty() || suffix.contains(QLatin1Char('\\'))) {
+        arguments << QStringLiteral("--filename") << path;
+    } else {
+        arguments << pattern;
+    }
+    const Result result = run(arguments);
+    return result.ok ? error : result.error.isEmpty() ? QString::fromUtf8(result.output) : result.error;
+}
+
 bool GitRepository::lfsBlocksAdding(const QStringList &paths) const
 {
     return lfsFiles(existingFiles(paths)).state == LfsState::NotSetUp;

@@ -44,7 +44,7 @@ Where git has a setting of its own, we use that one instead of a second one, and
 
 | Setting | Default | Now |
 |---|---|---|
-| Warn about large files without an LFS rule, from | 50 MB | section 4 |
+| Warn about large files without an LFS rule, from | 50 MiB | settings page; 0 turns it off |
 
 ## Per repository (issue #18)
 

@@ -59,8 +59,9 @@ We take over the locks and add what protects the user.
 - **A `pre-push` hook that does not call `git-lfs`**: a note before the commit, and *Push* stops as long as LFS is in
   use. We never replace or change the hook of somebody else; the message names the line to add. *Push Anyway* is there
   because hook managers may run LFS in a way that the text of the hook does not show. A missing hook is installed.
-- **A large file without an LFS rule** (from 50 MB; GitHub refuses files over 100 MB): a warning, with the offer
-  to store this type in LFS. This does not block.
+- **A large file without an LFS rule** (from 50 MiB, a setting; GitHub refuses files over 100 MiB): a warning, with the offer
+  to store this type in LFS. This does not block. The changed `.gitattributes` is checked for the same commit. Versioned files of
+  this type count as changed from then on, so they move with the next commit; the tool tip says so.
 - **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", later with a preview for pictures. Line counts
   stay empty; git is not asked for them, because it would hash each changed LFS file.
 - **Progress** of uploads and downloads in the job list (`GIT_LFS_FORCE_PROGRESS=1`).
@@ -96,7 +97,7 @@ lock such files.
 ## State
 
 Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size, the
-`pre-push` hook, the diff. Next: large files, progress and missing files, in this order.
+`pre-push` hook, the diff, large files. Next: progress and missing files.
 
 ## Tests
 
@@ -107,5 +108,4 @@ Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and th
 
 ## Open
 
-- The limit for the warning: 50 MB, or a setting? Proposal: fixed at first.
 - Offer rules for a whole engine at once (Unity, Unreal, Godot)? Useful for new projects; later.

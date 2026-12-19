@@ -16,6 +16,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QPointer>
 #include <QtConcurrent>
 
@@ -471,6 +472,70 @@ QString CommitDraft::lfsHint() const
         return checkState(path) != Qt::Unchecked;
     });
     return any ? GitRepository(m_root).foreignHookText() : QString();
+}
+
+QStringList CommitDraft::largeFiles() const
+{
+    const qint64 limit = qint64(GitSettings::instance()->largeFileSize()) * 1024 * 1024;
+    QStringList files;
+    if (limit == 0) {
+        return files;
+    }
+    for (auto file = m_data.largeFiles.cbegin(); file != m_data.largeFiles.cend(); ++file) {
+        if (file.value() >= limit && checkState(file.key()) != Qt::Unchecked) {
+            files.append(file.key());
+        }
+    }
+    std::sort(files.begin(), files.end(), [this](const QString &a, const QString &b) {
+        const qint64 sizeA = m_data.largeFiles.value(a);
+        const qint64 sizeB = m_data.largeFiles.value(b);
+        return sizeA != sizeB ? sizeA > sizeB : a < b;
+    });
+    return files;
+}
+
+QString CommitDraft::largeFile() const
+{
+    return largeFiles().value(0);
+}
+
+QString CommitDraft::largeFileHint() const
+{
+    const QStringList files = largeFiles();
+    if (files.isEmpty()) {
+        return QString();
+    }
+    QString text = i18nc("@info %1 is a file, %2 its size",
+                         "“%1” (%2) would be stored in git itself. It stays in the history for good, and many servers refuse large files.",
+                         files.constFirst(),
+                         QLocale().formattedDataSize(m_data.largeFiles.value(files.constFirst())));
+    if (files.size() > 1) {
+        text += QLatin1Char(' ') + i18ncp("@info", "The same goes for %1 more file.", "The same goes for %1 more files.", int(files.size() - 1));
+    }
+    if (!m_data.lfsInstalled) {
+        text += QLatin1Char(' ') + i18nc("@info", "Git LFS is made for such files. It comes with the package “git-lfs”.");
+    }
+    return text;
+}
+
+bool CommitDraft::canStoreInLfs() const
+{
+    return m_data.lfsInstalled && !isCommitting() && !GitOperations::instance()->isRunning(m_root);
+}
+
+void CommitDraft::storeLargeFileInLfs()
+{
+    const QString path = largeFile();
+    if (path.isEmpty() || !canStoreInLfs()) {
+        return;
+    }
+    const QString error = GitRepository(m_root).storeInLfs(path);
+    readNow();
+    // Without the rule in the same commit the file would be a riddle for everybody else.
+    setCheckState(QStringLiteral(".gitattributes"), Qt::Checked);
+    Q_EMIT filesRead(); // a checked file is always shown
+    m_error = lfsHint().isEmpty() ? error : QString(); // not twice
+    Q_EMIT changed();
 }
 
 bool CommitDraft::canSetUpLfs() const
