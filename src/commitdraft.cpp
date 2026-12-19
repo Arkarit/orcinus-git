@@ -8,6 +8,7 @@
 
 #include "gitoperations.h"
 #include "gitsettings.h"
+#include "lfslocks.h"
 #include "state.h"
 
 #include <KLocalizedString>
@@ -82,6 +83,7 @@ CommitDraft::CommitDraft(const QString &root)
         m_monitor.update();
         Q_EMIT changed(); // e.g. the length of the first line
     });
+    connect(LfsLocks::of(root), &LfsLocks::changed, this, &CommitDraft::changed);
     connect(GitOperations::instance(), &GitOperations::runningChanged, this, [this](const QString &changedRoot) {
         if (changedRoot == m_root) {
             Q_EMIT changed();
@@ -203,6 +205,9 @@ void CommitDraft::apply(const RepositoryMonitor::Data &data)
         m_files.insert(entry.path, file);
     }
     m_newChanges = newChanges;
+    if (m_data.lockable && !m_viewers.isEmpty()) {
+        LfsLocks::of(m_root)->refreshIfOld();
+    }
     Q_EMIT filesRead();
     Q_EMIT changed();
 }
@@ -465,6 +470,16 @@ QString CommitDraft::lfsProblem() const
 
 QString CommitDraft::lfsHint() const
 {
+    const LfsLocks *locks = LfsLocks::of(m_root);
+    const QList<GitRepository::LfsLock> all = locks->locks();
+    for (const GitRepository::LfsLock &lock : all) {
+        if (!lock.ours && checkState(lock.path) != Qt::Unchecked) {
+            return i18nc("@info %1 is a file, %2 e.g. 'Locked by Kim since 19.12.2026'",
+                         "“%1”: %2. The server may refuse to push changes of this file.",
+                         lock.path,
+                         locks->description(lock.path));
+        }
+    }
     const bool any = std::any_of(m_data.lfs.paths.cbegin(), m_data.lfs.paths.cend(), [this](const QString &path) {
         return checkState(path) != Qt::Unchecked;
     });

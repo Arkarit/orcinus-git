@@ -164,6 +164,7 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
                 lfs,
                 largeFiles,
                 repository.missingLfsFiles(),
+                repository.hasLockableFiles(),
                 lfsInstalled};
     };
 }

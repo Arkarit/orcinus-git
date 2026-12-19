@@ -6,24 +6,30 @@
 
 #include "commitdialog.h"
 #include "commitdraft.h"
+#include "gitfilelist.h"
 #include "gitoperations.h"
 #include "gitpanel.h"
 #include "gitpush.h"
 #include "gitsettings.h"
 #include "lfsactions.h"
+#include "lfslocks.h"
+#include "lfslockswindow.h"
 #include "newfileactions.h"
 #include "testrepository.h"
 
 #include <KMessageWidget>
 
 #include <QAction>
+#include <QHeaderView>
 #include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 #include <QTimer>
+#include <QTreeWidget>
 
 using LfsState = GitRepository::LfsState;
 
@@ -62,7 +68,12 @@ private Q_SLOTS:
     void testProgress();
     void testMissingFiles();
     void testRealGitLfs();
+    void testLocks();
+    void testLocksOffline();
+    void testLockMenu();
+    void testLocksWindow();
     void testRealDownload();
+    void testRealLocks();
 
 private:
     QString commit(CommitDialog *dialog);
@@ -89,6 +100,18 @@ install)
     git config --local filter.lfs.smudge "git-lfs smudge -- %f"
     git config --local filter.lfs.required true
     if [ -e .git/hooks/pre-push ]; then echo "Hook already exists: pre-push"; exit 2; fi
+    ;;
+locks)
+    # As the real one: the cache is only written without --json, and only then there are errors.
+    case "$*" in
+    *--cached*) cat .git/lfs-cache 2>/dev/null || echo '{"ours":[],"theirs":[]}';;
+    *--json*) echo '{"ours":[],"theirs":[]}';;
+    *) [ -e .git/offline ] && { echo "connection refused" >&2; exit 2; }; cp .git/lfs-server .git/lfs-cache;;
+    esac
+    ;;
+lock|unlock)
+    echo "$*" >> .git/lfs-calls
+    if [ "$1" = unlock ] && [ -e .git/changed ] && [ "$2" != --force ]; then echo "Cannot unlock file with uncommitted changes" >&2; exit 2; fi
     ;;
 pull)
     [ "$GIT_LFS_FORCE_PROGRESS" = 1 ] || exit 3
@@ -667,6 +690,184 @@ void GitLfsTest::testMissingFiles()
     QCOMPARE(repository.missingLfsFiles(), 0);
 }
 
+namespace
+{
+const QByteArray Server = R"({"ours":[{"id":"1","path":"hero.psd","owner":{"name":"Me"},"locked_at":"2026-12-19T22:50:06Z"}],)"
+                          R"("theirs":[{"id":"2","path":"art/b.psd","owner":{"name":"Kim"},"locked_at":"2026-12-18T10:00:00Z"}]})";
+const QString Theirs = QStringLiteral("art/b.psd");
+
+/// Clicks a button of the next question. @return Its text, when it was asked.
+std::shared_ptr<QString> answer(QMessageBox::ButtonRole role)
+{
+    auto text = std::make_shared<QString>();
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, timer, [timer, text, role]() {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (!box) {
+            return;
+        }
+        timer->stop();
+        timer->deleteLater();
+        *text = box->text();
+        const QList<QAbstractButton *> buttons = box->buttons();
+        for (QAbstractButton *button : buttons) {
+            if (box->buttonRole(button) == role) {
+                button->click();
+                return;
+            }
+        }
+        box->reject();
+    });
+    timer->start(10);
+    return text;
+}
+}
+
+void GitLfsTest::testLocks()
+{
+    setUp();
+    m_repo->write(QStringLiteral(".gitattributes"), "*.psd filter=lfs diff=lfs merge=lfs -text lockable\n");
+    m_repo->write(m_name, m_picture);
+    m_repo->write(Theirs, m_picture);
+    m_repo->commitAll("pictures");
+    QVERIFY(GitRepository(m_repo->root()).hasLockableFiles());
+    m_repo->write(QStringLiteral(".git/lfs-server"), Server);
+    m_repo->write(m_name, m_picture + m_picture);
+    m_repo->write(Theirs, m_picture + m_picture);
+
+    CommitDialog dialog(m_repo->root()); // asks the server by itself
+    const LfsLocks *locks = LfsLocks::of(m_repo->root());
+    QVERIFY(!locks->isKnown());
+    QTRY_VERIFY(locks->isKnown() && !locks->isBusy());
+    QCOMPARE(locks->locks().size(), 2);
+    QVERIFY(locks->lockOf(m_name).ours);
+    QVERIFY(locks->description(Theirs).startsWith(QLatin1String("Locked by Kim since")));
+    QCOMPARE(locks->description(QStringLiteral("a.txt")), QString());
+
+    const GitFileModel *files = dialog.findChild<GitFileList *>()->files();
+    const auto data = [files](const QString &path, int column, int role) {
+        return files->indexOf(path).siblingAtColumn(column).data(role);
+    };
+    QCOMPARE(data(Theirs, GitFileModel::LockColumn, Qt::DisplayRole).toString(), QStringLiteral("Kim"));
+    QVERIFY(data(Theirs, GitFileModel::PathColumn, Qt::ToolTipRole).toString().contains(QLatin1String("Locked by Kim")));
+    QVERIFY(data(Theirs, GitFileModel::StatusColumn, Qt::DecorationRole).isValid());
+    QVERIFY(!data(m_name, GitFileModel::StatusColumn, Qt::DecorationRole).isValid()); // ours
+    QVERIFY(!dialog.findChild<GitFileList *>()->header()->isSectionHidden(GitFileModel::LockColumn));
+
+    // A note about the file of Kim.
+    auto *bar = dialog.findChild<KMessageWidget *>(QStringLiteral("gitCommitLfs"));
+    QVERIFY(!bar->isHidden() && bar->text().contains(QLatin1String("Kim")));
+    dialog.draft()->setCheckState(Theirs, Qt::Unchecked);
+    QVERIFY(bar->isHidden());
+}
+
+void GitLfsTest::testLocksOffline()
+{
+    setUp();
+    m_repo->write(QStringLiteral(".git/lfs-server"), Server);
+    LfsLocks *locks = LfsLocks::of(m_repo->root());
+    locks->refresh();
+    QTRY_VERIFY(!locks->isBusy());
+    QCOMPARE(locks->error(), QString());
+    // What was known stays, with the error.
+    m_repo->write(QStringLiteral(".git/offline"), "");
+    locks->refresh();
+    QTRY_VERIFY(!locks->isBusy());
+    QVERIFY(locks->error().contains(QLatin1String("refused")));
+    QCOMPARE(locks->locks().size(), 2);
+    // Not again and again.
+    locks->refreshIfOld();
+    QVERIFY(!locks->isBusy());
+}
+
+void GitLfsTest::testLockMenu()
+{
+    setUp();
+    m_repo->write(QStringLiteral(".git/lfs-server"), Server);
+    for (const QString &name : {m_name, Theirs, QStringLiteral("free.psd")}) {
+        m_repo->write(name, m_picture);
+    }
+    m_repo->commitAll("pictures");
+    LfsLocks *locks = LfsLocks::of(m_repo->root());
+    locks->refresh();
+    QTRY_VERIFY(!locks->isBusy());
+    LfsActions actions;
+    const auto menu = [&](const QStringList &files) -> QMenu * {
+        const QList<QAction *> offered = actions.actionsFor(m_repo->root(), {}, files);
+        return offered.isEmpty() ? nullptr : offered.constLast()->menu();
+    };
+    const auto action = [](QMenu *menu, const char *name) {
+        return menu->findChild<QAction *>(QLatin1String(name));
+    };
+    const auto calls = [this]() {
+        const QByteArray result = m_repo->read(QStringLiteral(".git/lfs-calls"));
+        QFile::remove(m_repo->path(QStringLiteral(".git/lfs-calls")));
+        return result;
+    };
+    QVERIFY(!menu({QStringLiteral("a.txt")}));
+    QMenu *free = menu({QStringLiteral("free.psd"), QStringLiteral("a.txt")});
+    QVERIFY(action(free, "gitLfsLock")->isEnabled() && !action(free, "gitLfsUnlock")->isEnabled());
+    action(free, "gitLfsLock")->trigger();
+    QTRY_VERIFY(!locks->isBusy());
+    QCOMPARE(calls(), QByteArray("lock -- free.psd\n"));
+
+    QMenu *ours = menu({m_name});
+    QVERIFY(!action(ours, "gitLfsLock")->isEnabled() && action(ours, "gitLfsUnlock")->isEnabled());
+    action(ours, "gitLfsUnlock")->trigger(); // without a question
+    QTRY_VERIFY(!locks->isBusy());
+    QCOMPARE(calls(), QByteArray("unlock -- hero.psd\n"));
+
+    // With changes: asks, then forces.
+    m_repo->write(QStringLiteral(".git/changed"), "");
+    auto question = answer(QMessageBox::DestructiveRole);
+    action(menu({m_name}), "gitLfsUnlock")->trigger();
+    QTRY_VERIFY(question->contains(QLatin1String("not committed")));
+    QTRY_VERIFY(m_repo->read(QStringLiteral(".git/lfs-calls")).endsWith("unlock --force -- hero.psd\n"));
+    QTRY_VERIFY(!locks->isBusy());
+    calls();
+
+    // Of somebody else: names the owner, and does nothing without a yes.
+    question = answer(QMessageBox::RejectRole);
+    action(menu({Theirs}), "gitLfsUnlock")->trigger();
+    QVERIFY(question->contains(QLatin1String("locked by Kim")));
+    QVERIFY(!locks->isBusy());
+    QCOMPARE(calls(), QByteArray());
+    question = answer(QMessageBox::DestructiveRole);
+    action(menu({Theirs}), "gitLfsUnlock")->trigger();
+    QTRY_VERIFY(!locks->isBusy());
+    QCOMPARE(calls(), QByteArray("unlock --force --id=2\n"));
+}
+
+void GitLfsTest::testLocksWindow()
+{
+    setUp();
+    m_repo->write(QStringLiteral(".git/lfs-server"), Server);
+    LfsLocksWindow *window = LfsLocksWindow::open(m_repo->root(), nullptr);
+    const LfsLocks *locks = LfsLocks::of(m_repo->root());
+    auto *list = window->findChild<QTreeWidget *>();
+    auto *state = window->findChild<QLabel *>(QStringLiteral("gitLfsLocksState"));
+    auto *unlock = window->findChild<QPushButton *>(QStringLiteral("gitLfsUnlock"));
+    QCOMPARE(state->text(), QStringLiteral("Asking the server…"));
+    QTRY_COMPARE(state->text(), QStringLiteral("2 files are locked."));
+    QCOMPARE(list->topLevelItem(0)->text(1), QStringLiteral("Kim"));
+    QCOMPARE(list->topLevelItem(1)->text(1), QStringLiteral("Me (you)"));
+    QVERIFY(!unlock->isEnabled());
+    list->topLevelItem(1)->setSelected(true);
+    QCOMPARE(unlock->text(), QStringLiteral("Unlock"));
+    list->topLevelItem(0)->setSelected(true);
+    QCOMPARE(unlock->text(), QStringLiteral("Force Unlock…"));
+
+    m_repo->write(QStringLiteral(".git/offline"), "");
+    QCOMPARE(LfsLocksWindow::open(m_repo->root(), nullptr), window); // the same one, reads again
+    QTRY_VERIFY(!locks->isBusy());
+    QVERIFY(state->text().contains(QLatin1String("last known")) && state->text().contains(QLatin1String("refused")));
+    QCOMPARE(list->selectedItems().size(), 2);
+    if (const QString file = qEnvironmentVariable("ORCINUS_GIT_SCREENSHOT"); !file.isEmpty()) {
+        QVERIFY(window->grab().save(file));
+    }
+    window->close();
+}
+
 void GitLfsTest::testRealDownload()
 {
     qputenv("PATH", m_originalPath);
@@ -747,6 +948,41 @@ void GitLfsTest::testRealGitLfs()
     QFile content(remote.filePath(QStringLiteral("lfs/objects/%1/%2/%3").arg(hash.left(2), hash.mid(2, 2), hash)));
     QVERIFY2(content.open(QIODevice::ReadOnly), qPrintable(content.fileName()));
     QCOMPARE(content.readAll(), m_picture);
+}
+
+void GitLfsTest::testRealLocks()
+{
+    // A clone of a repository on a real server, with the file level.psd that nobody has locked. Not run by default.
+    const QString root = qEnvironmentVariable("ORCINUS_GIT_LFS_CLONE");
+    if (root.isEmpty()) {
+        QSKIP("ORCINUS_GIT_LFS_CLONE is not set");
+    }
+    qputenv("PATH", m_originalPath);
+    const QString name = QStringLiteral("level.psd");
+    const QString file = root + QLatin1Char('/') + name;
+    LfsLocks *locks = LfsLocks::of(root);
+    const auto wait = [locks]() {
+        return QTest::qWaitFor(
+            [locks]() {
+                return !locks->isBusy();
+            },
+            30000);
+    };
+    QVERIFY(!QFileInfo(file).isWritable());
+    locks->lock({name}, nullptr);
+    QVERIFY(wait());
+    QCOMPARE(locks->error(), QString());
+    QVERIFY(locks->lockOf(name).ours);
+    QVERIFY(QFileInfo(file).isWritable());
+    QFile content(file);
+    QVERIFY(content.open(QIODevice::Append) && content.write("x") == 1);
+    content.close();
+    const auto question = answer(QMessageBox::DestructiveRole);
+    locks->unlock({locks->lockOf(name)}, nullptr);
+    QTRY_VERIFY_WITH_TIMEOUT(!question->isEmpty(), 30000);
+    QVERIFY(wait());
+    QCOMPARE(locks->locks().size(), 0);
+    QVERIFY(locks->isKnown());
 }
 
 QTEST_MAIN(GitLfsTest)

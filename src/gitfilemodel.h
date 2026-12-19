@@ -31,6 +31,7 @@ public:
         RemovedColumn,
         ModifiedColumn,
         SizeColumn,
+        LockColumn, ///< the owner of the lock of Git LFS
         ColumnCount,
     };
     enum Group {
@@ -62,6 +63,7 @@ public:
     /// @return The entry of a file, null for a group.
     const GitStatus::Entry *entry(const QModelIndex &index) const;
     QModelIndex indexOf(const QString &path) const;
+    QStringList paths() const;
 
     Qt::CheckState checkState(const QString &path) const;
     void setCheckState(const QString &path, Qt::CheckState state);
@@ -70,6 +72,12 @@ public:
     bool isLocked(const QString &path) const;
     /// An explanation that is added to the tool tip.
     void setNote(const QString &path, const QString &note);
+    struct Lock {
+        QString owner; ///< empty without a lock
+        QString description;
+        bool ours = false;
+    };
+    void setLock(const QString &path, const Lock &lock);
 
     QModelIndex index(int row, int column, const QModelIndex &parent = QModelIndex()) const override;
     QModelIndex parent(const QModelIndex &index) const override;
@@ -90,6 +98,7 @@ private:
         Qt::CheckState checkState = Qt::Unchecked;
         bool locked = false;
         QString note;
+        Lock lock;
         // Read from the disk when they are shown.
         mutable bool infoRead = false;
         mutable QDateTime modified;

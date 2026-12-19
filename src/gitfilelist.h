@@ -10,9 +10,11 @@
 #include "gitfilemodel.h"
 
 #include <QFutureWatcher>
+#include <QPointer>
 #include <QTreeView>
 
 class LfsActions;
+class LfsLocks;
 class NewFileActions;
 class QMenu;
 class QSortFilterProxyModel;
@@ -97,6 +99,7 @@ private:
     void showHeaderMenu(const QPoint &position);
     void saveHeader() const;
     void readLineCounts();
+    void showLocks();
     void toggleSelected();
     void open(const QString &path, bool choose);
 
@@ -105,6 +108,7 @@ private:
     GitFileModel *m_model = nullptr;
     QSortFilterProxyModel *m_proxy = nullptr;
     LfsActions *m_lfsActions;
+    QPointer<LfsLocks> m_locks;
     NewFileActions *m_newFileActions = nullptr;
     QString m_root;
     QSet<int> m_collapsed; ///< groups the user closed
@@ -113,7 +117,7 @@ private:
     bool m_commitOffered = false;
     bool m_showInViewOffered = false;
     bool m_updating = false; ///< while files are replaced
-    bool m_headerRestored = false;
+    int m_restoredColumns = 0; ///< the columns whose state the user has saved
     QFutureWatcher<QHash<QString, GitRepository::LineCount>> m_lineReader;
     bool m_linesOutdated = false;
 };

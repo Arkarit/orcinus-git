@@ -212,6 +212,22 @@ void GitFileModel::setNote(const QString &path, const QString &note)
     }
 }
 
+QStringList GitFileModel::paths() const
+{
+    return m_positions.keys();
+}
+
+void GitFileModel::setLock(const QString &path, const Lock &lock)
+{
+    File *found = file(path);
+    if (!found || (found->lock.owner == lock.owner && found->lock.description == lock.description)) {
+        return;
+    }
+    found->lock = lock;
+    const QModelIndex changed = indexOf(path);
+    Q_EMIT dataChanged(changed, changed.siblingAtColumn(ColumnCount - 1));
+}
+
 QModelIndex GitFileModel::index(int row, int column, const QModelIndex &parent) const
 {
     if (!hasIndex(row, column, parent)) {
@@ -314,6 +330,9 @@ QVariant GitFileModel::fileData(const File &file, Group group, int column, int r
     case Qt::TextAlignmentRole:
         return column == AddedColumn || column == RemovedColumn || column == SizeColumn ? QVariant(Qt::AlignRight | Qt::AlignVCenter) : QVariant();
     case Qt::DecorationRole:
+        if (column == StatusColumn && !file.lock.owner.isEmpty() && !file.lock.ours) {
+            return QIcon::fromTheme(QStringLiteral("object-locked"));
+        }
         return column == PathColumn ? QVariant(iconOf(entry.path)) : QVariant();
     case Qt::CheckStateRole:
         return column == PathColumn && m_checkable ? QVariant(file.checkState) : QVariant();
@@ -323,6 +342,9 @@ QVariant GitFileModel::fileData(const File &file, Group group, int column, int r
             : i18nc("@info:tooltip Git: the old and the new name of a file", "%1 → %2", entry.originalPath.toHtmlEscaped(), entry.path.toHtmlEscaped());
         if (!file.note.isEmpty()) {
             text += QLatin1String("<br/>") + file.note.toHtmlEscaped();
+        }
+        if (!file.lock.description.isEmpty()) {
+            text += QLatin1String("<br/>") + file.lock.description.toHtmlEscaped();
         }
         return text;
     }
@@ -347,6 +369,8 @@ QVariant GitFileModel::fileData(const File &file, Group group, int column, int r
         return sort || file.lines.added >= 0 ? QVariant(file.lines.added) : QVariant();
     case RemovedColumn:
         return sort || file.lines.removed >= 0 ? QVariant(file.lines.removed) : QVariant();
+    case LockColumn:
+        return file.lock.owner;
     case ModifiedColumn:
         readInfo(file);
         return sort ? QVariant(file.modified) : QVariant(file.modified.isValid() ? QLocale().toString(file.modified, QLocale::ShortFormat) : QString());
@@ -395,6 +419,8 @@ QVariant GitFileModel::headerData(int section, Qt::Orientation orientation, int 
         return i18nc("@title:column", "Last Modified");
     case SizeColumn:
         return i18nc("@title:column", "Size");
+    case LockColumn:
+        return i18nc("@title:column who has locked a file", "LFS Lock Owner");
     default:
         return QVariant();
     }

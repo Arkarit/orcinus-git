@@ -6,6 +6,7 @@
 
 #include "gitfilelist.h"
 #include "diffviewer.h"
+#include "state.h"
 #include "testrepository.h"
 
 #include <QAbstractItemModelTester>
@@ -16,8 +17,10 @@
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QSignalSpy>
+#include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QTest>
+#include <QTreeView>
 
 class GitFileListTest : public QObject
 {
@@ -28,6 +31,7 @@ private Q_SLOTS:
     void init();
 
     void testModel();
+    void testHeaderOfAnOlderVersion();
     void testLineCounts();
     void testSorting();
     void testCheckBoxes();
@@ -98,6 +102,23 @@ void GitFileListTest::testModel()
     QVERIFY(!model.indexOf(QStringLiteral("missing")).isValid());
     model.setFiles(m_repo->root(), {});
     QCOMPARE(model.rowCount(), 0);
+}
+
+void GitFileListTest::testHeaderOfAnOlderVersion()
+{
+    // Saved before there was the last column: it stays hidden, and the others are as the user left them.
+    QTreeView old;
+    QStandardItemModel model(0, GitFileModel::ColumnCount - 1);
+    old.setModel(&model);
+    old.header()->setStretchLastSection(false);
+    old.header()->setSectionHidden(GitFileModel::StatusColumn, true);
+    old.header()->resizeSection(GitFileModel::SizeColumn, 123);
+    stateGroup(QStringLiteral("File Lists")).writeEntry("older", old.header()->saveState().toBase64());
+    const GitFileList list(GitFileList::Form::Full, QStringLiteral("older"));
+    QCOMPARE(list.header()->count(), int(GitFileModel::ColumnCount));
+    QVERIFY(list.header()->isSectionHidden(GitFileModel::StatusColumn));
+    QCOMPARE(list.header()->sectionSize(GitFileModel::SizeColumn), 123);
+    QVERIFY(list.header()->isSectionHidden(GitFileModel::LockColumn));
 }
 
 void GitFileListTest::testLineCounts()

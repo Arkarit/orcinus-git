@@ -12,11 +12,15 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -139,9 +143,21 @@ QString GitRepository::root() const
     return m_root;
 }
 
-GitRepository::Result GitRepository::run(const QStringList &arguments, const QByteArray &input, int timeout) const
+GitRepository::Result GitRepository::run(const QStringList &arguments, const QByteArray &input, int timeout, Questions questions) const
 {
     const std::unique_ptr<QProcess> process = createGit(m_root);
+    if (questions == Questions::Never) {
+        // Stored passwords and keys are used, but nothing pops up for something the user has not started.
+        QProcessEnvironment environment = process->processEnvironment();
+        environment.insert(QStringLiteral("GIT_ASKPASS"), QStringLiteral("true"));
+        environment.insert(QStringLiteral("SSH_ASKPASS"), QStringLiteral("true"));
+        environment.insert(QStringLiteral("SSH_ASKPASS_REQUIRE"), QStringLiteral("force"));
+        environment.insert(QStringLiteral("GCM_INTERACTIVE"), QStringLiteral("never"));
+        process->setProcessEnvironment(environment);
+        QProcess::UnixProcessParameters parameters;
+        parameters.flags = QProcess::UnixProcessFlag::CreateNewSession; // no terminal either
+        process->setUnixProcessParameters(parameters);
+    }
     process->setArguments(arguments);
     process->start();
     Result result;
@@ -504,6 +520,76 @@ int GitRepository::missingLfsFiles() const
         return 0;
     }
     return count;
+}
+
+GitRepository::LfsLockList GitRepository::lfsLocks() const
+{
+    // With --json git-lfs succeeds without any lock if it does not reach the server. So ask without it, and
+    // then for the details of this answer, which git-lfs has saved.
+    constexpr int ServerTimeout = 30 * 1000;
+    const Result asked = run({QStringLiteral("lfs"), QStringLiteral("locks"), QStringLiteral("--verify")}, QByteArray(), ServerTimeout, Questions::Never);
+    LfsLockList list = cachedLfsLocks();
+    if (!asked.ok) {
+        list.error = asked.error;
+    }
+    return list;
+}
+
+GitRepository::LfsLockList GitRepository::cachedLfsLocks() const
+{
+    const Result result =
+        run({QStringLiteral("lfs"), QStringLiteral("locks"), QStringLiteral("--verify"), QStringLiteral("--cached"), QStringLiteral("--json")});
+    LfsLockList list;
+    const QJsonObject answer = QJsonDocument::fromJson(result.output).object();
+    for (const bool ours : {true, false}) {
+        const QJsonArray locks = answer.value(ours ? QLatin1String("ours") : QLatin1String("theirs")).toArray();
+        for (const QJsonValue &value : locks) {
+            const QJsonObject lock = value.toObject();
+            list.locks.append({lock.value(QLatin1String("id")).toString(),
+                               lock.value(QLatin1String("path")).toString(),
+                               lock.value(QLatin1String("owner")).toObject().value(QLatin1String("name")).toString(),
+                               QDateTime::fromString(lock.value(QLatin1String("locked_at")).toString(), Qt::ISODate),
+                               ours});
+        }
+    }
+    std::sort(list.locks.begin(), list.locks.end(), [](const LfsLock &a, const LfsLock &b) {
+        return a.path < b.path;
+    });
+    return list;
+}
+
+QString GitRepository::lockLfsFiles(const QStringList &paths) const
+{
+    const Result result = run(QStringList{QStringLiteral("lfs"), QStringLiteral("lock"), QStringLiteral("--")} + paths, QByteArray(), -1);
+    return result.ok ? QString() : result.error;
+}
+
+QString GitRepository::unlockLfsFiles(const QList<LfsLock> &locks, bool force) const
+{
+    QStringList errors;
+    for (const LfsLock &lock : locks) {
+        QStringList arguments{QStringLiteral("lfs"), QStringLiteral("unlock")};
+        if (force) {
+            arguments << QStringLiteral("--force");
+        }
+        // By its path git-lfs also checks for changes and makes the file read-only again; but it may be
+        // on another branch.
+        if (lock.ours && QFileInfo::exists(QDir(m_root).filePath(lock.path))) {
+            arguments << QStringLiteral("--") << lock.path;
+        } else {
+            arguments << QStringLiteral("--id=") + lock.id;
+        }
+        const Result result = run(arguments, QByteArray(), -1);
+        if (!result.ok) {
+            errors << lock.path + QLatin1String(": ") + result.error;
+        }
+    }
+    return errors.join(QLatin1Char('\n'));
+}
+
+bool GitRepository::hasLockableFiles() const
+{
+    return !run({QStringLiteral("ls-files"), QStringLiteral("-z"), QStringLiteral("--"), QStringLiteral(":(attr:lockable)")}).output.isEmpty();
 }
 
 QString GitRepository::foreignHookText() const

@@ -38,6 +38,7 @@ public:
         GitRepository::LfsFiles lfs; ///< among the changed files
         QHash<QString, qint64> largeFiles; ///< the other changed files from 1 MiB on, with their sizes
         int missingLfsFiles = 0; ///< see GitRepository::missingLfsFiles()
+        bool lockable = false; ///< see GitRepository::hasLockableFiles()
         bool lfsInstalled = false; ///< only determined if there are large files
     };
 

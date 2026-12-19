@@ -94,22 +94,26 @@ lock such files.
 - Files marked as `lockable` are read-only until they are locked; `git-lfs` does that. When saving fails for
   this reason the user is in another program, so the menu entry *Lock* has to be easy to find.
 - *Show Locks…* lists file, owner and time; *Force Unlock* asks first and names the owner.
-- Lock information comes from the server (`git lfs locks --verify --json`), in the background. Between two calls
-  and offline, the list shows the last known state (`--cached`).
-- Not every server supports locks. Then the entries are disabled, with the reason as tool tip.
+- Lock information comes from the server, in the background and without any question for a password: when a repository with `lockable`
+  files is shown, at most every five minutes, and again after a fetch, pull or push. Offline, the last known state stays.
+- **`git lfs locks --verify --json` hides errors:** without a connection it succeeds with an empty list, as if nothing was locked.
+  So we ask without `--json`, which reports the error, and then read the details of this answer with `--verify --cached --json`.
+- The commit window and the panel show a note if a checked file is locked by somebody else.
+- Not every server supports locks. Then locking shows the message of `git-lfs`, and *Show Locks…* the reason.
 
 ## State
 
 Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size, the
-`pre-push` hook, the diff, large files, progress and missing files. Next: tracking from
-the context menu, then locks.
+`pre-push` hook, the diff, large files, progress and missing files, the entry to
+store a type, and the locks (checked with GitHub). Open: previews of pictures in the diff.
 
 ## Tests
 
 - In the test suite: the safeguards and the display, with a stand-in filter, so no `git-lfs` is needed.
 - With the real `git-lfs`, skipped if it is missing: commit, push to and pull from a local folder, a clone that
   has only pointers, progress.
-- Locks need a server. By hand against a test repository on GitHub or GitLab, or a small local LFS server.
+- Locks need a server: `testRealLocks` runs if `ORCINUS_GIT_LFS_CLONE` is a clone with a lockable `level.psd`. Locks of others are only
+  tested with the stand-in.
 
 ## Open
 

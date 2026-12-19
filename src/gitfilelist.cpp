@@ -9,6 +9,7 @@
 #include "diffviewer.h"
 #include "gitsettings.h"
 #include "lfsactions.h"
+#include "lfslocks.h"
 #include "newfileactions.h"
 #include "state.h"
 
@@ -219,10 +220,18 @@ void GitFileList::setUpHeader()
     }
     header->setSectionHidden(GitFileModel::ModifiedColumn, true);
     header->setSectionHidden(GitFileModel::SizeColumn, true);
+    header->setSectionHidden(GitFileModel::LockColumn, true); // until there is a lock
     setSortingEnabled(true);
     sortByColumn(GitFileModel::PathColumn, Qt::AscendingOrder);
     const QByteArray state = headerConfig().readEntry(m_name, QByteArray());
-    m_headerRestored = !state.isEmpty() && header->restoreState(QByteArray::fromBase64(state));
+    if (!state.isEmpty() && header->restoreState(QByteArray::fromBase64(state))) {
+        // Columns that did not exist when this was saved start as for a new user: hidden.
+        constexpr int ColumnsBeforeTheyWereSaved = GitFileModel::LockColumn;
+        m_restoredColumns = headerConfig().readEntry(m_name + QLatin1String(" Columns"), ColumnsBeforeTheyWereSaved);
+        for (int column = m_restoredColumns; column < GitFileModel::ColumnCount; ++column) {
+            header->setSectionHidden(column, true);
+        }
+    }
 
     header->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(header, &QHeaderView::customContextMenuRequested, this, &GitFileList::showHeaderMenu);
@@ -236,9 +245,23 @@ void GitFileList::setUpHeader()
     });
 }
 
+void GitFileList::showLocks()
+{
+    const QStringList paths = m_model->paths();
+    bool any = false;
+    for (const QString &path : paths) {
+        const GitRepository::LfsLock lock = m_locks->lockOf(path);
+        m_model->setLock(path, {lock.owner, m_locks->description(path), lock.ours});
+        any = any || !lock.id.isEmpty();
+    }
+    if (any) {
+        setColumnShownByDefault(GitFileModel::LockColumn, true);
+    }
+}
+
 void GitFileList::setColumnShownByDefault(GitFileModel::Column column, bool shown)
 {
-    if (m_form == Form::Full && !m_headerRestored) {
+    if (m_form == Form::Full && column >= m_restoredColumns) {
         header()->setSectionHidden(column, !shown);
     }
 }
@@ -246,6 +269,7 @@ void GitFileList::setColumnShownByDefault(GitFileModel::Column column, bool show
 void GitFileList::saveHeader() const
 {
     headerConfig().writeEntry(m_name, header()->saveState().toBase64());
+    headerConfig().writeEntry(m_name + QLatin1String(" Columns"), int(GitFileModel::ColumnCount));
 }
 
 void GitFileList::showHeaderMenu(const QPoint &position)
@@ -284,6 +308,14 @@ void GitFileList::setFiles(const QString &root, const QList<GitStatus::Entry> &f
     m_root = root;
     m_filled = true;
     m_model->setFiles(root, files);
+    if (!m_locks || m_locks->root() != root) {
+        if (m_locks) {
+            m_locks->disconnect(this);
+        }
+        m_locks = LfsLocks::of(root);
+        connect(m_locks, &LfsLocks::changed, this, &GitFileList::showLocks);
+    }
+    showLocks();
     setUpGroups();
     const QModelIndex currentIndex = proxyIndexOf(current);
     if (currentIndex.isValid()) {

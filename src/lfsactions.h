@@ -10,7 +10,10 @@
 #include <QObject>
 #include <QStringList>
 
+#include <memory>
+
 class QAction;
+class QMenu;
 class QWidget;
 
 /**
@@ -36,10 +39,15 @@ public:
 
 private:
     void storeType();
+    QAction *locksMenu(const QStringList &files);
 
     QString m_root;
     QString m_path; ///< one of the files of the type to store
     QAction *m_storeType;
+    QStringList m_files; ///< for the menu of the locks
+    std::unique_ptr<QMenu> m_menu;
+    QAction *m_lock;
+    QAction *m_unlock;
 };
 
 #endif

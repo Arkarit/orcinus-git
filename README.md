@@ -46,6 +46,7 @@ for every Orcinus version.
   `pre-push` hook of its own that does not run Git LFS, because the content of the files would not be uploaded.
   Large files without a rule (from 50 MiB, a setting) get a warning, with a button that stores all files of this type in Git LFS.
   The job list shows the progress of uploads and downloads, and the panel offers to download files that are only pointers.
+  The context menu stores all files of a type in Git LFS, and locks and unlocks files; *Show Locks…* lists the locks of everybody.
 
 Not included yet: resolving conflicts, continuing a rebase, stashes, tags.
 

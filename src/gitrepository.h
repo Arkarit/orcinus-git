@@ -165,6 +165,27 @@ public:
     /// @return The number of files that are only pointers on the disk, because their content was not
     ///         downloaded. 0 if the user has chosen in git which ones to download.
     int missingLfsFiles() const;
+    struct LfsLock {
+        QString id; ///< of the server
+        QString path;
+        QString owner;
+        QDateTime time;
+        bool ours = false;
+    };
+    struct LfsLockList {
+        QList<LfsLock> locks;
+        QString error; ///< not empty: the server did not answer, the locks are the last known ones
+    };
+    /// Asks the server for the locks of all users. Never asks for a password.
+    LfsLockList lfsLocks() const;
+    /// @return The answer to the last lfsLocks(), without the server.
+    LfsLockList cachedLfsLocks() const;
+    /// @return As add().
+    QString lockLfsFiles(const QStringList &paths) const;
+    /// @param force Also the locks of others, and of files with changes.
+    QString unlockLfsFiles(const QList<LfsLock> &locks, bool force) const;
+    /// @return Whether a rule says that files have to be locked before they are changed.
+    bool hasLockableFiles() const;
     /// @return What a foreign hook means, and what to do.
     QString foreignHookText() const;
     /// Configures Git LFS and its hooks for this repository. @return As add().
@@ -258,8 +279,12 @@ private:
     QString lfsDiff(const GitStatus::Entry &entry, DiffOf of) const;
     /// The file that git runs before a push; it may not exist.
     QString prePushHook() const;
+    enum class Questions {
+        Allowed, ///< by the helpers of git, e.g. for a password
+        Never,
+    };
     /// @param timeout In milliseconds, -1 for none.
-    Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000) const;
+    Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000, Questions questions = Questions::Allowed) const;
 
     QString m_root;
 };
