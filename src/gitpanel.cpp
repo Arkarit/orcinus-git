@@ -10,6 +10,8 @@
 #include "commitdraft.h"
 #include "commitlist.h"
 #include "commitwidgets.h"
+#include "gitoperations.h"
+#include "gitpush.h"
 #include "gitsettings.h"
 #include "gitwindowextension.h"
 #include "panelsection.h"
@@ -122,6 +124,19 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     m_pending->setMargin(6);
     m_pending->hide();
     headLayout->addWidget(m_pending);
+    m_missing = new QLabel;
+    m_missing->setObjectName(QStringLiteral("gitMissingLfs"));
+    m_missing->setWordWrap(true);
+    m_missing->setMargin(6);
+    m_missing->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    m_missing->setToolTip(i18nc("@info:tooltip", "In the folder there are only small text files (pointers) instead of the content."));
+    m_missing->hide();
+    connect(m_missing, &QLabel::linkActivated, this, [this]() {
+        if (m_draft) {
+            startLfsDownload(m_draft->root(), m_context->window());
+        }
+    });
+    headLayout->addWidget(m_missing);
 
     // ---- files
     m_changes = new CommitFileList(GitFileList::Form::Compact, QStringLiteral("gitChanges"));
@@ -322,6 +337,17 @@ void GitPanel::updateFiller()
     }
 }
 
+void GitPanel::updateMissing()
+{
+    const int count = m_draft ? m_draft->data().missingLfsFiles : 0;
+    m_missing->setVisible(count > 0);
+    QString text = i18ncp("@info", "%1 file of Git LFS is not downloaded.", "%1 files of Git LFS are not downloaded.", count);
+    if (m_draft && !GitOperations::instance()->isRunning(m_draft->root())) {
+        text += QStringLiteral(" <a href=\"download\">%1</a>").arg(i18nc("@action link: the content of files", "Download"));
+    }
+    m_missing->setText(text);
+}
+
 void GitPanel::updateNotes()
 {
     m_diffSection->setNote(m_changes->currentPath().section(QLatin1Char('/'), -1));
@@ -363,9 +389,11 @@ void GitPanel::setRepository(const QString &root, const QString &shownRoot)
             show(m_draft->data());
         });
         connect(m_draft, &CommitDraft::changed, this, &GitPanel::updateNotes);
+        connect(m_draft, &CommitDraft::changed, this, &GitPanel::updateMissing);
         connect(m_draft, &CommitDraft::updated, this, &GitPanel::updated);
         m_draft->setWatched(this, m_active);
     }
+    updateMissing();
     updateNotes();
 }
 

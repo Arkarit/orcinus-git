@@ -29,6 +29,8 @@ GitJob::GitJob(Operation operation, const QString &root, const QStringList &extr
     // A merge must not wait for an editor that nobody sees.
     QProcessEnvironment environment = m_process.processEnvironment();
     environment.insert(QStringLiteral("GIT_MERGE_AUTOEDIT"), QStringLiteral("no"));
+    // Otherwise git-lfs is silent without a terminal, and gigabytes look stuck.
+    environment.insert(QStringLiteral("GIT_LFS_FORCE_PROGRESS"), QStringLiteral("1"));
     m_process.setProcessEnvironment(environment);
 
     // A session of its own: ssh cannot ask for a password in the terminal the file manager was
@@ -38,9 +40,7 @@ GitJob::GitJob(Operation operation, const QString &root, const QStringList &extr
     m_process.setUnixProcessParameters(parameters);
 
     connect(&m_process, &QProcess::readyReadStandardError, this, &GitJob::readProgress);
-    connect(&m_process, &QProcess::readyReadStandardOutput, this, [this]() {
-        m_output += m_process.readAllStandardOutput();
-    });
+    connect(&m_process, &QProcess::readyReadStandardOutput, this, &GitJob::readOutput);
     connect(&m_process, &QProcess::finished, this, &GitJob::processFinished);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
@@ -84,8 +84,15 @@ void GitJob::start()
         title = i18nc("@title job", "Git Branch Switch");
         arguments << QStringLiteral("switch");
         break;
+    case Operation::DownloadLfs:
+        title = i18nc("@title job", "Git LFS Download");
+        arguments << QStringLiteral("lfs") << QStringLiteral("pull");
+        break;
     }
-    arguments << QStringLiteral("--progress") << m_extraArguments;
+    if (m_operation != Operation::DownloadLfs) {
+        arguments << QStringLiteral("--progress");
+    }
+    arguments << m_extraArguments;
 
     // Not from start() itself: a job tracker may be registered after it.
     QTimer::singleShot(0, this, [this, title, arguments]() {
@@ -94,12 +101,46 @@ void GitJob::start()
     });
 }
 
+bool GitJob::reportProgress(const QString &line)
+{
+    // "Receiving objects:  45% (9/20)", or "Uploading LFS objects:  33% (1/3), 120 MB | 5.0 MB/s"
+    static const QRegularExpression progress(QStringLiteral("^(?:remote: )?([^:]+):\\s+(\\d{1,3})% \\(\\d+/\\d+\\)(?:, ([^,]+))?"));
+    const QRegularExpressionMatch match = progress.match(line);
+    if (!match.hasMatch()) {
+        return false;
+    }
+    QString text = match.captured(1);
+    if (text.contains(QLatin1String("LFS")) && !match.captured(3).isEmpty()) {
+        text += QLatin1String(", ") + match.captured(3).trimmed(); // the amount and the speed
+    }
+    Q_EMIT infoMessage(this, text);
+    setPercent(qMin(match.captured(2).toULong(), 100UL));
+    return true;
+}
+
+void GitJob::readOutput()
+{
+    // Git LFS writes its progress here and not to the error output.
+    m_pendingOutput += m_process.readAllStandardOutput();
+    qsizetype start = 0;
+    for (qsizetype i = 0; i < m_pendingOutput.size(); ++i) {
+        if (m_pendingOutput.at(i) != '\r' && m_pendingOutput.at(i) != '\n') {
+            continue;
+        }
+        const QByteArray line = m_pendingOutput.mid(start, i + 1 - start);
+        start = i + 1;
+        if (!reportProgress(QString::fromUtf8(line).trimmed())) {
+            m_output += line;
+        }
+    }
+    m_pendingOutput.remove(0, start);
+}
+
 void GitJob::readProgress()
 {
     m_pending += m_process.readAllStandardError();
 
-    // Progress lines end with a carriage return, e.g. "Receiving objects:  45% (9/20)\r".
-    static const QRegularExpression progress(QStringLiteral("^(?:remote: )?([^:]+):\\s+(\\d{1,3})% \\(\\d+/\\d+\\)"));
+    // Progress lines end with a carriage return.
     qsizetype start = 0;
     for (qsizetype i = 0; i < m_pending.size(); ++i) {
         if (m_pending.at(i) != '\r' && m_pending.at(i) != '\n') {
@@ -107,11 +148,7 @@ void GitJob::readProgress()
         }
         const QString line = QString::fromUtf8(m_pending.mid(start, i - start)).trimmed();
         start = i + 1;
-        const QRegularExpressionMatch match = progress.match(line);
-        if (match.hasMatch()) {
-            Q_EMIT infoMessage(this, match.captured(1));
-            setPercent(qMin(match.captured(2).toULong(), 100UL));
-        } else if (!line.isEmpty()) {
+        if (!reportProgress(line) && !line.isEmpty()) {
             m_messages.append(line);
         }
     }
@@ -122,7 +159,8 @@ void GitJob::processFinished(int exitCode, QProcess::ExitStatus status)
 {
     m_pending += '\n';
     readProgress();
-    m_output += m_process.readAllStandardOutput();
+    m_pendingOutput += m_process.readAllStandardOutput() + '\n';
+    readOutput();
 
     if (status != QProcess::NormalExit || exitCode != 0) {
         setError(UserDefinedError);
@@ -183,6 +221,8 @@ QString GitJob::successMessage() const
                      "%1 is now on the branch %2.",
                      name,
                      GitRepository(m_root).currentBranch());
+    case Operation::DownloadLfs:
+        return i18nc("@info:status %1 is the folder name of a repository", "Downloaded the Git LFS files of %1.", name);
     }
     return QString();
 }

@@ -479,7 +479,31 @@ GitRepository::LfsHook GitRepository::lfsHook() const
 
 bool GitRepository::usesLfs() const
 {
-    return !run({QStringLiteral("ls-files"), QStringLiteral("-z"), QStringLiteral("--"), QStringLiteral(":(attr:filter=lfs)")}).output.isEmpty();
+    return !trackedLfsFiles().isEmpty();
+}
+
+QStringList GitRepository::trackedLfsFiles() const
+{
+    const Result result = run({QStringLiteral("ls-files"), QStringLiteral("-z"), QStringLiteral("--"), QStringLiteral(":(attr:filter=lfs)")});
+    return QString::fromUtf8(result.output).split(QChar(0), Qt::SkipEmptyParts);
+}
+
+int GitRepository::missingLfsFiles() const
+{
+    const QDir root(m_root);
+    const QStringList paths = trackedLfsFiles();
+    int count = 0;
+    for (const QString &path : paths) {
+        QFile file(root.filePath(path));
+        const qint64 size = file.size();
+        if (size > 0 && size < MaximumPointerSize && file.open(QIODevice::ReadOnly) && sizeFromPointer(file.readAll()) >= 0) {
+            ++count;
+        }
+    }
+    if (count > 0 && (!config(QStringLiteral("lfs.fetchinclude")).isEmpty() || !config(QStringLiteral("lfs.fetchexclude")).isEmpty())) {
+        return 0;
+    }
+    return count;
 }
 
 QString GitRepository::foreignHookText() const

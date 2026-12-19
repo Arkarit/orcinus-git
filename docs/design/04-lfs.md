@@ -64,9 +64,11 @@ We take over the locks and add what protects the user.
   this type count as changed from then on, so they move with the next commit; the tool tip says so.
 - **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", later with a preview for pictures. Line counts
   stay empty; git is not asked for them, because it would hash each changed LFS file.
-- **Progress** of uploads and downloads in the job list (`GIT_LFS_FORCE_PROGRESS=1`).
+- **Progress** of uploads and downloads in the job list (`GIT_LFS_FORCE_PROGRESS=1`; `git-lfs` writes it to the standard
+  output), with the amount and the speed.
 - **Files that are only pointers**: the panel says "12 files are not downloaded" with *Download*
-  (`git lfs pull`).
+  (`git lfs pull`, after the setup if needed: without it the command succeeds, but leaves the pointers). The note is left out if
+  `lfs.fetchinclude` or `lfs.fetchexclude` is set, as the user has chosen then.
 
 ### Tracking
 
@@ -97,7 +99,8 @@ lock such files.
 ## State
 
 Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size, the
-`pre-push` hook, the diff, large files. Next: progress and missing files.
+`pre-push` hook, the diff, large files, progress and missing files. Next: tracking from
+the context menu, then locks.
 
 ## Tests
 

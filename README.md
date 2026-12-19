@@ -45,6 +45,7 @@ for every Orcinus version.
   stop and offer to set it up. Otherwise git would commit it in full size without an error. *Push* warns if the repository has a
   `pre-push` hook of its own that does not run Git LFS, because the content of the files would not be uploaded.
   Large files without a rule (from 50 MiB, a setting) get a warning, with a button that stores all files of this type in Git LFS.
+  The job list shows the progress of uploads and downloads, and the panel offers to download files that are only pointers.
 
 Not included yet: resolving conflicts, continuing a rebase, stashes, tags.
 

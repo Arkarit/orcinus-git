@@ -37,6 +37,7 @@ public:
         bool lastCommitPublished = false; ///< on a remote repository, as far as known here
         GitRepository::LfsFiles lfs; ///< among the changed files
         QHash<QString, qint64> largeFiles; ///< the other changed files from 1 MiB on, with their sizes
+        int missingLfsFiles = 0; ///< see GitRepository::missingLfsFiles()
         bool lfsInstalled = false; ///< only determined if there are large files
     };
 

@@ -7,6 +7,7 @@
 #include "commitdialog.h"
 #include "commitdraft.h"
 #include "gitoperations.h"
+#include "gitpanel.h"
 #include "gitpush.h"
 #include "gitsettings.h"
 #include "newfileactions.h"
@@ -15,8 +16,10 @@
 #include <KMessageWidget>
 
 #include <QAction>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 #include <QTimer>
@@ -53,7 +56,10 @@ private Q_SLOTS:
     void testLargeFile();
     void testLargeFileWithoutType();
     void testLargeFileLimit();
+    void testProgress();
+    void testMissingFiles();
     void testRealGitLfs();
+    void testRealDownload();
 
 private:
     QString commit(CommitDialog *dialog);
@@ -80,6 +86,12 @@ install)
     git config --local filter.lfs.smudge "git-lfs smudge -- %f"
     git config --local filter.lfs.required true
     if [ -e .git/hooks/pre-push ]; then echo "Hook already exists: pre-push"; exit 2; fi
+    ;;
+pull)
+    [ "$GIT_LFS_FORCE_PROGRESS" = 1 ] || exit 3
+    printf 'Downloading LFS objects:  50%% (1/2), 12 MB | 3.4 MB/s      \rDownloading LFS objects: 100%% (2/2), 24 MB | 3.4 MB/s, done.\n'
+    echo "something else"
+    exit "${FAKE_EXIT:-0}"
     ;;
 track)
     [ "$2" = --filename ] && shift
@@ -552,6 +564,82 @@ void GitLfsTest::testLargeFileLimit()
     GitSettings::instance()->setLargeFileSize(0);
     QCOMPARE(dialog.draft()->largeFile(), QString());
     GitSettings::instance()->setLargeFileSize(GitSettings::DefaultLargeFileSize);
+}
+
+void GitLfsTest::testProgress()
+{
+    setUp();
+    for (const bool fails : {false, true}) {
+        qputenv("FAKE_EXIT", fails ? "1" : "0");
+        GitJob job(GitJob::Operation::DownloadLfs, m_repo->root());
+        job.setAutoDelete(false);
+        QSignalSpy messages(&job, &KJob::infoMessage);
+        QSignalSpy finished(&job, &KJob::result);
+        job.start();
+        QVERIFY(finished.wait());
+        QCOMPARE(messages.size(), 2);
+        QCOMPARE(messages.at(0).at(1).toString(), QStringLiteral("Downloading LFS objects, 12 MB | 3.4 MB/s"));
+        QCOMPARE(job.percent(), 100UL);
+        QCOMPARE(job.errorText(), fails ? QStringLiteral("something else") : QString()); // without the progress
+    }
+    qunsetenv("FAKE_EXIT");
+}
+
+void GitLfsTest::testMissingFiles()
+{
+    setUp();
+    const GitRepository repository(m_repo->root());
+    const QByteArray pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 7000\n";
+    m_repo->write(m_name, m_picture);
+    m_repo->write(QStringLiteral("small.psd"), "small");
+    m_repo->commitAll("pictures");
+    QCOMPARE(repository.missingLfsFiles(), 0);
+    m_repo->write(m_name, pointer);
+    m_repo->write(QStringLiteral("a.txt"), pointer); // has no rule
+    QCOMPARE(repository.missingLfsFiles(), 1);
+    m_repo->git("config lfs.fetchexclude *.psd"); // on purpose
+    QCOMPARE(repository.missingLfsFiles(), 0);
+}
+
+void GitLfsTest::testRealDownload()
+{
+    qputenv("PATH", m_originalPath);
+    if (QStandardPaths::findExecutable(QStringLiteral("git-lfs")).isEmpty()) {
+        QSKIP("git-lfs is not installed");
+    }
+    setUp();
+    m_repo->write(m_name, m_picture);
+    m_repo->commitAll("picture");
+    const QTemporaryDir remote;
+    m_repo->git(QByteArray("init -q --bare -b main " + remote.path().toUtf8()).constData());
+    m_repo->git(QByteArray("remote add origin " + remote.path().toUtf8()).constData());
+    GitJob *push = GitOperations::instance()->start(GitJob::Operation::Push, m_repo->root(), {QStringLiteral("origin"), QStringLiteral("main")}, nullptr);
+    QSignalSpy messages(push, &KJob::infoMessage);
+    QTRY_VERIFY(!GitOperations::instance()->isRunning(m_repo->root()));
+    const bool shown = std::any_of(messages.cbegin(), messages.cend(), [](const QList<QVariant> &arguments) {
+        return arguments.at(1).toString().startsWith(QLatin1String("Uploading LFS objects"));
+    });
+    QVERIFY(shown);
+
+    // Cloned without Git LFS: there are only pointers, and it is not set up either.
+    const TestRepository clone;
+    clone.git(QByteArray("remote add origin " + remote.path().toUtf8()).constData());
+    clone.git("pull -q origin main");
+    QVERIFY(clone.read(m_name).startsWith("version https://git-lfs"));
+    FakeContext context;
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(clone.root(), clone.root());
+    panel.activate();
+    QVERIFY(updated.wait());
+    auto *label = panel.widget()->findChild<QLabel *>(QStringLiteral("gitMissingLfs"));
+    QVERIFY(!label->isHidden());
+    QVERIFY2(label->text().startsWith(QLatin1String("1 file ")), qPrintable(label->text()));
+    Q_EMIT label->linkActivated(QStringLiteral("download"));
+    QVERIFY(!label->text().contains(QLatin1String("href"))); // not twice
+    QTRY_COMPARE(clone.read(m_name), m_picture);
+    QTRY_VERIFY(label->isHidden());
+    QCOMPARE(clone.status(), QString());
 }
 
 void GitLfsTest::testRealGitLfs()

@@ -85,3 +85,23 @@ void startPush(const QString &root, QWidget *window)
     }
     GitOperations::instance()->start(GitJob::Operation::Push, root, arguments, window);
 }
+
+void startLfsDownload(const QString &root, QWidget *window)
+{
+    const GitRepository repository(root);
+    // Without the setup "git lfs pull" succeeds, but leaves the pointers in the folder.
+    if (repository.lfsState() == GitRepository::LfsState::NotSetUp) {
+        const QString error = repository.setUpLfs();
+        if (repository.lfsState() != GitRepository::LfsState::Working) {
+            QMessageBox::warning(window, i18nc("@title:window", "Git LFS"), error);
+            return;
+        }
+    }
+    if (repository.lfsState() == GitRepository::LfsState::NotInstalled) {
+        QMessageBox::warning(window,
+                             i18nc("@title:window", "Git LFS"),
+                             i18nc("@info", "Git LFS is not installed on this computer. Install the package “git-lfs”."));
+        return;
+    }
+    GitOperations::instance()->start(GitJob::Operation::DownloadLfs, root, {}, window);
+}

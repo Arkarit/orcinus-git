@@ -14,4 +14,7 @@ class QWidget;
 /// @param window For questions and errors; may be null.
 void startPush(const QString &root, QWidget *window);
 
+/// Downloads the content of the files that are only pointers of Git LFS. Sets it up if needed.
+void startLfsDownload(const QString &root, QWidget *window);
+
 #endif

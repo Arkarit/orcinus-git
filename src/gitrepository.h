@@ -162,6 +162,9 @@ public:
     LfsHook lfsHook() const;
     /// @return Whether git knows files that belong to Git LFS.
     bool usesLfs() const;
+    /// @return The number of files that are only pointers on the disk, because their content was not
+    ///         downloaded. 0 if the user has chosen in git which ones to download.
+    int missingLfsFiles() const;
     /// @return What a foreign hook means, and what to do.
     QString foreignHookText() const;
     /// Configures Git LFS and its hooks for this repository. @return As add().
@@ -230,6 +233,8 @@ private:
         QByteArray output;
         QString error;
     };
+    /// @return The files git knows that belong to Git LFS.
+    QStringList trackedLfsFiles() const;
     /// @return The files among @p paths, and the ones in the folders among them that git would add.
     QStringList existingFiles(const QStringList &paths) const;
     /**

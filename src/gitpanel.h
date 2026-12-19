@@ -72,6 +72,7 @@ private:
     void arrange();
     void updateFiller();
     void updateNotes();
+    void updateMissing();
 
     Orcinus::WindowContext *const m_context;
     QString m_shownRoot;
@@ -88,6 +89,7 @@ private:
     QToolButton *m_branch = nullptr;
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
+    QLabel *m_missing = nullptr; ///< files that Git LFS has not downloaded
     CommitFileList *m_changes = nullptr;
     PanelSection *m_diffSection = nullptr;
     CommitDiffView *m_diff = nullptr;

@@ -163,6 +163,7 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
                 repository.isLastCommitPublished(),
                 lfs,
                 largeFiles,
+                repository.missingLfsFiles(),
                 lfsInstalled};
     };
 }
