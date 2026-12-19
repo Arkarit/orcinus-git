@@ -67,7 +67,7 @@ When updating from a build before 2026-12-12, delete the old module
 For an Orcinus installed under `/usr` without the SDK, `./global-install-orcinus-git.sh` builds
 in `../build-orcinus-git-system` against the SDK in `ORCINUS_SDK_PREFIX` (default
 `../install-whale`), checks that its plugin API version matches the installed Orcinus, and
-installs with sudo. `./global-uninstall-orcinus-git.sh` removes it again. Both assume
+installs with sudo. Orcinus' `global-install-all.sh` installs both together. `./global-uninstall-orcinus-git.sh` removes it again. Both assume
 Debian/Ubuntu on x86_64.
 
 ## License

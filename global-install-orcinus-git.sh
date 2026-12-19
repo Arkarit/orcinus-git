@@ -20,6 +20,10 @@
 # Orcinus, stage into a temporary DESTDIR, check for collisions and absolute RUNPATHs, then install
 # with sudo.
 #
+# With --stage DIR ORCINUS_ROOT it stops after the checks and leaves the files in DIR (an empty
+# folder); nothing is installed. The API version is then compared with the Orcinus staged in
+# ORCINUS_ROOT. global-install-all.sh of Orcinus uses that.
+#
 # Uninstall: ./global-uninstall-orcinus-git.sh
 
 set -euo pipefail
@@ -31,8 +35,20 @@ sdk_prefix="${ORCINUS_SDK_PREFIX:-${parent_dir}/install-whale}"
 prefix=/usr
 arch_libdir="lib/x86_64-linux-gnu"
 
-stage_dir="$(mktemp -d)"
-trap 'rm -rf "${stage_dir}"' EXIT
+stage_only=0
+orcinus_root=""
+if [[ "${1:-}" == --stage && -d "${2:-}" && -d "${3:-}" ]]; then
+    stage_only=1
+    stage_dir="$(cd -- "$2" && pwd -P)"
+    orcinus_root="$(cd -- "$3" && pwd -P)"
+    orcinus_root="${orcinus_root%/}" # empty for the system itself
+elif [[ $# -gt 0 ]]; then
+    echo "Usage: $0 [--stage DIR ORCINUS_ROOT]" >&2
+    exit 2
+else
+    stage_dir="$(mktemp -d)"
+    trap 'rm -rf "${stage_dir}"' EXIT
+fi
 
 # The plugin API version of the SDK, e.g. "0.2".
 sdk_version_file="${sdk_prefix}/${arch_libdir}/cmake/OrcinusPlugins/OrcinusPluginsConfigVersion.cmake"
@@ -45,7 +61,7 @@ sdk_version="$(sed -n 's/^set(PACKAGE_VERSION "\([0-9.]*\)")$/\1/p' "${sdk_versi
 
 # The plugin API version of the installed Orcinus, from the real file name of its library
 # (liborcinusplugins.so.0 -> liborcinusplugins.so.0.2.0).
-system_library="${prefix}/${arch_libdir}/orcinus/liborcinusplugins.so.0"
+system_library="${orcinus_root}${prefix}/${arch_libdir}/orcinus/liborcinusplugins.so.0"
 if [[ ! -e "${system_library}" ]]; then
     echo "Error: ${system_library} is missing. Is Orcinus installed under ${prefix}?" >&2
     exit 1
@@ -124,6 +140,16 @@ if [[ ${collisions} -ne 0 ]]; then
     exit 1
 fi
 echo "    $(cd "${stage_dir}" && find . ! -type d | wc -l) file(s), no collisions"
+
+if [[ ${stage_only} -eq 1 ]]; then
+    # The manifest tells what is installed; staging has overwritten it.
+    if [[ -n "${previous_files}" ]]; then
+        printf '%s\n' "${previous_files}" > "${previous_manifest}"
+    else
+        rm -f -- "${previous_manifest}"
+    fi
+    exit 0
+fi
 
 echo "==> Installing to ${prefix} (sudo)"
 sudo cmake --install "${build_dir}"
