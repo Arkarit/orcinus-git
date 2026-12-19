@@ -111,15 +111,37 @@ void RepositoryMonitor::update()
         m_updateAgain = true;
         return;
     }
-    m_reader.setFuture(QtConcurrent::run([root = m_root, commitCount = m_commitCount, ignored = m_ignoredIncluded]() -> Data {
+    m_reader.setFuture(QtConcurrent::run(reader()));
+}
+
+void RepositoryMonitor::setNewFolders(GitRepository::NewFolders newFolders)
+{
+    m_newFolders = newFolders;
+}
+
+RepositoryMonitor::Data RepositoryMonitor::read() const
+{
+    return reader()();
+}
+
+std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
+{
+    return [root = m_root, commitCount = m_commitCount, ignored = m_ignoredIncluded, newFolders = m_newFolders]() -> Data {
         const GitRepository repository(root);
+        const auto withIgnored = ignored ? GitRepository::Ignored::Included : GitRepository::Ignored::LeftOut;
+        GitStatus status = repository.changes(newFolders, withIgnored);
+        constexpr int ManyNewFiles = 2000; // e.g. a build folder that is not ignored yet
+        if (newFolders == GitRepository::NewFolders::WithFiles && status.entries().size() > ManyNewFiles) {
+            status = repository.changes(GitRepository::NewFolders::AsWhole, withIgnored);
+        }
         return {root,
-                repository.changes(GitRepository::NewFolders::AsWhole, ignored ? GitRepository::Ignored::Included : GitRepository::Ignored::LeftOut),
+                status,
                 commitCount > 0 ? repository.log(commitCount) : QList<GitRepository::Commit>(),
                 repository.pending(),
                 repository.gitDirectory(),
-                repository.commonDirectory()};
-    }));
+                repository.commonDirectory(),
+                repository.isLastCommitPublished()};
+    };
 }
 
 void RepositoryMonitor::watch(const Data &data)

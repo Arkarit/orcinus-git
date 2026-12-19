@@ -398,6 +398,28 @@ QString GitRepository::ignorePattern(const QString &path)
     return pattern;
 }
 
+QString GitRepository::newFolderOf(const QString &path) const
+{
+    const QString topFolder = path.section(QLatin1Char('/'), 0, 0);
+    if (topFolder == path) {
+        return QString(); // directly in the root
+    }
+    const Result result = run({QStringLiteral("status"),
+                               QStringLiteral("--porcelain"),
+                               QStringLiteral("-z"),
+                               QStringLiteral("--untracked-files=normal"),
+                               QStringLiteral("--"),
+                               literal(topFolder)});
+    const QList<QByteArray> lines = result.output.split('\0');
+    for (const QByteArray &line : lines) {
+        const QString folder = QString::fromUtf8(line.mid(3));
+        if (line.startsWith("?? ") && folder.endsWith(QLatin1Char('/')) && path.startsWith(folder)) {
+            return folder;
+        }
+    }
+    return QString();
+}
+
 QString GitRepository::ignore(const QStringList &patterns) const
 {
     QFile file(QDir(m_root).filePath(QStringLiteral(".gitignore")));

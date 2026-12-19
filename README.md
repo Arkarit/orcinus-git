@@ -18,7 +18,9 @@ for every Orcinus version.
   a folder shows the most important change below it.
 - A *Git* menu for the repository of the active view:
   - *Commit…* (also in the context menu): the changed files with check boxes, the diff of each, the
-    message, *Amend*. All changes are checked, files that are not added yet are not; checking one
+    message, *Amend*, recent messages. It uses the panel if that is visible, otherwise a window that does not
+    block Orcinus. Both show the same commit: the message and the check boxes belong to the repository, and the message
+    is kept when Orcinus is closed. All changes are checked, files that are not versioned yet are not; checking one
     adds it. Git's staging area is not shown; if you staged a part of a file in a terminal, the file
     is partially checked and only that part is committed. It also concludes a merge: check the files
     whose conflicts you have resolved.
@@ -29,8 +31,9 @@ for every Orcinus version.
   - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost.
 - *Git Add*, *Git Ignore* and *Git Ignore All \*.type* in the context menu of files that are not
   added yet, also in the panel. The last two write to the `.gitignore` in the root.
-- A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, and the last 20
-  commits with their branches and tags. A double click compares a file with the last commit, in the diff
+- A *Git* panel (*Panels* menu): branch, commits to push and to pull, the changed files, and the parts *Diff*, *Commit*
+  and *Last Commits* (with their branches and tags), which can be collapsed. If it is wide, the files and the diff are next
+  to the rest. A double click compares a file with the last commit, in the diff
   program set in git or an installed one (Kompare, Meld, KDiff3; see the settings); the context menu has more.
 - *Check for Modifications…* (*Git* menu, context menu, panel): the same files in a window of their own,
   with more columns, a filter, and optionally the ignored files.

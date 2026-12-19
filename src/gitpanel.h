@@ -11,16 +11,18 @@
 
 #include <Orcinus/Panel>
 
-#include <QFutureWatcher>
 #include <QPointer>
-#include <QTimer>
 
 class BranchMenu;
-class KDirWatch;
+class CommitControls;
+class CommitDiffView;
+class CommitDraft;
+class CommitFileList;
 class CommitList;
-class GitFileList;
+class PanelSection;
 class QAction;
 class QLabel;
+class QSplitter;
 class QStackedWidget;
 class QToolButton;
 
@@ -30,8 +32,9 @@ class WindowContext;
 }
 
 /**
- * The workbench: branch, changed files and last commits of the working tree that the active view
- * shows. Reads them in a worker thread, and only while the panel is visible.
+ * The workbench: the branch, the CommitDraft and the last commits of the working tree that the
+ * active view shows. Diff, Commit and Last Commits can be collapsed. If the panel is wide, the files
+ * and the diff are next to the rest. Nothing is read while the panel is hidden.
  */
 class GitPanel : public Orcinus::Panel
 {
@@ -51,28 +54,46 @@ public:
      * @param shownRoot The same folder as the view shows it, maybe through a symbolic link.
      */
     void setRepository(const QString &root, const QString &shownRoot);
+    /// @return The working tree that is shown, or an empty string.
+    QString root() const;
+    /// "Commit…": checks @p paths (see CommitDraft::choose()) and goes to the message.
+    void startCommit(const QStringList &paths);
 
 Q_SIGNALS:
     /// The panel shows the current state of the repository.
     void updated();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     void show(const RepositoryMonitor::Data &data);
     void readSettings();
+    void arrange();
+    void updateFiller();
+    void updateNotes();
 
     Orcinus::WindowContext *const m_context;
     QString m_shownRoot;
-    int m_commitCount = 0;
-    RepositoryMonitor m_monitor;
+    QPointer<CommitDraft> m_draft;
+    bool m_active = false;
+    bool m_wide = false;
+    bool m_arranged = false;
 
     QPointer<QStackedWidget> m_widget;
+    QSplitter *m_columns = nullptr;
+    QSplitter *m_parts = nullptr; ///< below each other
+    QWidget *m_filler = nullptr;
     BranchMenu *m_branchMenu = nullptr;
     QToolButton *m_branch = nullptr;
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
-    GitFileList *m_changes = nullptr;
-    QLabel *m_lines = nullptr;
-    QToolButton *m_commitsToggle = nullptr;
+    CommitFileList *m_changes = nullptr;
+    PanelSection *m_diffSection = nullptr;
+    CommitDiffView *m_diff = nullptr;
+    PanelSection *m_commitSection = nullptr;
+    CommitControls *m_controls = nullptr;
+    PanelSection *m_commitsSection = nullptr;
     CommitList *m_commits = nullptr;
 };
 

@@ -108,10 +108,10 @@ WorkingTreeWindow::WorkingTreeWindow(const QString &root, const QStringList &fol
     });
     connect(m_wholeProject, &QCheckBox::toggled, this, &WorkingTreeWindow::showFiles);
     connect(m_commit, &QPushButton::clicked, this, [this]() {
-        CommitDialog::commitIn(m_root, this, m_wholeProject->isChecked() ? QStringList() : m_folders);
+        CommitDialog::open(m_root, m_context ? m_context->window() : nullptr, m_wholeProject->isChecked() ? QStringList() : m_folders);
     });
     connect(m_files, &GitFileList::commitRequested, this, [this](const QStringList &paths) {
-        CommitDialog::commitIn(m_root, this, paths);
+        CommitDialog::open(m_root, m_context ? m_context->window() : nullptr, paths);
     });
     connect(m_files, &GitFileList::showInViewRequested, this, [this](const QString &path) {
         if (m_context) {

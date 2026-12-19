@@ -15,8 +15,12 @@ add_library(orcinusgitcore STATIC
     gitsettingspages.cpp
     branchmenu.cpp
     commitdialog.cpp
+    commitdraft.cpp
+    commitwidgets.cpp
     diffhighlighter.cpp
     gitpanel.cpp
+    gitpush.cpp
+    panelsection.cpp
     newfileactions.cpp
     gitfilemodel.cpp
     gitfilelist.cpp

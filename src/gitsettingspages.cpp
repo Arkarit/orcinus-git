@@ -167,7 +167,7 @@ void GitPanelSettingsPage::apply()
 
 void GitPanelSettingsPage::restoreDefaults()
 {
-    m_commitsShown->setChecked(true);
+    m_commitsShown->setChecked(false);
     m_commitCount->setValue(GitSettings::DefaultCommitCount);
 }
 

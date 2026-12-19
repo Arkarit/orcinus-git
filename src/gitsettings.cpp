@@ -97,7 +97,7 @@ void GitSettings::setSummaryLength(int length)
 
 bool GitSettings::commitsShown() const
 {
-    return config("Panel").readEntry("ShowCommits", true);
+    return config("Panel").readEntry("ShowCommits", false);
 }
 
 void GitSettings::setCommitsShown(bool shown)

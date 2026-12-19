@@ -12,6 +12,7 @@
 #include <QFutureWatcher>
 #include <QTimer>
 
+#include <functional>
 #include <memory>
 
 class KDirWatch;
@@ -33,6 +34,7 @@ public:
         GitRepository::Pending pending = GitRepository::Pending::None;
         QString gitDirectory;
         QString commonDirectory;
+        bool lastCommitPublished = false; ///< on a remote repository, as far as known here
     };
 
     explicit RepositoryMonitor(QObject *parent = nullptr);
@@ -46,6 +48,11 @@ public:
     /// The last commits to read, none at first.
     void setCommitCount(int count);
     void setIgnoredIncluded(bool included);
+    /// Folders with only new files as one entry (the default), or their files. With very many new
+    /// files it is always the folders.
+    void setNewFolders(GitRepository::NewFolders newFolders);
+    /// Reads the state and waits for it, also if not active.
+    Data read() const;
 
     /// Reads the state now.
     void update();
@@ -56,6 +63,7 @@ Q_SIGNALS:
     void updated();
 
 private:
+    std::function<Data()> reader() const;
     void scheduleUpdate();
     void watch(const Data &data);
 
@@ -63,6 +71,7 @@ private:
     bool m_active = false;
     int m_commitCount = 0;
     bool m_ignoredIncluded = false;
+    GitRepository::NewFolders m_newFolders = GitRepository::NewFolders::AsWhole;
     bool m_updateAgain = false; ///< something changed while the worker was reading
     QTimer m_updateTimer;
     QFutureWatcher<Data> m_reader;

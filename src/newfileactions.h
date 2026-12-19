@@ -42,6 +42,8 @@ private:
     QAction *m_add = nullptr;
     QAction *m_ignore = nullptr;
     QAction *m_ignoreType = nullptr;
+    QAction *m_ignoreFolder = nullptr;
+    QString m_folder; ///< with only new files
 };
 
 #endif

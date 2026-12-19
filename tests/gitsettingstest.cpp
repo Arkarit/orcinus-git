@@ -6,6 +6,7 @@
 
 #include "gitsettings.h"
 #include "commitdialog.h"
+#include "commitdraft.h"
 #include "diffviewer.h"
 #include "gitfilelist.h"
 #include "gitpanel.h"
@@ -263,7 +264,7 @@ void GitSettingsTest::testCommitOnlyChosen()
     QCOMPARE(listed(dialog), all);
     QVERIFY(hidden->isHidden());
     // The files that appear are not part of the commit by themselves.
-    QCOMPARE(dialog.checkedPaths(), QStringList{QStringLiteral("a.txt")});
+    QCOMPARE(dialog.draft()->checkedPaths(), QStringList{QStringLiteral("a.txt")});
 }
 
 void GitSettingsTest::testCommitKeepsStagedFilesVisible()
@@ -272,7 +273,7 @@ void GitSettingsTest::testCommitKeepsStagedFilesVisible()
     m_repo->git("add b.txt");
     CommitDialog dialog(m_repo->root(), nullptr, {QStringLiteral("a.txt")});
     QCOMPARE(listed(dialog), QStringList({QStringLiteral("a.txt"), QStringLiteral("b.txt")}));
-    QCOMPARE(dialog.checkedPaths(), QStringList{QStringLiteral("a.txt")});
+    QCOMPARE(dialog.draft()->checkedPaths(), QStringList{QStringLiteral("a.txt")});
 }
 
 void GitSettingsTest::testCommitWithoutNewFiles()
@@ -284,17 +285,17 @@ void GitSettingsTest::testCommitWithoutNewFiles()
     // But if it was opened for one, it is there.
     CommitDialog chosen(m_repo->root(), nullptr, {QStringLiteral("new.txt")});
     QCOMPARE(listed(chosen), versioned + QStringList{QStringLiteral("new.txt")});
-    QCOMPARE(chosen.checkedPaths(), QStringList{QStringLiteral("new.txt")});
+    QCOMPARE(chosen.draft()->checkedPaths(), QStringList{QStringLiteral("new.txt")});
 }
 
 void GitSettingsTest::testSummaryLength()
 {
     CommitDialog dialog(m_repo->root());
     const auto *hint = dialog.findChild<QLabel *>(QStringLiteral("gitCommitHint"));
-    dialog.setMessage(QString(60, QLatin1Char('x')));
+    dialog.draft()->setMessage(QString(60, QLatin1Char('x')));
     QVERIFY(!hint->text().contains(QLatin1String("60")));
     GitSettings::instance()->setSummaryLength(50);
-    dialog.setMessage(QString(61, QLatin1Char('x')));
+    dialog.draft()->setMessage(QString(61, QLatin1Char('x')));
     QVERIFY(hint->text().contains(QLatin1String("61")) && hint->text().contains(QLatin1String("50")));
 }
 
@@ -312,7 +313,8 @@ void GitSettingsTest::testPanel()
     const auto *commits = panel.widget()->findChild<QTreeWidget *>(QStringLiteral("gitCommits"));
     auto *toggle = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitsToggle"));
     QTRY_COMPARE(commits->topLevelItemCount(), 6);
-    QVERIFY(toggle->isChecked());
+    QVERIFY(!toggle->isChecked()); // the files come first
+    toggle->click();
 
     GitPanelSettingsPage page;
     auto *shown = page.findChild<QCheckBox *>(QStringLiteral("gitCommitsShown"));

@@ -6,6 +6,7 @@
 
 #include "gitpanel.h"
 #include "branchmenu.h"
+#include "commitdialog.h"
 #include "gitfilelist.h"
 #include "gitoperations.h"
 #include "gitplugin.h"
@@ -19,9 +20,14 @@
 #include <QDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMainWindow>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
+#include <QSplitter>
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
@@ -46,6 +52,11 @@ private Q_SLOTS:
     void testStates();
     void testAdd();
     void testIgnore();
+    void testIgnoreFolder();
+    void testCommit();
+    void testStartCommit();
+    void testSections();
+    void testWide();
     void testBranches();
     void testSwitchBranch();
     void testSwitchKeepsLocalChanges();
@@ -131,7 +142,7 @@ void GitPanelTest::testContent()
     panel.setRepository(m_repo->root(), m_repo->root());
     panel.activate();
     QVERIFY(updated.wait());
-    QCOMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (2): a.txt, c.txt"), QStringLiteral("Not Versioned Files (1): new/")}));
+    QCOMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (2): a.txt, c.txt"), QStringLiteral("Not Versioned Files (1): new/x.txt")}));
     QCOMPARE(panel.widget()->findChild<QToolButton *>(QStringLiteral("gitBranch"))->text(), QStringLiteral("main"));
     QCOMPARE(panel.widget()->findChild<QLabel *>(QStringLiteral("gitUpstream"))->text(), QStringLiteral("↑1 ↓0"));
     const auto *commits = panel.widget()->findChild<QTreeWidget *>(QStringLiteral("gitCommits"));
@@ -318,7 +329,7 @@ void GitPanelTest::testStates()
 void GitPanelTest::testAdd()
 {
     m_repo->write(QStringLiteral("a.txt"), "changed\n");
-    m_repo->write(QStringLiteral("new/x.txt"), "x\n");
+    m_repo->write(QStringLiteral("new/x.md"), "x\n");
     m_repo->write(QStringLiteral(":[y]*.txt"), "y\n");
     FakeContext context;
     GitPanel panel(&context, {});
@@ -326,7 +337,7 @@ void GitPanelTest::testAdd()
     panel.setRepository(m_repo->root(), m_repo->root());
     panel.activate();
     QVERIFY(updated.wait());
-    const QStringList newFiles{QStringLiteral("new/"), QStringLiteral(":[y]*.txt")};
+    const QStringList newFiles{QStringLiteral("new/x.md"), QStringLiteral(":[y]*.txt")};
     QMenu mixed;
     files(&panel)->setSelectedPaths(newFiles + QStringList{QStringLiteral("a.txt")});
     files(&panel)->fillContextMenu(&mixed);
@@ -336,7 +347,7 @@ void GitPanelTest::testAdd()
     files(&panel)->fillContextMenu(&menu);
     QVERIFY(!find(menu, QStringLiteral("Git Ignore All *.txt"))); // not of one type
     find(menu, QStringLiteral("Git Add"))->trigger();
-    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Modified Files (3): :[y]*.txt, a.txt, new/x.txt")});
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Modified Files (3): :[y]*.txt, a.txt, new/x.md")});
     QVERIFY(m_repo->status().contains(QLatin1String(" M a.txt")));
 }
 
@@ -348,9 +359,9 @@ void GitPanelTest::testIgnore()
                             QStringLiteral("!y\\z.txt"),
                             QStringLiteral("Müller & Söhne"),
                             QStringLiteral("space at the end "),
-                            QStringLiteral("folder/")};
+                            QStringLiteral("folder/file")};
     for (const QString &name : names) {
-        m_repo->write(name.endsWith(QLatin1Char('/')) ? name + QStringLiteral("file") : name, "x\n");
+        m_repo->write(name, "x\n");
     }
     m_repo->write(QStringLiteral("sub/folder/file"), "x\n");
     m_repo->write(QStringLiteral("#1 xx.txt"), "x\n"); // would match an unescaped pattern
@@ -366,7 +377,7 @@ void GitPanelTest::testIgnore()
     files(&panel)->fillContextMenu(&menu);
     find(menu, QStringLiteral("Git Ignore"))->trigger();
     QTRY_COMPARE(changes(&panel),
-                 QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Not Versioned Files (2): #1 xx.txt, sub/folder/")}));
+                 QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Not Versioned Files (2): #1 xx.txt, sub/folder/file")}));
     QVERIFY(m_repo->read(QStringLiteral(".gitignore")).startsWith("*.o\n/"));
 
     // All files of the type; a pattern that is there already is not added again.
@@ -376,11 +387,223 @@ void GitPanelTest::testIgnore()
     QAction *ignoreType = find(typeMenu, QStringLiteral("Git Ignore All *.txt"));
     QVERIFY(ignoreType);
     ignoreType->trigger();
-    QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Not Versioned Files (1): sub/folder/")}));
+    QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Not Versioned Files (1): sub/folder/file")}));
     const QByteArray content = m_repo->read(QStringLiteral(".gitignore"));
     QVERIFY(content.endsWith("\n*.txt\n"));
     QCOMPARE(GitRepository(m_repo->root()).ignore({QStringLiteral("*.txt")}), QString());
     QCOMPARE(m_repo->read(QStringLiteral(".gitignore")), content);
+}
+
+void GitPanelTest::testIgnoreFolder()
+{
+    for (const QString &name :
+         {QStringLiteral("sub/build/deep/a.o"), QStringLiteral("sub/build/b.o"), QStringLiteral("new.txt"), QStringLiteral("sub/c.txt")}) {
+        m_repo->write(name, "x\n");
+    }
+    const GitRepository repository(m_repo->root());
+    QCOMPARE(repository.newFolderOf(QStringLiteral("sub/build/deep/a.o")), QStringLiteral("sub/build/"));
+    QCOMPARE(repository.newFolderOf(QStringLiteral("sub/c.txt")), QString());
+    QCOMPARE(repository.newFolderOf(QStringLiteral("new.txt")), QString());
+
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel).size(), 1);
+    files(&panel)->setSelectedPaths({QStringLiteral("sub/build/b.o"), QStringLiteral("new.txt")});
+    QMenu mixed;
+    files(&panel)->fillContextMenu(&mixed);
+    QVERIFY(!find(mixed, QStringLiteral("Git Ignore Folder sub/build/")));
+    files(&panel)->setSelectedPaths({QStringLiteral("sub/build/b.o")});
+    QMenu menu;
+    files(&panel)->fillContextMenu(&menu);
+    QAction *ignore = find(menu, QStringLiteral("Git Ignore Folder sub/build/"));
+    QVERIFY(ignore);
+    ignore->trigger();
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Not Versioned Files (3): .gitignore, new.txt, sub/c.txt")});
+}
+
+void GitPanelTest::testCommit()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("sub/b.txt"), "changed\n");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.widget()->resize(330, 800);
+    panel.widget()->show();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(files(&panel)->files()->checkState(QStringLiteral("sub/b.txt")), Qt::Checked);
+    const auto *note = panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitToggleNote"));
+    QTRY_VERIFY(note->toolTip().contains(QStringLiteral("2 of 2 files, +2 −2")));
+    files(&panel)->setCurrentPath(QStringLiteral("sub/b.txt"));
+    QTest::keyClick(files(&panel), Qt::Key_Space);
+    QVERIFY(note->toolTip().contains(QLatin1String("1 of 2 files")));
+    auto *message = panel.widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitCommitMessage"));
+    auto *commit = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitButton"));
+    QVERIFY(!commit->isEnabled());
+    QCOMPARE(commit->menu()->actions().size(), 2); // without "Commit and Stay"
+    QTest::keyClicks(message, QStringLiteral("From the panel"));
+    QVERIFY(commit->isEnabled());
+    commit->click();
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Modified Files (1): sub/b.txt")});
+    QCOMPARE(m_repo->git("log -1 --format=%s"), QStringLiteral("From the panel"));
+    QCOMPARE(message->toPlainText(), QString());
+    QVERIFY(!panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitDone"))->isHidden());
+}
+
+void GitPanelTest::testStartCommit()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("sub/b.txt"), "changed\n");
+    QMainWindow window;
+    FakeContext context;
+    context.mainWindow = &window;
+    context.setUrl(QUrl::fromLocalFile(m_repo->root()));
+    GitWindowExtension extension(&context);
+    const auto commitWindow = []() -> CommitDialog * {
+        const QWidgetList widgets = QApplication::topLevelWidgets();
+        for (QWidget *widget : widgets) {
+            if (auto *dialog = qobject_cast<CommitDialog *>(widget); dialog && dialog->isVisible()) {
+                return dialog;
+            }
+        }
+        return nullptr;
+    };
+    // Without the panel: the window.
+    GitWindowExtension::startCommit(m_repo->root(), &window);
+    QVERIFY(commitWindow());
+    commitWindow()->close();
+    QTRY_VERIFY(!commitWindow());
+
+    const std::unique_ptr<GitPanel> panel(qobject_cast<GitPanel *>(extension.createPanel(QStringLiteral("workbench"))));
+    window.setCentralWidget(panel->widget());
+    window.resize(330, 800);
+    window.show();
+    panel->activate();
+    QTRY_COMPARE(changes(panel.get()).size(), 1);
+    auto *toggle = panel->widget()->findChild<QToolButton *>(QStringLiteral("gitCommitToggle"));
+    toggle->setChecked(false);
+    GitWindowExtension::startCommit(m_repo->root(), &window, {QStringLiteral("sub/")});
+    QVERIFY(!commitWindow());
+    QVERIFY(toggle->isChecked());
+    QCOMPARE(files(panel.get())->files()->checkState(QStringLiteral("a.txt")), Qt::Unchecked);
+    QCOMPARE(files(panel.get())->files()->checkState(QStringLiteral("sub/b.txt")), Qt::Checked);
+    QCOMPARE(window.focusWidget(), panel->widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitCommitMessage")));
+
+    // Hidden: the window again.
+    window.hide();
+    GitWindowExtension::startCommit(m_repo->root(), &window);
+    QVERIFY(commitWindow());
+    commitWindow()->close();
+    QTRY_VERIFY(!commitWindow());
+    window.takeCentralWidget();
+}
+
+void GitPanelTest::testSections()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    FakeContext context;
+    auto panel = std::make_unique<GitPanel>(&context, QList<QAction *>());
+    const auto show = [this, &panel]() {
+        panel->widget()->resize(330, 900);
+        panel->widget()->show();
+        panel->setRepository(m_repo->root(), m_repo->root());
+        panel->activate();
+        return QTest::qWaitFor([&panel]() {
+            return changes(panel.get()).size() == 1;
+        });
+    };
+    const auto button = [&panel](const char *name) {
+        return panel->widget()->findChild<QToolButton *>(QLatin1String(name));
+    };
+    QVERIFY(show());
+    QVERIFY(!button("gitDiffToggle")->isChecked());
+    QVERIFY(button("gitCommitToggle")->isChecked());
+    QVERIFY(!button("gitCommitsToggle")->isChecked());
+
+    // Collapsed, the diff is not read.
+    auto *diff = panel->widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitPanelDiff"));
+    files(panel.get())->setCurrentPath(QStringLiteral("a.txt"));
+    QTest::qWait(200);
+    QVERIFY(diff->toPlainText().isEmpty());
+    auto *message = panel->widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitCommitMessage"));
+    QTRY_VERIFY(message->height() < 150); // the files get the room
+    const int filesBefore = files(panel.get())->height();
+    const int messageBefore = message->height();
+    button("gitDiffToggle")->click();
+    QTRY_VERIFY(diff->toPlainText().contains(QLatin1String("+changed")));
+    QTRY_VERIFY2(files(panel.get())->height() < filesBefore - 150, qPrintable(QStringLiteral("%1 %2").arg(filesBefore).arg(files(panel.get())->height())));
+    QVERIFY(qAbs(message->height() - messageBefore) <= 2);
+    if (const QString file = qEnvironmentVariable("ORCINUS_GIT_PANEL_SCREENSHOT"); !file.isEmpty()) {
+        QVERIFY(panel->widget()->grab().save(file + QStringLiteral("-narrow.png")));
+    }
+
+    // The height comes back, also in the next panel.
+    auto *section = button("gitDiffToggle")->parentWidget()->parentWidget();
+    auto *splitter = qobject_cast<QSplitter *>(section->parentWidget());
+    QVERIFY(splitter);
+    QList<int> sizes = splitter->sizes();
+    const int wanted = sizes.at(1) + 60;
+    sizes[0] -= 60;
+    sizes[1] += 60;
+    splitter->setSizes(sizes);
+    QTRY_COMPARE(section->height(), wanted);
+    Q_EMIT splitter->splitterMoved(0, 0); // as if the user had dragged it
+    button("gitDiffToggle")->click();
+    QTRY_VERIFY(section->height() < 50);
+    button("gitDiffToggle")->click();
+    QTRY_VERIFY(qAbs(section->height() - wanted) <= 2);
+    panel.reset();
+    panel = std::make_unique<GitPanel>(&context, QList<QAction *>());
+    QVERIFY(show());
+    QVERIFY(button("gitDiffToggle")->isChecked());
+    button("gitDiffToggle")->click();
+
+    // Too low: it scrolls, the parts keep their least height.
+    button("gitDiffToggle")->click();
+    button("gitCommitsToggle")->click();
+    panel->widget()->resize(330, 300);
+    QTRY_VERIFY(panel->widget()->findChild<QScrollArea *>()->verticalScrollBar()->maximum() > 0);
+    QVERIFY(files(panel.get())->height() >= 90);
+    button("gitDiffToggle")->click();
+    button("gitCommitsToggle")->click();
+}
+
+void GitPanelTest::testWide()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.widget()->resize(330, 700);
+    panel.widget()->show();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel).size(), 1);
+    auto *toggle = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitDiffToggle"));
+    toggle->setChecked(true);
+    const auto *diff = panel.widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitPanelDiff"));
+    const auto *message = panel.widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitCommitMessage"));
+    const auto rect = [&panel](const QWidget *widget) {
+        return QRect(widget->mapTo(panel.widget(), QPoint(0, 0)), widget->size());
+    };
+    QTRY_VERIFY(rect(files(&panel)).bottom() < rect(diff).top());
+    files(&panel)->setCurrentPath(QStringLiteral("a.txt"));
+    for (int i = 0; i < 2; ++i) {
+        panel.widget()->resize(1100, 330);
+        QTRY_VERIFY(rect(message).right() < rect(files(&panel)).left());
+        QTRY_VERIFY(rect(files(&panel)).right() < rect(diff).left());
+        QVERIFY(diff->isVisible() && message->isVisible());
+        QCOMPARE(files(&panel)->currentPath(), QStringLiteral("a.txt"));
+        if (const QString file = qEnvironmentVariable("ORCINUS_GIT_PANEL_SCREENSHOT"); !file.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(panel.widget()->grab().save(file + QStringLiteral("-wide.png")));
+        }
+        panel.widget()->resize(330, 700);
+        QTRY_VERIFY(rect(files(&panel)).bottom() < rect(diff).top());
+        QTRY_VERIFY(rect(diff).bottom() < rect(message).top());
+    }
+    toggle->setChecked(false);
 }
 
 void GitPanelTest::testBranches()

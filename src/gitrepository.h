@@ -146,6 +146,11 @@ public:
     ///         ends with '/').
     static QString ignorePattern(const QString &path);
 
+    /**
+     * @return The topmost folder with only new files that contains @p path, with '/' at the end;
+     *         empty if there is none.
+     */
+    QString newFolderOf(const QString &path) const;
     /// Appends lines to the .gitignore of the root, unless they are there. @return As add().
     QString ignore(const QStringList &patterns) const;
 

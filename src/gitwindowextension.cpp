@@ -10,6 +10,7 @@
 #include "commitdialog.h"
 #include "gitoperations.h"
 #include "gitpanel.h"
+#include "gitpush.h"
 #include "gitrepository.h"
 #include "gitsettingspages.h"
 
@@ -24,8 +25,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QIcon>
-#include <QMessageBox>
-#include <QPushButton>
 
 namespace
 {
@@ -61,7 +60,7 @@ GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     commit->setObjectName(QStringLiteral("commit"));
     commit->setToolTip(i18nc("@info:tooltip", "Commit changes of the repository"));
     connect(commit, &QAction::triggered, this, [this]() {
-        CommitDialog::commitIn(m_root, this->context()->window());
+        startCommit(m_root, this->context()->window());
     });
     m_actions.prepend(commit);
     m_separator = new QAction(this);
@@ -95,6 +94,21 @@ Orcinus::WindowContext *GitWindowExtension::contextOf(const QWidget *window)
     return nullptr;
 }
 
+void GitWindowExtension::startCommit(const QString &root, QWidget *window, const QStringList &paths)
+{
+    if (root.isEmpty()) {
+        return;
+    }
+    for (const GitWindowExtension *extension : std::as_const(extensions())) {
+        GitPanel *panel = extension->m_panel;
+        if (window && extension->context()->window() == window && panel && panel->root() == root && panel->widget()->isVisible()) {
+            panel->startCommit(paths);
+            return;
+        }
+    }
+    CommitDialog::open(root, window, paths);
+}
+
 void GitWindowExtension::showInView(Orcinus::WindowContext *context, const QString &shownRoot, const QString &path)
 {
     const QString file = QDir::cleanPath(shownRoot + QLatin1Char('/') + path);
@@ -122,8 +136,8 @@ Orcinus::Panel *GitWindowExtension::createPanel(const QString &id)
     if (id != QLatin1String("workbench")) {
         return nullptr;
     }
-    // In the order in which they are needed; the menu has fetch before pull.
-    const QList<QAction *> actions{m_actions.at(0), m_actions.at(2), m_actions.at(3), m_actions.at(1)};
+    // In the order in which they are needed; the menu has fetch before pull. Commit has a part of its own.
+    const QList<QAction *> actions{m_actions.at(2), m_actions.at(3), m_actions.at(1)};
     m_panel = new GitPanel(context(), actions);
     m_panel->setRepository(m_root, m_shownRoot);
     return m_panel;
@@ -186,36 +200,11 @@ void GitWindowExtension::run(GitJob::Operation operation)
         return;
     }
 
-    QStringList arguments;
     if (operation == GitJob::Operation::Push) {
-        const GitRepository repository(root);
-        if (repository.pushNeedsUpstream()) {
-            const QString branch = repository.currentBranch();
-            const QString remote = repository.defaultPushRemote();
-            if (remote.isEmpty()) {
-                QMessageBox::warning(
-                    context()->window(),
-                    i18nc("@title:window", "Git Push"),
-                    i18nc("@info", "It is not clear where to push the branch “%1”: there is no remote repository, or several without a default.", branch));
-                return;
-            }
-            QMessageBox question(QMessageBox::Question,
-                                 i18nc("@title:window", "Git Push"),
-                                 i18nc("@info", "The branch “%1” does not exist on a remote repository yet. Publish it to “%2”?", branch, remote),
-                                 QMessageBox::Cancel,
-                                 context()->window());
-            question.setTextFormat(Qt::PlainText);
-            QPushButton *publish = question.addButton(i18nc("@action:button", "Publish"), QMessageBox::AcceptRole);
-            publish->setIcon(QIcon::fromTheme(QStringLiteral("vcs-push")));
-            question.setDefaultButton(publish);
-            question.exec();
-            if (question.clickedButton() != publish) {
-                return;
-            }
-            arguments = {QStringLiteral("--set-upstream"), remote, branch};
-        }
+        startPush(root, context()->window());
+    } else {
+        GitOperations::instance()->start(operation, root, {}, context()->window());
     }
-    GitOperations::instance()->start(operation, root, arguments, context()->window());
 }
 
 #include "moc_gitwindowextension.cpp"

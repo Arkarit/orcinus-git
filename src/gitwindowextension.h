@@ -37,6 +37,11 @@ public:
     /// Shows a file of the working tree @p shownRoot in the active view and selects it. Of a
     /// deleted one, the nearest folder that still exists.
     static void showInView(Orcinus::WindowContext *context, const QString &shownRoot, const QString &path);
+    /**
+     * "Git Commit…" in the main window @p window: in its panel if that is visible and shows this
+     * working tree, otherwise in the commit window.
+     */
+    static void startCommit(const QString &root, QWidget *window, const QStringList &paths = {});
     /// @return The context of the main window @p window, or null.
     static Orcinus::WindowContext *contextOf(const QWidget *window);
 

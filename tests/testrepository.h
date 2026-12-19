@@ -129,10 +129,11 @@ public:
     }
     QWidget *window() const override
     {
-        return nullptr;
+        return mainWindow;
     }
 
     QList<QUrl> selected;
+    QWidget *mainWindow = nullptr;
 
 private:
     QUrl m_url;

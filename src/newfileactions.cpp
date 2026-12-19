@@ -20,6 +20,8 @@
 #include <QPointer>
 #include <QtConcurrent>
 
+#include <algorithm>
+
 NewFileActions::NewFileActions(QObject *parent)
     : QObject(parent)
 {
@@ -40,6 +42,11 @@ NewFileActions::NewFileActions(QObject *parent)
     connect(m_ignoreType, &QAction::triggered, this, [this]() {
         ignore({m_typePattern});
     });
+    m_ignoreFolder = new QAction(QIcon::fromTheme(QStringLiteral("view-hidden")), QString(), this);
+    m_ignoreFolder->setObjectName(QStringLiteral("gitIgnoreFolder"));
+    connect(m_ignoreFolder, &QAction::triggered, this, [this]() {
+        ignore({GitRepository::ignorePattern(m_folder)});
+    });
 }
 
 NewFileActions::~NewFileActions() = default;
@@ -53,10 +60,22 @@ QList<QAction *> NewFileActions::actionsFor(const QString &root, const QStringLi
         return {};
     }
     const bool enabled = !GitOperations::instance()->isRunning(root);
-    for (QAction *action : {m_add, m_ignore, m_ignoreType}) {
+    for (QAction *action : {m_add, m_ignore, m_ignoreType, m_ignoreFolder}) {
         action->setEnabled(enabled);
     }
     QList<QAction *> actions{m_add, m_ignore};
+
+    // Files that are all in one new folder, e.g. what a compiler has written.
+    m_folder = paths.constFirst().endsWith(QLatin1Char('/')) ? QString() : GitRepository(root).newFolderOf(paths.constFirst());
+    const bool oneFolder = !m_folder.isEmpty() && std::all_of(paths.cbegin(), paths.cend(), [this](const QString &path) {
+        return path.startsWith(m_folder);
+    });
+    if (oneFolder) {
+        QString shownFolder = m_folder;
+        m_ignoreFolder->setText(
+            i18nc("@action:inmenu add to .gitignore, %1 is a folder", "Git Ignore Folder %1", shownFolder.replace(QLatin1Char('&'), QLatin1String("&&"))));
+        actions.append(m_ignoreFolder);
+    }
 
     // All of one type, e.g. "*.log"; not for a file like ".log", which is only a suffix.
     QString suffix;

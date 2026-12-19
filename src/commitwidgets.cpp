@@ -1,0 +1,404 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "commitwidgets.h"
+
+#include "commitdraft.h"
+#include "diffhighlighter.h"
+#include "gitpush.h"
+#include "gitsettings.h"
+
+#include <KLocalizedString>
+
+#include <QCheckBox>
+#include <QFontDatabase>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QMenu>
+#include <QScrollBar>
+#include <QSignalBlocker>
+#include <QToolButton>
+#include <QtConcurrent>
+
+CommitFileList::CommitFileList(Form form, const QString &name, QWidget *parent)
+    : GitFileList(form, name, parent)
+{
+    setCheckable(true);
+    connect(files(), &GitFileModel::checkStateChanged, this, [this](const QString &path) {
+        if (m_draft) {
+            m_draft->setCheckState(path, files()->checkState(path));
+        }
+    });
+}
+
+CommitFileList::~CommitFileList() = default;
+
+void CommitFileList::setDraft(CommitDraft *draft)
+{
+    if (m_draft) {
+        m_draft->disconnect(this);
+    }
+    m_draft = draft;
+    clear();
+    m_hiddenCount = 0;
+    if (!draft) {
+        return;
+    }
+    connect(draft, &CommitDraft::filesRead, this, &CommitFileList::showFiles);
+    connect(draft, &CommitDraft::checkStateChanged, this, [this](const QString &path) {
+        files()->setCheckState(path, m_draft->checkState(path));
+    });
+    if (!draft->entries().isEmpty()) {
+        showFiles();
+    }
+}
+
+void CommitFileList::setShown(const std::function<bool(const GitStatus::Entry &)> &shown)
+{
+    m_shown = shown;
+}
+
+void CommitFileList::showFiles()
+{
+    if (!m_draft) {
+        return;
+    }
+    QList<GitStatus::Entry> shown;
+    for (const GitStatus::Entry &entry : m_draft->entries()) {
+        if (!m_shown || m_shown(entry)) {
+            shown.append(entry);
+        }
+    }
+    m_hiddenCount = int(m_draft->entries().size() - shown.size());
+    setFiles(m_draft->root(), shown);
+    {
+        const QSignalBlocker blocker(files());
+        for (const GitStatus::Entry &entry : std::as_const(shown)) {
+            files()->setCheckState(entry.path, m_draft->checkState(entry.path));
+            files()->setLocked(entry.path, m_draft->isLocked(entry.path));
+            files()->setNote(entry.path, m_draft->note(entry.path));
+        }
+    }
+    viewport()->update();
+    Q_EMIT filesShown();
+}
+
+int CommitFileList::hiddenCount() const
+{
+    return m_hiddenCount;
+}
+
+CommitDiffView::CommitDiffView(QWidget *parent)
+    : QPlainTextEdit(parent)
+{
+    setReadOnly(true);
+    setLineWrapMode(QPlainTextEdit::NoWrap);
+    setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    setPlaceholderText(i18nc("@info:placeholder", "Choose a file to see its changes."));
+    new DiffHighlighter(document());
+    connect(&m_reader, &QFutureWatcher<QString>::finished, this, [this]() {
+        if (m_outdated) {
+            update();
+            return;
+        }
+        const QString text = m_reader.result();
+        if (text == toPlainText()) {
+            return;
+        }
+        // The same file again: it stays where it is.
+        const int position = m_shownPath == m_path ? verticalScrollBar()->value() : 0;
+        m_shownPath = m_path;
+        setPlainText(text);
+        verticalScrollBar()->setValue(position);
+    });
+}
+
+CommitDiffView::~CommitDiffView()
+{
+    m_reader.disconnect(this);
+}
+
+void CommitDiffView::setDraft(CommitDraft *draft)
+{
+    if (m_draft) {
+        m_draft->disconnect(this);
+    }
+    m_draft = draft;
+    m_path.clear();
+    update();
+    if (draft) {
+        connect(draft, &CommitDraft::filesRead, this, &CommitDiffView::update);
+        connect(draft, &CommitDraft::checkStateChanged, this, [this](const QString &path) {
+            if (path == m_path) {
+                update(); // of the staged part, or of all changes
+            }
+        });
+    }
+}
+
+void CommitDiffView::setPath(const QString &path)
+{
+    if (path != m_path) {
+        m_path = path;
+        update();
+    }
+}
+
+QString CommitDiffView::path() const
+{
+    return m_path;
+}
+
+void CommitDiffView::showEvent(QShowEvent *event)
+{
+    QPlainTextEdit::showEvent(event);
+    update();
+}
+
+void CommitDiffView::update()
+{
+    if (!isVisible()) {
+        return; // see showEvent()
+    }
+    m_outdated = m_reader.isRunning();
+    if (m_outdated) {
+        return; // again when the reader is done
+    }
+    const GitStatus::Entry *entry = m_draft ? m_draft->entry(m_path) : nullptr;
+    if (!entry) {
+        clear();
+        m_shownPath.clear();
+        return;
+    }
+    const auto of = m_draft->checkState(m_path) == Qt::PartiallyChecked ? GitRepository::DiffOf::Staged : GitRepository::DiffOf::WorkingTree;
+    m_reader.setFuture(QtConcurrent::run([root = m_draft->root(), entry = *entry, of]() {
+        return GitRepository(root).diff(entry, of);
+    }));
+}
+
+CommitControls::CommitControls(QWidget *parent, bool stayOffered)
+    : QObject(parent)
+    , message(new QPlainTextEdit(parent))
+    , hint(new QLabel(parent))
+    , length(new QLabel(parent))
+    , amend(new QCheckBox(parent))
+    , recent(new QToolButton(parent))
+    , commit(new QToolButton(parent))
+    , problem(new QLabel(parent))
+    , news(new QLabel(parent))
+    , done(new QLabel(parent))
+{
+    message->setObjectName(QStringLiteral("gitCommitMessage"));
+    message->setAccessibleName(i18nc("@label:textbox", "Message"));
+    message->setPlaceholderText(i18nc("@info:placeholder", "Message: a short summary, an empty line, the description"));
+    message->setTabChangesFocus(true);
+    message->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    message->installEventFilter(this);
+    connect(message, &QPlainTextEdit::textChanged, this, [this]() {
+        if (m_draft) {
+            m_draft->setMessage(message->toPlainText());
+        }
+        updateMessage();
+    });
+
+    hint->setObjectName(QStringLiteral("gitCommitHint"));
+    problem->setObjectName(QStringLiteral("gitCommitProblem"));
+    for (QLabel *label : {hint, problem}) {
+        label->setWordWrap(true);
+        label->setTextFormat(Qt::PlainText);
+    }
+    problem->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    length->setObjectName(QStringLiteral("gitCommitLength"));
+    length->setToolTip(i18nc("@info:tooltip", "Length of the first line, and how long it should be at most"));
+    news->setObjectName(QStringLiteral("gitCommitNews"));
+    done->setObjectName(QStringLiteral("gitCommitDone"));
+    for (QLabel *label : {news, done}) {
+        label->setWordWrap(true);
+        label->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    }
+    connect(news, &QLabel::linkActivated, this, [this]() {
+        if (m_draft) {
+            m_draft->uncheckNewChanges();
+        }
+    });
+    connect(done, &QLabel::linkActivated, this, [this]() {
+        if (m_draft) {
+            startPush(m_draft->root(), m_mainWindow);
+        }
+    });
+
+    amend->setObjectName(QStringLiteral("gitCommitAmend"));
+    amend->setText(i18nc("@option:check", "&Amend"));
+    amend->setToolTip(i18nc("@info:tooltip", "Replace the last commit by one with its changes, the chosen files and this message"));
+    connect(amend, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_draft) {
+            m_draft->setAmend(checked);
+        }
+    });
+
+    recent->setObjectName(QStringLiteral("gitCommitRecent"));
+    recent->setIcon(QIcon::fromTheme(QStringLiteral("view-history")));
+    recent->setToolTip(i18nc("@info:tooltip", "Recent messages"));
+    recent->setPopupMode(QToolButton::InstantPopup);
+    recent->setMenu(new QMenu(recent));
+    connect(recent->menu(), &QMenu::aboutToShow, this, &CommitControls::fillRecentMenu);
+
+    commit->setObjectName(QStringLiteral("gitCommitButton"));
+    commit->setText(i18nc("@action:button", "Commit"));
+    commit->setIcon(QIcon::fromTheme(QStringLiteral("vcs-commit")));
+    commit->setToolTip(i18nc("@info:tooltip", "Commit the checked files (Ctrl+Enter)"));
+    commit->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    commit->setPopupMode(QToolButton::MenuButtonPopup);
+    auto *menu = new QMenu(commit);
+    connect(menu->addAction(commit->icon(), i18nc("@action:inmenu", "Commit")), &QAction::triggered, this, [this]() {
+        start(false, false);
+    });
+    if (stayOffered) {
+        connect(menu->addAction(i18nc("@action:inmenu the window stays open", "Commit and Stay")), &QAction::triggered, this, [this]() {
+            start(true, false);
+        });
+    }
+    QAction *push = menu->addAction(QIcon::fromTheme(QStringLiteral("vcs-push")), i18nc("@action:inmenu", "Commit and Push"));
+    push->setObjectName(QStringLiteral("gitCommitAndPush"));
+    connect(push, &QAction::triggered, this, [this]() {
+        start(false, true);
+    });
+    commit->setMenu(menu);
+    connect(commit, &QToolButton::clicked, this, [this]() {
+        start(false, false);
+    });
+    update();
+}
+
+CommitControls::~CommitControls() = default;
+
+void CommitControls::setMainWindow(QWidget *window)
+{
+    m_mainWindow = window;
+}
+
+void CommitControls::setDraft(CommitDraft *draft)
+{
+    if (m_draft) {
+        m_draft->disconnect(this);
+    }
+    m_draft = draft;
+    m_pushAfterwards = false;
+    if (draft) {
+        connect(draft, &CommitDraft::messageChanged, this, &CommitControls::updateMessage);
+        connect(draft, &CommitDraft::changed, this, &CommitControls::update);
+        connect(draft, &CommitDraft::committed, this, [this]() {
+            if (std::exchange(m_pushAfterwards, false)) {
+                startPush(m_draft->root(), m_mainWindow);
+            }
+        });
+    }
+    updateMessage();
+    update();
+}
+
+bool CommitControls::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == message && (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride)) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->modifiers().testFlag(Qt::ControlModifier) && (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)) {
+            if (event->type() == QEvent::KeyPress) {
+                start(false, false);
+            }
+            event->accept(); // not a shortcut of the main window
+            return true;
+        }
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void CommitControls::start(bool stay, bool push)
+{
+    if (!m_draft || !m_draft->canCommit()) {
+        return;
+    }
+    m_pushAfterwards = push;
+    Q_EMIT started(stay);
+    m_draft->commit();
+    if (!m_draft->isCommitting()) {
+        m_pushAfterwards = false; // it was not possible, see problem()
+    }
+}
+
+void CommitControls::fillRecentMenu()
+{
+    QMenu *menu = recent->menu();
+    menu->clear();
+    const QStringList messages = m_draft ? m_draft->recentMessages() : QStringList();
+    for (const QString &text : messages) {
+        QString title = recent->fontMetrics().elidedText(text.section(QLatin1Char('\n'), 0, 0), Qt::ElideRight, 400);
+        QAction *action = menu->addAction(title.replace(QLatin1Char('&'), QLatin1String("&&")));
+        action->setToolTip(text.toHtmlEscaped());
+        connect(action, &QAction::triggered, this, [this, text]() {
+            if (m_draft) {
+                m_draft->setMessage(text);
+                message->setFocus();
+            }
+        });
+    }
+    if (messages.isEmpty()) {
+        menu->addAction(i18nc("@item:inmenu", "No recent messages"))->setEnabled(false);
+    }
+}
+
+void CommitControls::updateMessage()
+{
+    const QString text = m_draft ? m_draft->message() : QString();
+    if (message->toPlainText() != text) {
+        const QSignalBlocker blocker(message);
+        message->setPlainText(text);
+        message->moveCursor(QTextCursor::End);
+    }
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    const int summaryLength = int(lines.constFirst().size());
+    const int best = GitSettings::instance()->summaryLength();
+    length->setText(QStringLiteral("%1/%2").arg(summaryLength).arg(best));
+    if (summaryLength > best) {
+        hint->setText(i18nc("@info", "The first line is the summary: %1 characters, better at most %2.", summaryLength, best));
+    } else if (lines.size() > 1 && !lines.at(1).trimmed().isEmpty()) {
+        hint->setText(i18nc("@info", "Leave the second line empty: it separates the summary from the description."));
+    } else {
+        hint->clear();
+    }
+    hint->setVisible(!hint->text().isEmpty());
+}
+
+void CommitControls::update()
+{
+    const bool busy = m_draft && m_draft->isCommitting();
+    message->setReadOnly(!m_draft || busy);
+    recent->setEnabled(m_draft && !busy);
+    amend->setEnabled(m_draft && !busy && m_draft->canAmend());
+    {
+        const QSignalBlocker blocker(amend);
+        amend->setChecked(m_draft && m_draft->amend());
+    }
+    commit->setEnabled(m_draft && m_draft->canCommit());
+    commit->setText(busy ? i18nc("@action:button while it runs", "Committing…") : i18nc("@action:button", "Commit"));
+
+    problem->setText(m_draft ? m_draft->problem() : QString());
+    problem->setVisible(!problem->text().isEmpty());
+
+    const QStringList changes = m_draft ? m_draft->newChanges() : QStringList();
+    news->setVisible(!changes.isEmpty());
+    news->setToolTip(changes.mid(0, 20).join(QLatin1Char('\n')).toHtmlEscaped().replace(QLatin1Char('\n'), QLatin1String("<br/>")));
+    news->setText(i18ncp("@info changed files that were checked by themselves",
+                         "%1 new change is checked as well.",
+                         "%1 new changes are checked as well.",
+                         int(changes.size()))
+                  + QStringLiteral(" <a href=\"uncheck\">%1</a>").arg(i18nc("@action link: leave the new changes out of the commit", "Uncheck")));
+
+    const QString summary = m_draft ? m_draft->summary() : QString();
+    done->setVisible(!summary.isEmpty());
+    done->setText(summary.toHtmlEscaped() + QStringLiteral(" <a href=\"push\">%1</a>").arg(i18nc("@action link", "Push")));
+}
+
+#include "moc_commitwidgets.cpp"

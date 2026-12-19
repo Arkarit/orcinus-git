@@ -1,0 +1,119 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#ifndef ORCINUSGIT_COMMITWIDGETS_H
+#define ORCINUSGIT_COMMITWIDGETS_H
+
+#include "gitfilelist.h"
+
+#include <QFutureWatcher>
+#include <QPlainTextEdit>
+#include <QPointer>
+
+class CommitDraft;
+class QCheckBox;
+class QLabel;
+class QToolButton;
+
+/// The changed files of a CommitDraft with their check boxes.
+class CommitFileList : public GitFileList
+{
+    Q_OBJECT
+
+public:
+    CommitFileList(Form form, const QString &name, QWidget *parent = nullptr);
+    ~CommitFileList() override;
+
+    /// Null for none.
+    void setDraft(CommitDraft *draft);
+    /// Leaves out files for which @p shown returns false. Call showFiles() when its result changes.
+    void setShown(const std::function<bool(const GitStatus::Entry &)> &shown);
+    void showFiles();
+    /// The number of files that are left out.
+    int hiddenCount() const;
+
+Q_SIGNALS:
+    void filesShown();
+
+private:
+    QPointer<CommitDraft> m_draft;
+    std::function<bool(const GitStatus::Entry &)> m_shown;
+    int m_hiddenCount = 0;
+};
+
+/// The changes of the current file of a CommitDraft. Reads them only while it is visible.
+class CommitDiffView : public QPlainTextEdit
+{
+    Q_OBJECT
+
+public:
+    explicit CommitDiffView(QWidget *parent = nullptr);
+    ~CommitDiffView() override;
+
+    void setDraft(CommitDraft *draft);
+    void setPath(const QString &path);
+    QString path() const;
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
+private:
+    void update();
+
+    QPointer<CommitDraft> m_draft;
+    QString m_path;
+    QString m_shownPath;
+    QFutureWatcher<QString> m_reader;
+    bool m_outdated = false;
+};
+
+/**
+ * The message of a CommitDraft and what belongs to it. The commit window and the panel arrange
+ * these widgets differently; they belong to the layout they are put into.
+ */
+class CommitControls : public QObject
+{
+    Q_OBJECT
+
+public:
+    /// @param parent Of the widgets until they are in a layout.
+    /// @param stayOffered "Commit and Stay" in the menu of the button.
+    CommitControls(QWidget *parent, bool stayOffered);
+    ~CommitControls() override;
+
+    void setDraft(CommitDraft *draft);
+    /// The window for the questions of "Commit and Push".
+    void setMainWindow(QWidget *window);
+
+    QPlainTextEdit *const message;
+    QLabel *const hint; ///< about the form of the message
+    QLabel *const length; ///< of the first line
+    QCheckBox *const amend;
+    QToolButton *const recent;
+    QToolButton *const commit;
+    QLabel *const problem;
+    QLabel *const news; ///< changes that came while the message was written
+    QLabel *const done; ///< what was committed, with a link to push it
+
+Q_SIGNALS:
+    /// The user started a commit here.
+    void started(bool stay);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void start(bool stay, bool push);
+    void update();
+    void updateMessage();
+    void fillRecentMenu();
+
+    QPointer<CommitDraft> m_draft;
+    QPointer<QWidget> m_mainWindow;
+    bool m_pushAfterwards = false;
+};
+
+#endif

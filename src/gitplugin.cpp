@@ -6,7 +6,6 @@
 
 #include "gitplugin.h"
 
-#include "commitdialog.h"
 #include "gitoperations.h"
 #include "gitrepository.h"
 #include "gitwindowextension.h"
@@ -147,7 +146,7 @@ void GitPlugin::commit()
         root = m_root;
         chosen = m_chosen;
     }
-    CommitDialog::commitIn(root, QApplication::activeWindow(), chosen);
+    GitWindowExtension::startCommit(root, QApplication::activeWindow(), chosen);
 }
 
 #include "moc_gitplugin.cpp"

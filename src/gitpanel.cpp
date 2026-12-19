@@ -7,11 +7,12 @@
 #include "gitpanel.h"
 
 #include "branchmenu.h"
-#include "commitdialog.h"
+#include "commitdraft.h"
 #include "commitlist.h"
-#include "gitfilelist.h"
+#include "commitwidgets.h"
 #include "gitsettings.h"
 #include "gitwindowextension.h"
+#include "panelsection.h"
 #include "workingtreewindow.h"
 
 #include <KLocalizedString>
@@ -19,10 +20,13 @@
 #include <Orcinus/WindowContext>
 
 #include <QAction>
+#include <QCheckBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QScrollArea>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -57,14 +61,14 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     noRepository->setEnabled(false);
     m_widget->addWidget(noRepository);
 
-    auto *page = new QWidget;
-    auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-
+    // ---- branch and buttons
+    auto *head = new QWidget;
+    auto *headLayout = new QVBoxLayout(head);
+    headLayout->setContentsMargins(0, 0, 0, 0);
+    headLayout->setSpacing(0);
     auto *header = new QHBoxLayout;
     header->setContentsMargins(4, 4, 4, 2);
-    m_branchMenu = new BranchMenu(page);
+    m_branchMenu = new BranchMenu(head);
     m_branch = new QToolButton;
     m_branch->setObjectName(QStringLiteral("gitBranch"));
     m_branch->setIcon(QIcon::fromTheme(QStringLiteral("vcs-branch")));
@@ -85,90 +89,137 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     refresh->setAutoRaise(true);
     refresh->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
     refresh->setToolTip(i18nc("@info:tooltip", "Read the state of the repository again"));
-    connect(refresh, &QToolButton::clicked, &m_monitor, &RepositoryMonitor::update);
+    connect(refresh, &QToolButton::clicked, this, [this]() {
+        if (m_draft) {
+            m_draft->update();
+        }
+    });
     header->addWidget(refresh);
-    layout->addLayout(header);
+    auto *overview = new QToolButton;
+    overview->setObjectName(QStringLiteral("gitOverview"));
+    overview->setAutoRaise(true);
+    overview->setIcon(QIcon::fromTheme(QStringLiteral("window-new")));
+    overview->setToolTip(i18nc("@info:tooltip", "Check for Modifications: show the changes in a window of their own"));
+    connect(overview, &QToolButton::clicked, this, [this]() {
+        if (m_draft) {
+            WorkingTreeWindow::open(m_draft->root(), {}, m_context);
+        }
+    });
+    header->addWidget(overview);
+    headLayout->addLayout(header);
 
     // With text: these are what the panel is there for. What does not fit moves to a menu.
     auto *toolBar = new QToolBar;
     toolBar->setIconSize(QSize(16, 16));
     toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolBar->addActions(actions);
-    layout->addWidget(toolBar);
+    headLayout->addWidget(toolBar);
 
     m_pending = new QLabel;
     m_pending->setObjectName(QStringLiteral("gitPending"));
     m_pending->setWordWrap(true);
     m_pending->setMargin(6);
     m_pending->hide();
-    layout->addWidget(m_pending);
+    headLayout->addWidget(m_pending);
 
-    auto *splitter = new QSplitter(Qt::Vertical);
-    splitter->setChildrenCollapsible(false);
-    auto *changesPart = new QWidget;
-    auto *changesLayout = new QVBoxLayout(changesPart);
-    changesLayout->setContentsMargins(0, 0, 0, 0);
-    changesLayout->setSpacing(0);
-    m_changes = new GitFileList(GitFileList::Form::Compact, QStringLiteral("gitChanges"));
+    // ---- files
+    m_changes = new CommitFileList(GitFileList::Form::Compact, QStringLiteral("gitChanges"));
     m_changes->setFrameShape(QFrame::NoFrame);
     m_changes->setCommitOffered(true);
     m_changes->setShowInViewOffered(true);
     m_changes->setLinesCounted(true);
-    changesLayout->addWidget(m_changes, 1);
+    m_changes->setMinimumHeight(90);
 
-    auto *footer = new QHBoxLayout;
-    footer->setContentsMargins(2, 2, 6, 2);
-    m_commitsToggle = new QToolButton;
-    m_commitsToggle->setObjectName(QStringLiteral("gitCommitsToggle"));
-    m_commitsToggle->setAutoRaise(true);
-    m_commitsToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_commitsToggle->setText(i18nc("@action:button shows or hides a list", "Last Commits"));
-    m_commitsToggle->setCheckable(true);
-    footer->addWidget(m_commitsToggle);
-    footer->addStretch();
-    m_lines = new QLabel;
-    m_lines->setObjectName(QStringLiteral("gitLines"));
-    m_lines->setToolTip(i18nc("@info:tooltip", "Lines added and removed since the last commit"));
-    footer->addWidget(m_lines);
-    auto *overview = new QToolButton;
-    overview->setObjectName(QStringLiteral("gitOverview"));
-    overview->setAutoRaise(true);
-    overview->setIcon(QIcon::fromTheme(QStringLiteral("window-new")));
-    overview->setToolTip(i18nc("@info:tooltip", "Check for Modifications: show the changes in a window of their own"));
-    footer->addWidget(overview);
-    changesLayout->addLayout(footer);
-    splitter->addWidget(changesPart);
+    // ---- diff
+    m_diff = new CommitDiffView;
+    m_diff->setObjectName(QStringLiteral("gitPanelDiff"));
+    m_diff->setFrameShape(QFrame::NoFrame);
+    m_diff->setMinimumHeight(70);
+    m_diffSection = new PanelSection(QStringLiteral("gitDiffToggle"), i18nc("@action:button shows or hides a part of the panel", "Diff"), m_diff, 220, false);
 
+    // ---- commit
+    m_controls = new CommitControls(m_widget, false);
+    m_controls->setMainWindow(context->window());
+    m_controls->message->setMinimumHeight(50);
+    auto *commitPart = new QWidget;
+    auto *commitLayout = new QVBoxLayout(commitPart);
+    commitLayout->setContentsMargins(6, 6, 6, 6);
+    commitLayout->addWidget(m_controls->news);
+    commitLayout->addWidget(m_controls->message, 1);
+    commitLayout->addWidget(m_controls->hint);
+    commitLayout->addWidget(m_controls->problem);
+    auto *commitRow = new QHBoxLayout;
+    commitRow->addWidget(m_controls->amend);
+    commitRow->addWidget(m_controls->recent);
+    commitRow->addStretch();
+    commitRow->addWidget(m_controls->length);
+    commitRow->addWidget(m_controls->commit);
+    commitLayout->addLayout(commitRow);
+    commitLayout->addWidget(m_controls->done);
+    m_commitSection =
+        new PanelSection(QStringLiteral("gitCommitToggle"), i18nc("@action:button shows or hides a part of the panel", "Commit"), commitPart, 190, true);
+
+    // ---- last commits
     m_commits = new CommitList;
     m_commits->setObjectName(QStringLiteral("gitCommits"));
     m_commits->setFrameShape(QFrame::NoFrame);
-    splitter->addWidget(m_commits);
-    splitter->setStretchFactor(0, 3);
-    splitter->setStretchFactor(1, 2);
-    layout->addWidget(splitter, 1);
-    m_widget->addWidget(page);
+    m_commits->setMinimumHeight(60);
+    m_commitsSection =
+        new PanelSection(QStringLiteral("gitCommitsToggle"), i18nc("@action:button shows or hides a part of the panel", "Last Commits"), m_commits, 180, false);
 
-    connect(m_commitsToggle, &QToolButton::toggled, this, [this](bool shown) {
+    // Narrow: all below each other. Wide: the files and the diff next to the rest, see arrange().
+    m_parts = new QSplitter(Qt::Vertical);
+    m_parts->setChildrenCollapsible(false);
+    m_filler = new QWidget;
+    for (QWidget *part : {static_cast<QWidget *>(m_changes),
+                          static_cast<QWidget *>(m_diffSection),
+                          static_cast<QWidget *>(m_commitSection),
+                          static_cast<QWidget *>(m_commitsSection),
+                          m_filler}) {
+        m_parts->addWidget(part);
+    }
+    m_parts->setStretchFactor(0, 1); // the files get the room that is left
+    connect(m_parts, &QSplitter::splitterMoved, this, [this]() {
+        for (PanelSection *section : {m_diffSection, m_commitSection, m_commitsSection}) {
+            section->rememberHeight();
+        }
+    });
+    // If it is too low for all open parts, they are not squeezed.
+    auto *scrollArea = new QScrollArea;
+    scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setWidget(m_parts);
+    auto *firstColumn = new QWidget;
+    auto *firstLayout = new QVBoxLayout(firstColumn);
+    firstLayout->setContentsMargins(0, 0, 0, 0);
+    firstLayout->setSpacing(0);
+    firstLayout->addWidget(head);
+    firstLayout->addWidget(scrollArea, 1);
+    m_columns = new QSplitter(Qt::Horizontal);
+    m_columns->setChildrenCollapsible(false);
+    m_columns->addWidget(firstColumn);
+    m_widget->addWidget(m_columns);
+    m_columns->installEventFilter(this);
+    for (PanelSection *section : {m_diffSection, m_commitSection, m_commitsSection}) {
+        connect(section, &PanelSection::toggled, this, &GitPanel::updateFiller);
+    }
+    updateFiller();
+
+    connect(m_commitsSection, &PanelSection::toggled, this, [](bool shown) {
         GitSettings::instance()->setCommitsShown(shown);
     });
     connect(GitSettings::instance(), &GitSettings::changed, this, &GitPanel::readSettings);
     readSettings();
-    connect(overview, &QToolButton::clicked, this, [this]() {
-        WorkingTreeWindow::open(m_monitor.root(), {}, m_context);
-    });
     connect(m_changes, &GitFileList::showInViewRequested, this, [this](const QString &path) {
         GitWindowExtension::showInView(m_context, m_shownRoot, path);
     });
-    connect(m_changes, &GitFileList::commitRequested, this, [this](const QStringList &paths) {
-        CommitDialog::commitIn(m_monitor.root(), m_context->window(), paths);
+    connect(m_changes, &GitFileList::commitRequested, this, &GitPanel::startCommit);
+    connect(m_changes, &GitFileList::lineCountsChanged, this, &GitPanel::updateNotes);
+    connect(m_changes, &GitFileList::currentPathChanged, this, [this]() {
+        m_diff->setPath(m_changes->currentPath());
+        updateNotes();
     });
-    connect(m_changes, &GitFileList::lineCountsChanged, this, [this]() {
-        const GitRepository::LineCount lines = m_changes->totalLines();
-        m_lines->setText(lines.added + lines.removed > 0 ? QStringLiteral("+%1 −%2").arg(lines.added).arg(lines.removed) : QString());
-    });
-
-    connect(&m_monitor, &RepositoryMonitor::dataRead, this, &GitPanel::show);
-    connect(&m_monitor, &RepositoryMonitor::updated, this, &GitPanel::updated);
 }
 
 GitPanel::~GitPanel()
@@ -183,48 +234,129 @@ QWidget *GitPanel::widget()
 
 void GitPanel::activate()
 {
-    m_monitor.setActive(true);
+    m_active = true;
+    if (m_draft) {
+        m_draft->setWatched(this, true);
+    }
 }
 
 void GitPanel::deactivate()
 {
-    m_monitor.setActive(false);
+    m_active = false;
+    if (m_draft) {
+        m_draft->setWatched(this, false);
+    }
+}
+
+QString GitPanel::root() const
+{
+    return m_draft ? m_draft->root() : QString();
+}
+
+void GitPanel::startCommit(const QStringList &paths)
+{
+    if (!m_draft) {
+        return;
+    }
+    m_draft->choose(paths);
+    m_commitSection->setOpen(true);
+    m_widget->window()->activateWindow();
+    m_controls->message->setFocus();
 }
 
 void GitPanel::readSettings()
 {
-    const bool shown = GitSettings::instance()->commitsShown();
-    {
-        const QSignalBlocker blocker(m_commitsToggle);
-        m_commitsToggle->setChecked(shown);
-    }
-    m_commitsToggle->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
-    m_commits->setVisible(shown);
+    m_commitsSection->setOpen(GitSettings::instance()->commitsShown());
+}
 
-    const int count = GitSettings::instance()->commitCount();
-    if (count != m_commitCount) {
-        m_commitCount = count;
-        m_monitor.setCommitCount(count);
-        m_monitor.update();
+bool GitPanel::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_columns && event->type() == QEvent::Resize) {
+        // Not at once: the splitter is in the middle of its layout.
+        QTimer::singleShot(0, this, &GitPanel::arrange);
     }
+    return Orcinus::Panel::eventFilter(watched, event);
+}
+
+void GitPanel::arrange()
+{
+    // Some distance between the two, so dragging the border does not flicker.
+    const int width = m_columns->width();
+    const bool wide = width >= (m_wide ? 760 : 800);
+    if (wide == m_wide && m_arranged) {
+        return;
+    }
+    const bool first = !std::exchange(m_arranged, true);
+    m_wide = wide;
+    if (wide) {
+        m_columns->addWidget(m_changes);
+        m_columns->addWidget(m_diffSection);
+        m_columns->setSizes({330, (width - 330) * 2 / 5, (width - 330) * 3 / 5});
+        m_columns->setStretchFactor(0, 0);
+        m_columns->setStretchFactor(1, 2);
+        m_columns->setStretchFactor(2, 3);
+    } else if (!first) {
+        m_parts->insertWidget(0, m_changes);
+        m_parts->insertWidget(1, m_diffSection);
+        m_parts->setStretchFactor(0, 1);
+    }
+    updateFiller();
+    for (PanelSection *section : {m_diffSection, m_commitSection, m_commitsSection}) {
+        section->restoreHeight();
+    }
+}
+
+void GitPanel::updateFiller()
+{
+    // Something has to take the height when all sections in the first column are collapsed.
+    m_filler->setVisible(m_wide && !m_commitSection->isOpen() && !m_commitsSection->isOpen());
+}
+
+void GitPanel::updateNotes()
+{
+    m_diffSection->setNote(m_changes->currentPath().section(QLatin1Char('/'), -1));
+    if (!m_draft || m_draft->entries().isEmpty()) {
+        m_commitSection->setNote(QString());
+        return;
+    }
+    QString note = i18nc("@info:status", "%1 of %2 files", int(m_draft->checkedPaths().size()), int(m_draft->entries().size()));
+    const GitRepository::LineCount lines = m_changes->totalLines();
+    if (lines.added + lines.removed > 0) {
+        note += QStringLiteral(", +%1 −%2").arg(lines.added).arg(lines.removed);
+    }
+    m_commitSection->setNote(note);
 }
 
 void GitPanel::setRepository(const QString &root, const QString &shownRoot)
 {
     m_shownRoot = shownRoot;
-    if (root == m_monitor.root()) {
+    if (root == this->root()) {
         return;
+    }
+    if (m_draft) {
+        m_draft->setWatched(this, false);
+        m_draft->disconnect(this);
     }
     m_branchMenu->setRoot(root);
     // Not the data of the other repository until the new one is read.
-    m_changes->clear();
     m_commits->clear();
     m_branch->setText(QString());
     m_upstream->clear();
-    m_lines->clear();
     m_pending->hide();
     m_widget->setCurrentIndex(root.isEmpty() ? 0 : 1);
-    m_monitor.setRoot(root);
+    m_draft = root.isEmpty() ? nullptr : CommitDraft::of(root);
+    m_changes->setDraft(m_draft);
+    m_diff->setDraft(m_draft);
+    m_controls->setDraft(m_draft);
+    if (m_draft) {
+        connect(m_draft, &CommitDraft::filesRead, this, [this]() {
+            show(m_draft->data());
+        });
+        connect(m_draft, &CommitDraft::changed, this, &GitPanel::updateNotes);
+        connect(m_draft, &CommitDraft::updated, this, &GitPanel::updated);
+        m_draft->setWatched(this, m_active);
+    }
+    updateNotes();
 }
 
 void GitPanel::show(const RepositoryMonitor::Data &data)
@@ -253,7 +385,6 @@ void GitPanel::show(const RepositoryMonitor::Data &data)
 
     m_pending->setText(pendingText(data.pending));
     m_pending->setVisible(data.pending != GitRepository::Pending::None);
-    m_changes->setFiles(data.root, data.status.sortedEntries());
     m_commits->setCommits(data.commits);
 }
 
