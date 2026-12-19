@@ -97,7 +97,7 @@ public:
     QToolButton *const recent;
     QToolButton *const commit;
     QLabel *const problem;
-    KMessageWidget *const lfs; ///< files that should go to Git LFS, but cannot
+    KMessageWidget *const lfs; ///< files that should go to Git LFS, but cannot, or will not be pushed
     QLabel *const news; ///< changes that came while the message was written
     QLabel *const done; ///< what was committed, with a link to push it
 

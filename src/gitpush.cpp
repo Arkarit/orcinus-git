@@ -15,10 +15,49 @@
 #include <QMessageBox>
 #include <QPushButton>
 
+namespace
+{
+/// Without the hook of Git LFS a push succeeds, but leaves out the content of the files.
+/// @return Whether to push.
+bool checkLfsHook(const GitRepository &repository, QWidget *window)
+{
+    GitRepository::LfsHook hook = repository.lfsHook();
+    if (hook == GitRepository::LfsHook::Working || !repository.usesLfs()) {
+        return true;
+    }
+    if (hook == GitRepository::LfsHook::Missing && repository.lfsState() == GitRepository::LfsState::Working) {
+        // Git LFS does the same by itself with the next file it stores.
+        const QString error = repository.setUpLfs();
+        hook = repository.lfsHook();
+        if (hook == GitRepository::LfsHook::Working) {
+            return true;
+        }
+        if (hook == GitRepository::LfsHook::Missing && !error.isEmpty()) {
+            QMessageBox::warning(window, i18nc("@title:window", "Git Push"), error);
+            return false;
+        }
+    }
+    const QString text = hook == GitRepository::LfsHook::Foreign
+        ? repository.foreignHookText()
+        : i18nc("@info", "This repository has files in Git LFS, but Git LFS is not set up. A push does not upload the content of these files.");
+    QMessageBox question(QMessageBox::Warning, i18nc("@title:window", "Git Push"), text, QMessageBox::Cancel, window);
+    question.setTextFormat(Qt::PlainText);
+    question.setTextInteractionFlags(Qt::TextSelectableByMouse); // to copy the line
+    // The hook may run Git LFS in a way that its text does not show, e.g. with a hook manager.
+    QPushButton *push = question.addButton(i18nc("@action:button", "Push Anyway"), QMessageBox::DestructiveRole);
+    question.setDefaultButton(QMessageBox::Cancel);
+    question.exec();
+    return question.clickedButton() == push;
+}
+}
+
 void startPush(const QString &root, QWidget *window)
 {
     QStringList arguments;
     const GitRepository repository(root);
+    if (!checkLfsHook(repository, window)) {
+        return;
+    }
     if (repository.pushNeedsUpstream()) {
         const QString branch = repository.currentBranch();
         const QString remote = repository.defaultPushRemote();

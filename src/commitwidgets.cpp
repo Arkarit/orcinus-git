@@ -403,14 +403,15 @@ void CommitControls::update()
     problem->setVisible(!problem->text().isEmpty());
 
     const QString lfsProblem = m_draft ? m_draft->lfsProblem() : QString();
-    if (!lfsProblem.isEmpty()) {
-        const bool offered = m_draft->canSetUpLfs();
+    const QString lfsText = !m_draft || !lfsProblem.isEmpty() ? lfsProblem : m_draft->lfsHint();
+    if (!lfsText.isEmpty()) {
+        const bool offered = !lfsProblem.isEmpty() && m_draft->canSetUpLfs();
         if (offered != lfs->actions().contains(m_setUpLfs)) {
             offered ? lfs->addAction(m_setUpLfs) : lfs->removeAction(m_setUpLfs);
         }
-        lfs->setText(lfsProblem);
+        lfs->setText(lfsText);
     }
-    lfs->setVisible(!lfsProblem.isEmpty());
+    lfs->setVisible(!lfsText.isEmpty());
 
     const QStringList changes = m_draft ? m_draft->newChanges() : QStringList();
     news->setVisible(!changes.isEmpty());

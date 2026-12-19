@@ -144,13 +144,25 @@ public:
         NotSetUp, ///< git-lfs is installed, but not configured
         NotInstalled, ///< there is no git-lfs, whether it is configured or not
     };
+    /// Who uploads the files when git pushes: the hook "pre-push". Git LFS does not replace one of somebody else.
+    enum class LfsHook {
+        Working,
+        Missing, ///< setUpLfs() installs it
+        Foreign, ///< there is one, but it does not run Git LFS, as far as its text tells
+    };
     struct LfsFiles {
         QStringList paths; ///< the ones a rule in .gitattributes gives to Git LFS
         LfsState state = LfsState::Working; ///< only determined if there are any
+        LfsHook hook = LfsHook::Working; ///< likewise
     };
     /// @param paths Files that exist, relative to the root.
     LfsFiles lfsFiles(const QStringList &paths) const;
     LfsState lfsState() const;
+    LfsHook lfsHook() const;
+    /// @return Whether git knows files that belong to Git LFS.
+    bool usesLfs() const;
+    /// @return What a foreign hook means, and what to do.
+    QString foreignHookText() const;
     /// Configures Git LFS and its hooks for this repository. @return As add().
     QString setUpLfs() const;
     /// @return Whether add() fails for these until setUpLfs() was called.
@@ -219,6 +231,8 @@ private:
      * @param wholeIndex All staged files are committed, not just @p paths.
      */
     QString repairStagedLfsFiles(const QStringList &paths, bool wholeIndex) const;
+    /// The file that git runs before a push; it may not exist.
+    QString prePushHook() const;
     /// @param timeout In milliseconds, -1 for none.
     Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000) const;
 

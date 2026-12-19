@@ -462,6 +462,17 @@ QString CommitDraft::lfsProblem() const
     return QString();
 }
 
+QString CommitDraft::lfsHint() const
+{
+    if (m_data.lfs.hook != GitRepository::LfsHook::Foreign) {
+        return QString(); // a missing one is installed by Git LFS itself with the first file
+    }
+    const bool any = std::any_of(m_data.lfs.paths.cbegin(), m_data.lfs.paths.cend(), [this](const QString &path) {
+        return checkState(path) != Qt::Unchecked;
+    });
+    return any ? GitRepository(m_root).foreignHookText() : QString();
+}
+
 bool CommitDraft::canSetUpLfs() const
 {
     return m_data.lfs.state == GitRepository::LfsState::NotSetUp && !isCommitting();
@@ -471,7 +482,7 @@ void CommitDraft::setUpLfs()
 {
     const QString error = GitRepository(m_root).setUpLfs();
     readNow();
-    m_error = error;
+    m_error = lfsHint().isEmpty() ? error : QString(); // not twice
     Q_EMIT changed();
 }
 

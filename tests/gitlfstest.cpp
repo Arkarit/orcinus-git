@@ -6,6 +6,8 @@
 
 #include "commitdialog.h"
 #include "commitdraft.h"
+#include "gitoperations.h"
+#include "gitpush.h"
 #include "newfileactions.h"
 #include "testrepository.h"
 
@@ -41,6 +43,9 @@ private Q_SLOTS:
     void testStagedInFullSize();
     void testMergeWithFileInFullSize();
     void testStagedPartInFullSize();
+    void testHook();
+    void testPush_data();
+    void testPush();
     void testRealGitLfs();
 
 private:
@@ -207,8 +212,17 @@ void GitLfsTest::testForeignHook()
     CommitDialog dialog(m_repo->root());
     dialog.draft()->setCheckState(m_name, Qt::Checked);
     dialog.draft()->setUpLfs();
-    QVERIFY2(dialog.draft()->problem().contains(QLatin1String("pre-push")), qPrintable(dialog.draft()->problem()));
+    QCOMPARE(dialog.draft()->problem(), QString());
     QCOMPARE(dialog.draft()->lfsProblem(), QString());
+    // A note, which does not block.
+    auto *bar = dialog.findChild<KMessageWidget *>(QStringLiteral("gitCommitLfs"));
+    QVERIFY(!bar->isHidden());
+    QVERIFY2(bar->text().contains(QLatin1String("pre-push")), qPrintable(bar->text()));
+    QVERIFY(bar->actions().isEmpty());
+    dialog.draft()->setCheckState(m_name, Qt::Unchecked);
+    QVERIFY(bar->isHidden());
+    dialog.draft()->setCheckState(m_name, Qt::Checked);
+    QCOMPARE(commit(&dialog), QString());
     QCOMPARE(m_repo->read(QStringLiteral(".git/hooks/pre-push")), hook);
 }
 
@@ -317,6 +331,77 @@ void GitLfsTest::testStagedPartInFullSize()
     QCOMPARE(m_repo->status(), QString());
 }
 
+void GitLfsTest::testHook()
+{
+    using LfsHook = GitRepository::LfsHook;
+    const GitRepository repository(m_repo->root());
+    const auto writeHook = [this](const QString &name, const QByteArray &content, bool executable = true) {
+        m_repo->write(name, content);
+        QFile::setPermissions(m_repo->path(name), QFile::ReadOwner | QFile::WriteOwner | (executable ? QFile::ExeOwner : QFile::Permissions()));
+    };
+    const QString name = QStringLiteral(".git/hooks/pre-push");
+    QCOMPARE(repository.lfsHook(), LfsHook::Missing);
+    writeHook(name, "#!/bin/sh\n./check\n# git lfs pre-push\n");
+    QCOMPARE(repository.lfsHook(), LfsHook::Foreign);
+    writeHook(name, "#!/bin/sh\n./check\ngit lfs pre-push \"$@\"\n");
+    QCOMPARE(repository.lfsHook(), LfsHook::Working);
+    writeHook(name, "#!/bin/sh\ngit lfs pre-push \"$@\"\n", false); // git does not run it
+    QCOMPARE(repository.lfsHook(), LfsHook::Foreign);
+    m_repo->git("config core.hooksPath my-hooks");
+    QCOMPARE(repository.lfsHook(), LfsHook::Missing);
+    writeHook(QStringLiteral("my-hooks/pre-push"), "#!/bin/sh\n");
+    QCOMPARE(repository.lfsHook(), LfsHook::Foreign);
+    QVERIFY(repository.foreignHookText().contains(m_repo->path(QStringLiteral("my-hooks/pre-push"))));
+}
+
+void GitLfsTest::testPush_data()
+{
+    QTest::addColumn<bool>("lfsFile");
+    QTest::addColumn<QString>("button"); // empty: no question
+    QTest::newRow("no LFS file") << false << QString();
+    QTest::newRow("cancel") << true << QStringLiteral("Cancel");
+    QTest::newRow("push anyway") << true << QStringLiteral("Push Anyway");
+}
+
+void GitLfsTest::testPush()
+{
+    QFETCH(bool, lfsFile);
+    QFETCH(QString, button);
+    setUp();
+    const QTemporaryDir remote;
+    m_repo->git(QByteArray("init -q --bare " + remote.path().toUtf8()).constData());
+    m_repo->git(QByteArray("remote add origin " + remote.path().toUtf8()).constData());
+    m_repo->git("push -q -u origin main");
+    m_repo->write(lfsFile ? m_name : QStringLiteral("b.txt"), m_picture);
+    m_repo->commitAll("second");
+    m_repo->write(QStringLiteral(".git/hooks/pre-push"), "#!/bin/sh\nexit 0\n");
+    QFile::setPermissions(m_repo->path(QStringLiteral(".git/hooks/pre-push")), QFile::ReadOwner | QFile::ExeOwner);
+
+    QString asked;
+    QTimer::singleShot(0, this, [&]() {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if (!box) {
+            return;
+        }
+        asked = box->text();
+        QCOMPARE(box->defaultButton(), box->button(QMessageBox::Cancel));
+        const QList<QAbstractButton *> buttons = box->buttons();
+        for (QAbstractButton *candidate : buttons) {
+            if (candidate->text().remove(QLatin1Char('&')) == button) {
+                candidate->click();
+                return;
+            }
+        }
+        box->reject();
+    });
+    startPush(m_repo->root(), nullptr);
+    QCOMPARE(asked.contains(QLatin1String("pre-push")), !button.isEmpty());
+    const bool pushed = button != QLatin1String("Cancel");
+    QCOMPARE(GitOperations::instance()->isRunning(m_repo->root()), pushed);
+    QTRY_VERIFY(!GitOperations::instance()->isRunning(m_repo->root()));
+    QCOMPARE(m_repo->git("rev-parse origin/main") == m_repo->git("rev-parse main"), pushed);
+}
+
 void GitLfsTest::testRealGitLfs()
 {
     qputenv("PATH", m_originalPath);
@@ -333,6 +418,19 @@ void GitLfsTest::testRealGitLfs()
     QVERIFY(isPointer("HEAD:hero.psd"));
     QVERIFY(m_repo->read(QStringLiteral(".git/hooks/pre-push")).contains("git lfs pre-push"));
     QCOMPARE(m_repo->status(), QString());
+
+    // Push, also if the hook is missing: the content has to arrive.
+    const QTemporaryDir remote;
+    m_repo->git(QByteArray("init -q --bare " + remote.path().toUtf8()).constData());
+    m_repo->git(QByteArray("remote add origin " + remote.path().toUtf8()).constData());
+    m_repo->git("config push.autoSetupRemote true");
+    QVERIFY(QFile::remove(m_repo->path(QStringLiteral(".git/hooks/pre-push"))));
+    startPush(m_repo->root(), nullptr);
+    QTRY_VERIFY(!GitOperations::instance()->isRunning(m_repo->root()));
+    const QString hash = m_repo->git("cat-file blob HEAD:hero.psd").section(QLatin1String("sha256:"), 1).left(64);
+    QFile content(remote.filePath(QStringLiteral("lfs/objects/%1/%2/%3").arg(hash.left(2), hash.mid(2, 2), hash)));
+    QVERIFY2(content.open(QIODevice::ReadOnly), qPrintable(content.fileName()));
+    QCOMPARE(content.readAll(), m_picture);
 }
 
 QTEST_MAIN(GitLfsTest)

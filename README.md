@@ -42,7 +42,8 @@ for every Orcinus version.
   and *Configure Orcinus → Panels → Git* (the list of the last commits).
 
 - Git LFS: if a file belongs to Git LFS by `.gitattributes`, but LFS is not set up or not installed, *Commit* and *Git Add*
-  stop and offer to set it up. Otherwise git would commit it in full size without an error.
+  stop and offer to set it up. Otherwise git would commit it in full size without an error. *Push* warns if the repository has a
+  `pre-push` hook of its own that does not run Git LFS, because the content of the files would not be uploaded.
 
 Not included yet: resolving conflicts, continuing a rebase, stashes, tags.
 

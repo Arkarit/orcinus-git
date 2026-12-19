@@ -56,8 +56,9 @@ We take over the locks and add what protects the user.
   `git-lfs` is missing, it says which package to install. The same check protects *Git Add*.
 - **Files staged in full size earlier** are staged again as pointers when they are committed (`git add --renormalize`). If only a
   part of such a file was staged, the commit stops with an explanation.
-- **A `pre-push` hook that does not call `git-lfs`**: a note before the commit, and *Push* is blocked as long as LFS is in
-  use. We never replace or change the hook of somebody else; the message says how to call `git lfs pre-push` from it.
+- **A `pre-push` hook that does not call `git-lfs`**: a note before the commit, and *Push* stops as long as LFS is in
+  use. We never replace or change the hook of somebody else; the message names the line to add. *Push Anyway* is there
+  because hook managers may run LFS in a way that the text of the hook does not show. A missing hook is installed.
 - **A large file without an LFS rule** (from 50 MB; GitHub refuses files over 100 MB): a warning, with the offer
   to store this type in LFS. This does not block.
 - **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", with a preview for pictures. Line counts
@@ -94,8 +95,8 @@ lock such files.
 
 ## State
 
-Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size. Next: the
-`pre-push` hook, the diff, large files, progress and missing files, in this order.
+Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size, the
+`pre-push` hook. Next: the diff, large files, progress and missing files, in this order.
 
 ## Tests
 

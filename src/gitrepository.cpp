@@ -400,6 +400,7 @@ GitRepository::LfsFiles GitRepository::lfsFiles(const QStringList &paths) const
     }
     if (!files.paths.isEmpty()) {
         files.state = lfsState();
+        files.hook = lfsHook();
     }
     return files;
 }
@@ -427,6 +428,46 @@ GitRepository::LfsState GitRepository::lfsState() const
     return command.isEmpty() ? LfsState::NotSetUp : LfsState::Working;
 }
 
+QString GitRepository::prePushHook() const
+{
+    // Also with core.hooksPath, and in an additional worktree.
+    const Result result = run({QStringLiteral("rev-parse"), QStringLiteral("--git-path"), QStringLiteral("hooks/pre-push")});
+    return result.ok ? QDir::cleanPath(QDir(m_root).absoluteFilePath(QString::fromUtf8(result.output).chopped(1))) : QString();
+}
+
+GitRepository::LfsHook GitRepository::lfsHook() const
+{
+    QFile hook(prePushHook());
+    if (!hook.exists()) {
+        return LfsHook::Missing;
+    }
+    if (!QFileInfo(hook).isExecutable() || !hook.open(QIODevice::ReadOnly)) {
+        return LfsHook::Foreign; // git ignores it, and Git LFS does not repair it
+    }
+    constexpr qint64 MaximumSize = 1000 * 1000;
+    const QList<QByteArray> lines = hook.read(MaximumSize).split('\n');
+    for (const QByteArray &line : lines) {
+        if (!line.trimmed().startsWith('#') && (line.contains("git lfs pre-push") || line.contains("git-lfs pre-push"))) {
+            return LfsHook::Working;
+        }
+    }
+    return LfsHook::Foreign;
+}
+
+bool GitRepository::usesLfs() const
+{
+    return !run({QStringLiteral("ls-files"), QStringLiteral("-z"), QStringLiteral("--"), QStringLiteral(":(attr:filter=lfs)")}).output.isEmpty();
+}
+
+QString GitRepository::foreignHookText() const
+{
+    return i18nc("@info %1 is a file, %2 a command",
+                 "The hook “%1” does not run Git LFS. A push uploads only the pointers then, and the content of the files is missing for everybody else. "
+                 "Add this line to the hook: %2",
+                 prePushHook(),
+                 QStringLiteral("git lfs pre-push \"$@\""));
+}
+
 QString GitRepository::setUpLfs() const
 {
     const Result result = run({QStringLiteral("lfs"), QStringLiteral("install"), QStringLiteral("--local")});
@@ -434,10 +475,15 @@ QString GitRepository::setUpLfs() const
         return QString();
     }
     if (lfsState() == LfsState::Working) {
-        // Git LFS never replaces a hook of somebody else, and neither do we. It reports this on the standard output.
-        return i18nc("@info",
-                     "Files are stored in Git LFS now, but its hooks could not be installed. Without them, a push does not upload these files.\n%1",
-                     QString::fromUtf8(result.output).trimmed());
+        // Git LFS never replaces a hook of somebody else, and neither do we. The other hooks only matter for locks.
+        switch (lfsHook()) {
+        case LfsHook::Working:
+            return QString();
+        case LfsHook::Foreign:
+            return foreignHookText();
+        case LfsHook::Missing:
+            return QString::fromUtf8(result.output).trimmed() + result.error;
+        }
     }
     return result.error;
 }

@@ -81,6 +81,8 @@ public:
     QString problem() const;
     /// Why a checked file cannot go to Git LFS, as it should; then the commit is not possible.
     QString lfsProblem() const;
+    /// What will go wrong with the checked files when they are pushed; the commit is possible.
+    QString lfsHint() const;
     /// Whether setUpLfs() solves lfsProblem().
     bool canSetUpLfs() const;
     void setUpLfs();
