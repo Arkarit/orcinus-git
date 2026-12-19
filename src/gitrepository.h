@@ -135,7 +135,8 @@ public:
         int added = -1; ///< -1: unknown, or a binary file
         int removed = -1;
     };
-    /// @return The changed lines since the last commit for each changed file that git knows.
+    /// @return The changed lines since the last commit for each changed file that git knows. Files in
+    ///         Git LFS are left out: git would only count the lines of the pointers.
     QHash<QString, LineCount> lineCounts() const;
 
     /// Whether git can hand files over to Git LFS. If not, it may commit them in full size without an error.
@@ -214,7 +215,8 @@ public:
         WorkingTree, ///< all changes since the last commit
         Staged, ///< only the staged ones
     };
-    /// @return The changes of one file as text, shortened if it is very long.
+    /// @return The changes of one file as text, shortened if it is very long. For a file in Git LFS
+    ///         its sizes.
     QString diff(const GitStatus::Entry &entry, DiffOf of) const;
 
 private:
@@ -231,6 +233,16 @@ private:
      * @param wholeIndex All staged files are committed, not just @p paths.
      */
     QString repairStagedLfsFiles(const QStringList &paths, bool wholeIndex) const;
+    /// One side of a comparison.
+    struct Version {
+        bool exists = false;
+        bool isPointer = false;
+        qint64 size = 0; ///< of the content, also if this is a pointer
+    };
+    /// @param object As git names it, e.g. "HEAD:a.txt", or ":a.txt" for the staged one.
+    Version storedVersion(const QString &object) const;
+    /// @return What to show instead of a diff; empty if the file has nothing to do with Git LFS.
+    QString lfsDiff(const GitStatus::Entry &entry, DiffOf of) const;
     /// The file that git runs before a push; it may not exist.
     QString prePushHook() const;
     /// @param timeout In milliseconds, -1 for none.

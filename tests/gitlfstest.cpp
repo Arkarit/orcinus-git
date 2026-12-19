@@ -46,6 +46,9 @@ private Q_SLOTS:
     void testHook();
     void testPush_data();
     void testPush();
+    void testDiff();
+    void testDiffWithChangedRule();
+    void testLineCounts();
     void testRealGitLfs();
 
 private:
@@ -70,11 +73,20 @@ void GitLfsTest::initTestCase()
 case "$1" in
 install)
     git config --local filter.lfs.clean "git-lfs clean -- %f"
+    git config --local filter.lfs.smudge "git-lfs smudge -- %f"
     git config --local filter.lfs.required true
     if [ -e .git/hooks/pre-push ]; then echo "Hook already exists: pre-push"; exit 2; fi
     ;;
+smudge)
+    # The content of all test files is "xxx…".
+    head -c "$(sed -n 's/^size //p')" /dev/zero | tr '\0' x
+    ;;
 clean)
-    printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\n' "$(sha256sum | cut -d' ' -f1)"
+    tmp=$(mktemp); cat > "$tmp"
+    if head -c 40 "$tmp" | grep -q '^version https://git-lfs'; then cat "$tmp"; else
+        printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%s\nsize %s\n' "$(sha256sum < "$tmp" | cut -d' ' -f1)" "$(stat -c %s "$tmp")"
+    fi
+    rm "$tmp"
     ;;
 esac
 )sh");
@@ -400,6 +412,72 @@ void GitLfsTest::testPush()
     QCOMPARE(GitOperations::instance()->isRunning(m_repo->root()), pushed);
     QTRY_VERIFY(!GitOperations::instance()->isRunning(m_repo->root()));
     QCOMPARE(m_repo->git("rev-parse origin/main") == m_repo->git("rev-parse main"), pushed);
+}
+
+void GitLfsTest::testDiff()
+{
+    using DiffOf = GitRepository::DiffOf;
+    const GitRepository repository(m_repo->root());
+    const auto size = [](qint64 bytes) {
+        return QLocale().formattedDataSize(bytes);
+    };
+    const auto diff = [&](DiffOf of = DiffOf::WorkingTree) {
+        const QList<GitStatus::Entry> entries = repository.changes().sortedEntries();
+        return entries.isEmpty() ? QString() : repository.diff(entries.constFirst(), of);
+    };
+    setUp();
+    m_repo->write(m_name, m_picture);
+    QCOMPARE(diff(), QStringLiteral("hero.psd\nNew binary file in Git LFS, %1\n").arg(size(5000)));
+    m_repo->commitAll("picture");
+    m_repo->write(m_name, m_picture + m_picture);
+    m_repo->git("add hero.psd");
+    m_repo->write(m_name, m_picture + m_picture + m_picture);
+    QCOMPARE(diff(), QStringLiteral("hero.psd\nBinary file in Git LFS, %1 → %2\n").arg(size(5000), size(15000)));
+    QCOMPARE(diff(DiffOf::Staged), QStringLiteral("hero.psd\nBinary file in Git LFS, %1 → %2\n").arg(size(5000), size(10000)));
+    m_repo->git("reset -q --hard");
+    m_repo->write(m_name, m_picture);
+    m_repo->git("mv hero.psd villain.psd");
+    QCOMPARE(diff(), QStringLiteral("villain.psd\nBinary file in Git LFS, %1 → %1\n").arg(size(5000)));
+    m_repo->git("mv villain.psd hero.psd");
+    QVERIFY(QFile::remove(m_repo->path(m_name)));
+    QCOMPARE(diff(), QStringLiteral("hero.psd\nDeleted binary file in Git LFS, %1\n").arg(size(5000)));
+    // Only a pointer on the disk.
+    m_repo->write(m_name, "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 7000\n");
+    QVERIFY2(diff().contains(QStringLiteral("%1 → %2").arg(size(5000), size(7000))) && diff().contains(QLatin1String("not downloaded")), qPrintable(diff()));
+    // Other files as always.
+    m_repo->git("reset -q --hard");
+    m_repo->write(m_name, m_picture);
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    QVERIFY(diff().contains(QLatin1String("+changed")));
+}
+
+void GitLfsTest::testDiffWithChangedRule()
+{
+    const GitRepository repository(m_repo->root());
+    // Stored in git itself until now.
+    m_repo->write(QStringLiteral("b.bin"), m_picture);
+    m_repo->commitAll("without-LFS");
+    setUp();
+    m_repo->write(QStringLiteral(".gitattributes"), "*.bin filter=lfs diff=lfs merge=lfs -text\n");
+    m_repo->write(QStringLiteral("b.bin"), m_picture + m_picture);
+    GitStatus::Entry entry;
+    entry.path = QStringLiteral("b.bin");
+    QVERIFY(repository.diff(entry, GitRepository::DiffOf::WorkingTree).contains(QLatin1String("history keeps")));
+    m_repo->commitAll("with-LFS");
+    m_repo->write(QStringLiteral(".gitattributes"), "\n");
+    QVERIFY(repository.diff(entry, GitRepository::DiffOf::WorkingTree).contains(QLatin1String("no rule")));
+}
+
+void GitLfsTest::testLineCounts()
+{
+    setUp();
+    m_repo->write(m_name, m_picture);
+    m_repo->commitAll("picture");
+    m_repo->write(m_name, m_picture + m_picture);
+    m_repo->write(QStringLiteral("a.txt"), "a\nb\n");
+    const auto counts = GitRepository(m_repo->root()).lineCounts();
+    QCOMPARE(counts.keys(), QStringList{QStringLiteral("a.txt")});
+    QCOMPARE(counts.value(QStringLiteral("a.txt")).added, 1);
 }
 
 void GitLfsTest::testRealGitLfs()

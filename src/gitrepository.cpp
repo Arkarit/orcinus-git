@@ -33,6 +33,23 @@ QByteArray pathList(const QStringList &paths)
     return data;
 }
 
+constexpr qint64 MaximumPointerSize = 1024; // from the specification of Git LFS
+
+/// @return The size of the content that a pointer of Git LFS stands for, -1 if it is none.
+qint64 sizeFromPointer(const QByteArray &text)
+{
+    if (!text.startsWith("version https://git-lfs.github.com/spec/") && !text.startsWith("version https://hawser.github.com/spec/")) {
+        return -1;
+    }
+    const QList<QByteArray> lines = text.split('\n');
+    for (const QByteArray &line : lines) {
+        if (line.startsWith("size ")) {
+            return line.mid(5).trimmed().toLongLong();
+        }
+    }
+    return -1;
+}
+
 /// Of "%D" with full names, e.g. "HEAD -> refs/heads/main, tag: refs/tags/v1, refs/remotes/origin/main".
 QList<GitRepository::Ref> parseRefs(const QString &text)
 {
@@ -350,12 +367,18 @@ bool GitRepository::hasCommits() const
 
 QHash<QString, GitRepository::LineCount> GitRepository::lineCounts() const
 {
-    const Result result = run({QStringLiteral("diff"),
-                               QStringLiteral("--numstat"),
-                               QStringLiteral("-z"),
-                               QStringLiteral("--no-ext-diff"),
-                               QStringLiteral("--find-renames"),
-                               hasCommits() ? QStringLiteral("HEAD") : QStringLiteral("--cached")});
+    const QStringList arguments{QStringLiteral("diff"),
+                                QStringLiteral("--numstat"),
+                                QStringLiteral("-z"),
+                                QStringLiteral("--no-ext-diff"),
+                                QStringLiteral("--find-renames"),
+                                hasCommits() ? QStringLiteral("HEAD") : QStringLiteral("--cached"),
+                                QStringLiteral("--")};
+    // Not only for the numbers: git would hash each of these large files.
+    Result result = run(arguments + QStringList{QStringLiteral("."), QStringLiteral(":(exclude,attr:filter=lfs)")});
+    if (!result.ok) {
+        result = run(arguments); // an old git
+    }
     QHash<QString, LineCount> counts;
     const QList<QByteArray> records = result.output.split('\0');
     for (qsizetype i = 0; i < records.size(); ++i) {
@@ -571,7 +594,6 @@ QString GitRepository::repairStagedLfsFiles(const QStringList &paths, bool whole
     const QList<QByteArray> sizes = run({QStringLiteral("cat-file"), QStringLiteral("--batch-check=%(objectsize)")}, input).output.split('\n');
     QStringList inFullSize;
     for (qsizetype i = 0; i < lfs.paths.size(); ++i) {
-        constexpr qint64 MaximumPointerSize = 1024; // from the specification of Git LFS
         if (sizes.value(i).toLongLong() >= MaximumPointerSize) {
             inFullSize.append(lfs.paths.at(i));
         }
@@ -775,8 +797,79 @@ QString GitRepository::preparedMessage() const
     return lines.join(QLatin1Char('\n')).trimmed();
 }
 
+GitRepository::Version GitRepository::storedVersion(const QString &object) const
+{
+    const Result size = run({QStringLiteral("cat-file"), QStringLiteral("-s"), object});
+    if (!size.ok) {
+        return {};
+    }
+    Version version{true, false, size.output.trimmed().toLongLong()};
+    if (version.size < MaximumPointerSize) {
+        const qint64 contentSize = sizeFromPointer(run({QStringLiteral("cat-file"), QStringLiteral("blob"), object}).output);
+        if (contentSize >= 0) {
+            version.isPointer = true;
+            version.size = contentSize;
+        }
+    }
+    return version;
+}
+
+QString GitRepository::lfsDiff(const GitStatus::Entry &entry, DiffOf of) const
+{
+    const bool hasRule = !lfsFiles({entry.path}).paths.isEmpty();
+    Version before;
+    if (!entry.untracked) {
+        before = storedVersion(QLatin1String("HEAD:") + (entry.originalPath.isEmpty() ? entry.path : entry.originalPath));
+    }
+    Version after;
+    bool downloaded = true;
+    if (of == DiffOf::Staged) {
+        after = storedVersion(QLatin1Char(':') + entry.path);
+    } else {
+        QFile file(QDir(m_root).filePath(entry.path));
+        after.exists = file.exists() && !QFileInfo(file).isDir();
+        after.size = file.size();
+        if (after.exists && after.size < MaximumPointerSize && file.open(QIODevice::ReadOnly)) {
+            const qint64 contentSize = sizeFromPointer(file.readAll());
+            if (contentSize >= 0) {
+                downloaded = false;
+                after.size = contentSize;
+            }
+        }
+        after.isPointer = hasRule || !downloaded;
+    }
+    if ((!hasRule && !before.isPointer && !after.isPointer) || (!before.exists && !after.exists)) {
+        return QString();
+    }
+
+    const auto shown = [](qint64 size) {
+        return QLocale().formattedDataSize(size);
+    };
+    QStringList lines{entry.path};
+    if (!before.exists) {
+        lines << i18nc("@info %1 is a size", "New binary file in Git LFS, %1", shown(after.size));
+    } else if (!after.exists) {
+        lines << i18nc("@info %1 is a size", "Deleted binary file in Git LFS, %1", shown(before.size));
+    } else {
+        lines << i18nc("@info the sizes before and after the change", "Binary file in Git LFS, %1 → %2", shown(before.size), shown(after.size));
+        if (!before.isPointer) {
+            lines << i18nc("@info", "Until now it was stored in git itself. The history keeps these versions.");
+        } else if (!after.isPointer) {
+            lines << i18nc("@info", "There is no rule for it in .gitattributes any more: from now on it is stored in git itself.");
+        }
+    }
+    if (!downloaded) {
+        lines << i18nc("@info", "The content is not downloaded, the file on the disk is only a pointer.");
+    }
+    return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
+}
+
 QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
 {
+    const QString lfs = lfsDiff(entry, of);
+    if (!lfs.isEmpty()) {
+        return lfs;
+    }
     // Names with umlauts as they are, not as \303\274.
     QStringList arguments{QStringLiteral("-c"),
                           QStringLiteral("core.quotePath=false"),

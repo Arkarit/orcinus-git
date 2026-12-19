@@ -61,8 +61,8 @@ We take over the locks and add what protects the user.
   because hook managers may run LFS in a way that the text of the hook does not show. A missing hook is installed.
 - **A large file without an LFS rule** (from 50 MB; GitHub refuses files over 100 MB): a warning, with the offer
   to store this type in LFS. This does not block.
-- **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", with a preview for pictures. Line counts
-  stay empty.
+- **LFS files in the diff**: "Binary file in Git LFS, 180 MB → 212 MB", later with a preview for pictures. Line counts
+  stay empty; git is not asked for them, because it would hash each changed LFS file.
 - **Progress** of uploads and downloads in the job list (`GIT_LFS_FORCE_PROGRESS=1`).
 - **Files that are only pointers**: the panel says "12 files are not downloaded" with *Download*
   (`git lfs pull`).
@@ -96,7 +96,7 @@ lock such files.
 ## State
 
 Done (2026-12-19): the block of *Commit* and *Git Add* with *Set Up LFS*, and the repair of files staged in full size, the
-`pre-push` hook. Next: the diff, large files, progress and missing files, in this order.
+`pre-push` hook, the diff. Next: large files, progress and missing files, in this order.
 
 ## Tests
 
