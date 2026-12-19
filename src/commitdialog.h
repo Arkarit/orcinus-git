@@ -65,6 +65,8 @@ private:
     const GitStatus::Entry *entryOf(const QString &path) const;
     /// Sets the check state a file starts with.
     void setUpFile(const GitStatus::Entry &entry, const QStringList &chosen);
+    /// The files to list, as set by the user, and tells about the others.
+    QList<GitStatus::Entry> shownEntries(const QList<GitStatus::Entry> &entries);
     void reload();
     void toggleAmend(bool amend);
     void update();
@@ -79,7 +81,11 @@ private:
     const GitRepository m_repository;
     QList<GitStatus::Entry> m_entries; ///< all files in the list
     GitRepository::Pending m_pending = GitRepository::Pending::None;
+    const QStringList m_chosen; ///< what the dialog was opened for
+    QStringList m_hiddenPaths; ///< changed files that are not in the list
+    bool m_showAll = false;
     GitFileList *m_files = nullptr;
+    QLabel *m_hidden = nullptr; ///< how many files are not shown
     QPlainTextEdit *m_diff = nullptr;
     QPlainTextEdit *m_message = nullptr;
     QLabel *m_messageHint = nullptr;

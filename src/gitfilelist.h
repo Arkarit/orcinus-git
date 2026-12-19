@@ -69,6 +69,8 @@ public:
 
     /// Shows the changes of a file in an external program, or of a new file the file itself.
     void compareWithBase(const QString &path);
+    /// Does what the user set for a double click.
+    void activateFile(const QString &path);
 
 Q_SIGNALS:
     void currentPathChanged();

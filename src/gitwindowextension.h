@@ -30,6 +30,7 @@ public:
 
     QList<Orcinus::PanelInfo> panels() const override;
     Orcinus::Panel *createPanel(const QString &id) override;
+    Orcinus::SettingsPage *createPanelSettingsPage(const QString &id, QWidget *parent) override;
     QList<QAction *> actions() const override;
     QString menuTitle() const override;
 

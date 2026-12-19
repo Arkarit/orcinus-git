@@ -21,6 +21,8 @@ public:
     ~GitWindowPlugin() override;
 
     Orcinus::WindowExtension *createExtension(Orcinus::WindowContext *context) override;
+    bool hasSettings() const override;
+    Orcinus::SettingsPage *createSettingsPage(QWidget *parent) override;
 };
 
 #endif

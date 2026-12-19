@@ -31,11 +31,14 @@ for every Orcinus version.
   added yet, also in the panel. The last two write to the `.gitignore` in the root.
 - A *Git* panel (*Panels* menu): branch, commits to push and to pull, changed files, and the last 20
   commits with their branches and tags. A double click compares a file with the last commit, in the diff
-  program set in git or an installed one (Kompare, Meld, KDiff3); the context menu has more.
+  program set in git or an installed one (Kompare, Meld, KDiff3; see the settings); the context menu has more.
 - *Check for Modifications…* (*Git* menu, context menu, panel): the same files in a window of their own,
   with more columns, a filter, and optionally the ignored files.
 
-Not included yet: settings, resolving conflicts, continuing a rebase, stashes, tags.
+- Settings: *Configure Orcinus → Plugins → Git → Configure…* (diff program, double click, commit dialog)
+  and *Configure Orcinus → Panels → Git* (the list of the last commits).
+
+Not included yet: resolving conflicts, continuing a rebase, stashes, tags.
 
 It is one plugin module in the namespace `orcinus/plugins`, with a version control plugin (states,
 context menu) and a window plugin (menu and panel). Orcinus uses it before Dolphin's

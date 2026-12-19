@@ -58,10 +58,11 @@ Q_SIGNALS:
 
 private:
     void show(const RepositoryMonitor::Data &data);
-    void setCommitsShown(bool shown);
+    void readSettings();
 
     Orcinus::WindowContext *const m_context;
     QString m_shownRoot;
+    int m_commitCount = 0;
     RepositoryMonitor m_monitor;
 
     QPointer<QStackedWidget> m_widget;

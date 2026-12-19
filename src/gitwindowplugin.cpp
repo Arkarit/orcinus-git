@@ -6,6 +6,7 @@
 
 #include "gitwindowplugin.h"
 
+#include "gitsettingspages.h"
 #include "gitwindowextension.h"
 
 GitWindowPlugin::GitWindowPlugin(QObject *parent)
@@ -18,6 +19,16 @@ GitWindowPlugin::~GitWindowPlugin() = default;
 Orcinus::WindowExtension *GitWindowPlugin::createExtension(Orcinus::WindowContext *context)
 {
     return new GitWindowExtension(context);
+}
+
+bool GitWindowPlugin::hasSettings() const
+{
+    return true;
+}
+
+Orcinus::SettingsPage *GitWindowPlugin::createSettingsPage(QWidget *parent)
+{
+    return new GitSettingsPage(parent);
 }
 
 #include "moc_gitwindowplugin.cpp"

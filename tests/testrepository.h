@@ -17,11 +17,13 @@
 #include <QTemporaryDir>
 
 /// No user settings (signing, hooks, templates) in the test repositories, and a folder of its own
-/// for what the plugin remembers: the tests may run at the same time.
+/// for what the plugin remembers and its settings: the tests may run at the same time.
 inline void isolateGit()
 {
     static const QTemporaryDir state;
     qputenv("XDG_STATE_HOME", state.path().toUtf8());
+    static const QTemporaryDir settings;
+    qputenv("XDG_CONFIG_HOME", settings.path().toUtf8());
     qputenv("GIT_CONFIG_GLOBAL", "/dev/null");
     qputenv("GIT_CONFIG_NOSYSTEM", "1");
     qputenv("GIT_AUTHOR_NAME", "Test");

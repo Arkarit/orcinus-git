@@ -11,6 +11,7 @@
 #include "gitoperations.h"
 #include "gitpanel.h"
 #include "gitrepository.h"
+#include "gitsettingspages.h"
 
 #include "workingtreewindow.h"
 
@@ -126,6 +127,11 @@ Orcinus::Panel *GitWindowExtension::createPanel(const QString &id)
     m_panel = new GitPanel(context(), actions);
     m_panel->setRepository(m_root, m_shownRoot);
     return m_panel;
+}
+
+Orcinus::SettingsPage *GitWindowExtension::createPanelSettingsPage(const QString &id, QWidget *parent)
+{
+    return id == QLatin1String("workbench") ? new GitPanelSettingsPage(parent) : nullptr;
 }
 
 QList<QAction *> GitWindowExtension::actions() const

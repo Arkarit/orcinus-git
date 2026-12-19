@@ -8,6 +8,7 @@
 
 #include "diffhighlighter.h"
 #include "gitrepository.h"
+#include "gitsettings.h"
 
 #include <KLocalizedString>
 
@@ -23,23 +24,87 @@
 #include <QVBoxLayout>
 #include <QtConcurrent>
 
-QString DiffViewer::tool(const QString &root)
+namespace
 {
-    const GitRepository repository(root);
-    for (const QString &key : {QStringLiteral("diff.guitool"), QStringLiteral("diff.tool")}) {
-        const QString name = repository.config(key);
-        // These need a terminal.
-        if (!name.isEmpty() && !name.startsWith(QLatin1String("vimdiff")) && !name.startsWith(QLatin1String("nvimdiff")) && name != QLatin1String("emerge")) {
-            return name;
-        }
+bool isGraphical(const QString &name)
+{
+    // These need a terminal.
+    return !name.isEmpty() && !name.startsWith(QLatin1String("vimdiff")) && !name.startsWith(QLatin1String("nvimdiff")) && name != QLatin1String("emerge");
+}
+
+/// Runs "git config --global". @return Its exit code, or -1 if git could not be started.
+int globalConfig(const QStringList &arguments, QString *output, QString *error = nullptr)
+{
+    QProcess process;
+    process.start(QStringLiteral("git"), QStringList{QStringLiteral("config"), QStringLiteral("--global")} + arguments);
+    const bool finished = process.waitForFinished(10000) && process.exitStatus() == QProcess::NormalExit;
+    if (output) {
+        *output = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
     }
+    if (error) {
+        *error = finished ? QString::fromUtf8(process.readAllStandardError()).trimmed() : process.errorString();
+    }
+    return finished ? process.exitCode() : -1;
+}
+}
+
+QStringList DiffViewer::installedTools()
+{
     // The names of the programs are git's names for them as well.
+    QStringList installed;
     for (const QString &name : {QStringLiteral("kompare"), QStringLiteral("meld"), QStringLiteral("kdiff3")}) {
         if (!QStandardPaths::findExecutable(name).isEmpty()) {
+            installed.append(name);
+        }
+    }
+    return installed;
+}
+
+QString DiffViewer::userTool()
+{
+    for (const QString &key : {QStringLiteral("diff.guitool"), QStringLiteral("diff.tool")}) {
+        QString name;
+        if (globalConfig({QStringLiteral("--get"), key}, &name) == 0 && isGraphical(name)) {
             return name;
         }
     }
     return QString();
+}
+
+QString DiffViewer::setUserTool(const QString &name)
+{
+    QString error;
+    if (!name.isEmpty()) {
+        const int code = globalConfig({QStringLiteral("diff.guitool"), name}, nullptr, &error);
+        return code == 0 ? QString() : error.isEmpty() ? QStringLiteral("git config: %1").arg(code) : error;
+    }
+    // "Automatic": without a program in git. A diff.tool for the terminal stays.
+    for (const QString &key : {QStringLiteral("diff.guitool"), QStringLiteral("diff.tool")}) {
+        QString current;
+        if (globalConfig({QStringLiteral("--get"), key}, &current) != 0 || (key == QLatin1String("diff.tool") && !isGraphical(current))) {
+            continue;
+        }
+        const int code = globalConfig({QStringLiteral("--unset-all"), key}, nullptr, &error);
+        if (code != 0) {
+            return error.isEmpty() ? QStringLiteral("git config: %1").arg(code) : error;
+        }
+    }
+    return QString();
+}
+
+QString DiffViewer::tool(const QString &root)
+{
+    if (GitSettings::instance()->ownDiffWindow()) {
+        return QString();
+    }
+    const GitRepository repository(root);
+    for (const QString &key : {QStringLiteral("diff.guitool"), QStringLiteral("diff.tool")}) {
+        const QString name = repository.config(key);
+        if (isGraphical(name)) {
+            return name;
+        }
+    }
+    return installedTools().value(0);
 }
 
 void DiffViewer::compareWithBase(const QString &root, const GitStatus::Entry &entry, QWidget *window)

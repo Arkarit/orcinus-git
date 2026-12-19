@@ -9,6 +9,7 @@
 #include "diffhighlighter.h"
 #include "gitfilelist.h"
 #include "gitoperations.h"
+#include "gitsettings.h"
 
 #include <KLocalizedString>
 
@@ -25,10 +26,10 @@
 #include <QVBoxLayout>
 #include <QtConcurrent>
 
+#include <algorithm>
+
 namespace
 {
-constexpr int SummaryLength = 72;
-
 bool isConflict(const GitStatus::Entry &entry)
 {
     return entry.version == KVersionControlPlugin::ConflictingVersion;
@@ -62,6 +63,7 @@ QLabel *createPlainLabel(const QString &objectName)
 CommitDialog::CommitDialog(const QString &root, QWidget *parent, const QStringList &paths)
     : QDialog(parent)
     , m_repository(root)
+    , m_chosen(paths)
 {
     const GitStatus changes = m_repository.changes(GitRepository::NewFolders::WithFiles);
     m_pending = m_repository.pending();
@@ -91,10 +93,18 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent, const QStringLi
     changesSplitter->setStretchFactor(0, 1);
     changesSplitter->setStretchFactor(1, 1);
     splitter->addWidget(changesSplitter);
+    m_hidden = new QLabel;
+    m_hidden->setObjectName(QStringLiteral("gitCommitHidden"));
+    m_hidden->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    connect(m_hidden, &QLabel::linkActivated, this, [this]() {
+        m_showAll = true;
+        reload();
+    });
 
     auto *messagePart = new QWidget;
     auto *messageLayout = new QVBoxLayout(messagePart);
     messageLayout->setContentsMargins(0, 0, 0, 0);
+    messageLayout->addWidget(m_hidden);
     auto *messageLabel = new QLabel(i18nc("@label:textbox", "&Message:"));
     messageLayout->addWidget(messageLabel);
     m_message = new QPlainTextEdit;
@@ -126,8 +136,8 @@ CommitDialog::CommitDialog(const QString &root, QWidget *parent, const QStringLi
     connect(m_buttons, &QDialogButtonBox::rejected, this, &CommitDialog::reject);
     layout->addWidget(m_buttons);
 
-    m_files->setFiles(root, changes.sortedEntries());
-    m_entries = changes.sortedEntries();
+    m_entries = shownEntries(changes.sortedEntries());
+    m_files->setFiles(root, m_entries);
     for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
         setUpFile(entry, paths);
     }
@@ -223,17 +233,44 @@ void CommitDialog::setUpFile(const GitStatus::Entry &entry, const QStringList &c
     files->setCheckState(entry.path, state);
 }
 
+QList<GitStatus::Entry> CommitDialog::shownEntries(const QList<GitStatus::Entry> &entries)
+{
+    const bool onlyChosen = !m_chosen.isEmpty() && GitSettings::instance()->commitOnlyChosen();
+    const bool newShown = GitSettings::instance()->commitShowsNew();
+    QList<GitStatus::Entry> shown;
+    m_hiddenPaths.clear();
+    for (const GitStatus::Entry &entry : entries) {
+        const bool isChosen = std::any_of(m_chosen.cbegin(), m_chosen.cend(), [&entry](const QString &path) {
+            return GitStatus::isBelow(entry.path, path);
+        });
+        // What may matter for this commit is always there: staged files, conflicts, a merge.
+        const bool needed = m_showAll || isChosen || entry.staged || isConflict(entry) || m_pending != GitRepository::Pending::None;
+        if (needed || (!onlyChosen && (newShown || !entry.untracked))) {
+            shown.append(entry);
+        } else {
+            m_hiddenPaths.append(entry.path);
+        }
+    }
+    const int hidden = int(m_hiddenPaths.size());
+    m_hidden->setVisible(hidden > 0);
+    m_hidden->setText(i18ncp("@info", "%1 more file is not shown.", "%1 more files are not shown.", hidden)
+                      + QStringLiteral(" <a href=\"all\">%1</a>").arg(i18nc("@action link: show the files that are hidden", "Show all")));
+    return shown;
+}
+
 void CommitDialog::reload()
 {
     QHash<QString, std::pair<GitStatus::Entry, Qt::CheckState>> before;
     for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
         before.insert(entry.path, {entry, checkState(entry.path)});
     }
-    const QList<GitStatus::Entry> entries = m_repository.changes(GitRepository::NewFolders::WithFiles).sortedEntries();
+    const QStringList hiddenBefore = m_hiddenPaths;
+    const QList<GitStatus::Entry> entries = shownEntries(m_repository.changes(GitRepository::NewFolders::WithFiles).sortedEntries());
     m_entries = entries;
     m_files->setFiles(m_repository.root(), entries);
     for (const GitStatus::Entry &entry : entries) {
-        setUpFile(entry, {});
+        // One that was hidden until now must not become part of the commit by itself.
+        setUpFile(entry, hiddenBefore.contains(entry.path) ? m_chosen : QStringList());
         const auto known = before.constFind(entry.path);
         // What the user chose, unless the file became another kind of change, e.g. it was added.
         if (known != before.constEnd() && known->first.version == entry.version && !m_files->files()->isLocked(entry.path)
@@ -377,8 +414,9 @@ void CommitDialog::updateMessageHint()
 {
     const QStringList lines = message().split(QLatin1Char('\n'));
     const int length = int(lines.constFirst().size());
-    if (length > SummaryLength) {
-        m_messageHint->setText(i18nc("@info", "The first line is the summary: %1 characters, better at most %2.", length, SummaryLength));
+    const int best = GitSettings::instance()->summaryLength();
+    if (length > best) {
+        m_messageHint->setText(i18nc("@info", "The first line is the summary: %1 characters, better at most %2.", length, best));
     } else if (lines.size() > 1 && !lines.at(1).trimmed().isEmpty()) {
         m_messageHint->setText(i18nc("@info", "Leave the second line empty: it separates the summary from the description."));
     } else {

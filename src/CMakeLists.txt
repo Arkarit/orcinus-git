@@ -11,6 +11,8 @@ add_library(orcinusgitcore STATIC
     gitplugin.cpp
     gitwindowextension.cpp
     gitwindowplugin.cpp
+    gitsettings.cpp
+    gitsettingspages.cpp
     branchmenu.cpp
     commitdialog.cpp
     diffhighlighter.cpp

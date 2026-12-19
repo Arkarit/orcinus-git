@@ -10,8 +10,8 @@
 #include "commitdialog.h"
 #include "commitlist.h"
 #include "gitfilelist.h"
+#include "gitsettings.h"
 #include "gitwindowextension.h"
-#include "state.h"
 #include "workingtreewindow.h"
 
 #include <KLocalizedString>
@@ -29,8 +29,6 @@
 
 namespace
 {
-constexpr int CommitCount = 20;
-
 QString pendingText(GitRepository::Pending pending)
 {
     switch (pending) {
@@ -151,15 +149,10 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     m_widget->addWidget(page);
 
     connect(m_commitsToggle, &QToolButton::toggled, this, [this](bool shown) {
-        setCommitsShown(shown);
-        stateGroup(QStringLiteral("Panel")).writeEntry("ShowCommits", shown);
+        GitSettings::instance()->setCommitsShown(shown);
     });
-    const bool commitsShown = stateGroup(QStringLiteral("Panel")).readEntry("ShowCommits", true);
-    {
-        const QSignalBlocker blocker(m_commitsToggle);
-        m_commitsToggle->setChecked(commitsShown);
-    }
-    setCommitsShown(commitsShown);
+    connect(GitSettings::instance(), &GitSettings::changed, this, &GitPanel::readSettings);
+    readSettings();
     connect(overview, &QToolButton::clicked, this, [this]() {
         WorkingTreeWindow::open(m_monitor.root(), {}, m_context);
     });
@@ -174,7 +167,6 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
         m_lines->setText(lines.added + lines.removed > 0 ? QStringLiteral("+%1 −%2").arg(lines.added).arg(lines.removed) : QString());
     });
 
-    m_monitor.setCommitCount(CommitCount);
     connect(&m_monitor, &RepositoryMonitor::dataRead, this, &GitPanel::show);
     connect(&m_monitor, &RepositoryMonitor::updated, this, &GitPanel::updated);
 }
@@ -199,10 +191,22 @@ void GitPanel::deactivate()
     m_monitor.setActive(false);
 }
 
-void GitPanel::setCommitsShown(bool shown)
+void GitPanel::readSettings()
 {
+    const bool shown = GitSettings::instance()->commitsShown();
+    {
+        const QSignalBlocker blocker(m_commitsToggle);
+        m_commitsToggle->setChecked(shown);
+    }
     m_commitsToggle->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
     m_commits->setVisible(shown);
+
+    const int count = GitSettings::instance()->commitCount();
+    if (count != m_commitCount) {
+        m_commitCount = count;
+        m_monitor.setCommitCount(count);
+        m_monitor.update();
+    }
 }
 
 void GitPanel::setRepository(const QString &root, const QString &shownRoot)

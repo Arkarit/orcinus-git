@@ -7,6 +7,7 @@
 #include "gitfilelist.h"
 
 #include "diffviewer.h"
+#include "gitsettings.h"
 #include "newfileactions.h"
 #include "state.h"
 
@@ -447,7 +448,7 @@ void GitFileList::keyPressEvent(QKeyEvent *event)
         }
         // Not passed on: in a dialog it would press the default button.
         if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
-            compareWithBase(current);
+            activateFile(current);
             return;
         }
     }
@@ -472,6 +473,32 @@ void GitFileList::mouseDoubleClickEvent(QMouseEvent *event)
             QTreeView::mouseDoubleClickEvent(event); // two quick clicks on the check box
             return;
         }
+    }
+    activateFile(path);
+}
+
+void GitFileList::activateFile(const QString &path)
+{
+    const GitStatus::Entry *entry = m_model->entry(m_model->indexOf(path));
+    if (!entry) {
+        return;
+    }
+    const bool versioned = !entry->untracked && entry->version != KVersionControlPlugin::IgnoredVersion;
+    switch (GitSettings::instance()->doubleClick()) {
+    case GitSettings::DoubleClick::UnifiedDiff:
+        if (versioned) {
+            DiffViewer::showUnified(m_root, {*entry}, window());
+            return;
+        }
+        break;
+    case GitSettings::DoubleClick::Open:
+        if (QFileInfo::exists(fullPath(path))) {
+            open(path, false);
+            return;
+        }
+        break; // deleted: its changes can be shown
+    case GitSettings::DoubleClick::Compare:
+        break;
     }
     compareWithBase(path);
 }
@@ -542,6 +569,9 @@ void GitFileList::fillContextMenu(QMenu *menu)
         return action;
     };
 
+    // Shown in bold: what a double click does.
+    const GitSettings::DoubleClick doubleClick = GitSettings::instance()->doubleClick();
+    const bool opens = versioned.isEmpty() || (doubleClick == GitSettings::DoubleClick::Open && QFileInfo::exists(fullPath(first)));
     if (!versioned.isEmpty() && newFiles.isEmpty() && !ignored) {
         if (single) {
             QAction *compare = add("compare", QStringLiteral("vcs-diff"), i18nc("@action:inmenu Git", "Compare with Base"));
@@ -550,12 +580,13 @@ void GitFileList::fillContextMenu(QMenu *menu)
             });
             menu->setDefaultAction(compare);
         }
-        connect(add("unifiedDiff", QStringLiteral("text-x-patch"), i18nc("@action:inmenu Git", "Show Changes as Unified Diff")),
-                &QAction::triggered,
-                this,
-                [this, versioned]() {
-                    DiffViewer::showUnified(m_root, versioned, window());
-                });
+        QAction *unified = add("unifiedDiff", QStringLiteral("text-x-patch"), i18nc("@action:inmenu Git", "Show Changes as Unified Diff"));
+        connect(unified, &QAction::triggered, this, [this, versioned]() {
+            DiffViewer::showUnified(m_root, versioned, window());
+        });
+        if (single && doubleClick == GitSettings::DoubleClick::UnifiedDiff) {
+            menu->setDefaultAction(unified);
+        }
         menu->addSeparator();
     }
     if (m_commitOffered && !ignored) {
@@ -572,8 +603,8 @@ void GitFileList::fillContextMenu(QMenu *menu)
         connect(openAction, &QAction::triggered, this, [this, first]() {
             open(first, false);
         });
-        if (versioned.isEmpty()) {
-            menu->setDefaultAction(openAction); // as a double click
+        if (opens) {
+            menu->setDefaultAction(openAction);
         }
         connect(add("openWith", QStringLiteral("system-run"), i18nc("@action:inmenu", "Open With…")), &QAction::triggered, this, [this, first]() {
             open(first, true);

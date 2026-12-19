@@ -1,0 +1,171 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "gitsettingspages.h"
+
+#include "diffviewer.h"
+#include "gitsettings.h"
+
+#include <KLocalizedString>
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QSpinBox>
+
+namespace
+{
+// The entries of the diff programs that are not the name of one.
+const QString Automatic = QStringLiteral("*automatic");
+const QString OwnWindow = QStringLiteral("*own");
+
+void choose(QComboBox *box, const QVariant &data)
+{
+    box->setCurrentIndex(qMax(0, box->findData(data)));
+}
+}
+
+GitSettingsPage::GitSettingsPage(QWidget *parent)
+    : Orcinus::SettingsPage(parent)
+    , m_diffProgram(new QComboBox(this))
+    , m_doubleClick(new QComboBox(this))
+    , m_commitFiles(new QComboBox(this))
+    , m_commitShowsNew(new QCheckBox(i18nc("@option:check", "Show files that are not versioned"), this))
+    , m_summaryLength(new QSpinBox(this))
+{
+    const GitSettings *settings = GitSettings::instance();
+    auto *layout = new QFormLayout(this);
+
+    m_diffProgram->setObjectName(QStringLiteral("gitDiffProgram"));
+    fillDiffPrograms();
+    layout->addRow(i18nc("@label:listbox", "Compare files with:"), m_diffProgram);
+    auto *diffHint = new QLabel(i18nc("@info", "A program chosen here is saved in your Git settings (diff.guitool). A repository can have its own."), this);
+    diffHint->setWordWrap(true);
+    diffHint->setEnabled(false);
+    layout->addRow(QString(), diffHint);
+
+    m_doubleClick->setObjectName(QStringLiteral("gitDoubleClick"));
+    m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Compare with Base"), int(GitSettings::DoubleClick::Compare));
+    m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Show Changes as Unified Diff"), int(GitSettings::DoubleClick::UnifiedDiff));
+    m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Open"), int(GitSettings::DoubleClick::Open));
+    choose(m_doubleClick, int(settings->doubleClick()));
+    layout->addRow(i18nc("@label:listbox", "Double click on a changed file:"), m_doubleClick);
+
+    m_commitFiles->setObjectName(QStringLiteral("gitCommitScope"));
+    m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "All changes, with these checked"), false);
+    m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "Only these files"), true);
+    choose(m_commitFiles, settings->commitOnlyChosen());
+    layout->addRow(i18nc("@label:listbox", "Commit of selected files shows:"), m_commitFiles);
+    m_commitShowsNew->setObjectName(QStringLiteral("gitCommitShowsNew"));
+    m_commitShowsNew->setChecked(settings->commitShowsNew());
+    layout->addRow(i18nc("@title:group", "Commit dialog:"), m_commitShowsNew);
+
+    m_summaryLength->setObjectName(QStringLiteral("gitSummaryLength"));
+    m_summaryLength->setRange(20, 500);
+    m_summaryLength->setValue(settings->summaryLength());
+    m_summaryLength->setSuffix(i18nc("@item:valuesuffix", " characters"));
+    layout->addRow(i18nc("@label:spinbox", "Hint when the first line is longer than:"), m_summaryLength);
+
+    connect(m_diffProgram, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+    connect(m_doubleClick, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+    connect(m_commitFiles, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+    connect(m_commitShowsNew, &QCheckBox::toggled, this, &GitSettingsPage::changed);
+    connect(m_summaryLength, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
+}
+
+GitSettingsPage::~GitSettingsPage() = default;
+
+void GitSettingsPage::fillDiffPrograms()
+{
+    const QString current = DiffViewer::userTool();
+    QStringList programs = DiffViewer::installedTools();
+    if (!current.isEmpty() && !programs.contains(current)) {
+        programs.append(current); // one the user set in git
+    }
+    const QString first = DiffViewer::installedTools().value(0);
+    m_diffProgram->addItem(first.isEmpty() ? i18nc("@item:inlistbox diff program", "Automatic (none is installed)")
+                                           : i18nc("@item:inlistbox diff program, %1 is the one in use", "Automatic (%1)", first),
+                           Automatic);
+    for (const QString &program : std::as_const(programs)) {
+        m_diffProgram->addItem(program, program);
+    }
+    m_diffProgram->addItem(i18nc("@item:inlistbox diff program", "No program, show the changes as text"), OwnWindow);
+    choose(m_diffProgram, GitSettings::instance()->ownDiffWindow() ? OwnWindow : current.isEmpty() ? Automatic : current);
+}
+
+void GitSettingsPage::apply()
+{
+    GitSettings *settings = GitSettings::instance();
+    const QString program = m_diffProgram->currentData().toString();
+    settings->setOwnDiffWindow(program == OwnWindow);
+    // Git's own setting only if it has to change.
+    if (program != OwnWindow && program != (DiffViewer::userTool().isEmpty() ? Automatic : DiffViewer::userTool())) {
+        const QString error = DiffViewer::setUserTool(program == Automatic ? QString() : program);
+        if (!error.isEmpty()) {
+            QMessageBox::warning(this, i18nc("@title:window", "Git"), i18nc("@info", "The diff program could not be saved in the Git settings:\n%1", error));
+        }
+    }
+    settings->setDoubleClick(GitSettings::DoubleClick(m_doubleClick->currentData().toInt()));
+    settings->setCommitOnlyChosen(m_commitFiles->currentData().toBool());
+    settings->setCommitShowsNew(m_commitShowsNew->isChecked());
+    settings->setSummaryLength(m_summaryLength->value());
+}
+
+void GitSettingsPage::restoreDefaults()
+{
+    choose(m_diffProgram, Automatic);
+    choose(m_doubleClick, int(GitSettings::DoubleClick::Compare));
+    choose(m_commitFiles, false);
+    m_commitShowsNew->setChecked(true);
+    m_summaryLength->setValue(GitSettings::DefaultSummaryLength);
+}
+
+GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)
+    : Orcinus::SettingsPage(parent)
+    , m_commitsShown(new QCheckBox(i18nc("@option:check", "Show the last commits"), this))
+    , m_commitCount(new QSpinBox(this))
+    , m_commitsShownBefore(GitSettings::instance()->commitsShown())
+{
+    auto *layout = new QFormLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    m_commitsShown->setObjectName(QStringLiteral("gitCommitsShown"));
+    m_commitsShown->setChecked(m_commitsShownBefore);
+    layout->addRow(m_commitsShown);
+    m_commitCount->setObjectName(QStringLiteral("gitCommitCount"));
+    m_commitCount->setRange(1, 500);
+    m_commitCount->setValue(GitSettings::instance()->commitCount());
+    layout->addRow(i18nc("@label:spinbox", "Number of commits:"), m_commitCount);
+
+    connect(m_commitsShown, &QCheckBox::toggled, this, &GitPanelSettingsPage::changed);
+    connect(m_commitCount, &QSpinBox::valueChanged, this, &GitPanelSettingsPage::changed);
+    // The button in the panel changes it as well, also while this page is open.
+    connect(GitSettings::instance(), &GitSettings::changed, this, [this]() {
+        const bool shown = GitSettings::instance()->commitsShown();
+        if (shown != m_commitsShownBefore && m_commitsShown->isChecked() == m_commitsShownBefore) {
+            const QSignalBlocker blocker(m_commitsShown);
+            m_commitsShown->setChecked(shown);
+        }
+        m_commitsShownBefore = shown;
+    });
+}
+
+GitPanelSettingsPage::~GitPanelSettingsPage() = default;
+
+void GitPanelSettingsPage::apply()
+{
+    GitSettings::instance()->setCommitsShown(m_commitsShown->isChecked());
+    GitSettings::instance()->setCommitCount(m_commitCount->value());
+}
+
+void GitPanelSettingsPage::restoreDefaults()
+{
+    m_commitsShown->setChecked(true);
+    m_commitCount->setValue(GitSettings::DefaultCommitCount);
+}
+
+#include "moc_gitsettingspages.cpp"
