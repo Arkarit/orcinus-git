@@ -18,6 +18,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
@@ -57,6 +58,8 @@ private Q_SLOTS:
     void testStartCommit();
     void testSections();
     void testWide();
+    void testCollapsedSectionsGiveRoom();
+    void testDragging();
     void testBranches();
     void testSwitchBranch();
     void testSwitchKeepsLocalChanges();
@@ -604,6 +607,96 @@ void GitPanelTest::testWide()
         QTRY_VERIFY(rect(diff).bottom() < rect(message).top());
     }
     toggle->setChecked(false);
+}
+
+void GitPanelTest::testCollapsedSectionsGiveRoom()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.widget()->resize(480, 900);
+    panel.widget()->show();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel).size(), 1);
+    const QStringList names{QStringLiteral("gitDiffToggle"), QStringLiteral("gitCommitToggle"), QStringLiteral("gitCommitsToggle")};
+    QList<QToolButton *> buttons;
+    for (const QString &name : names) {
+        buttons.append(panel.widget()->findChild<QToolButton *>(name));
+    }
+    const auto section = [&buttons](int i) {
+        return buttons.at(i)->parentWidget()->parentWidget();
+    };
+    auto *splitter = qobject_cast<QSplitter *>(section(0)->parentWidget());
+    // Every combination, in an order in which only one of them changes each time.
+    for (const int open : {7, 5, 4, 6, 2, 3, 1, 0, 1, 5, 7, 2}) {
+        for (int i = 0; i < 3; ++i) {
+            buttons.at(i)->setChecked(open & (1 << i));
+        }
+        QTest::qWait(30);
+        int bottom = files(&panel)->geometry().bottom();
+        for (int i = 0; i < 3; ++i) {
+            const QString state = QStringLiteral("open %1, section %2: %3 after %4").arg(open).arg(i).arg(section(i)->y()).arg(bottom);
+            QVERIFY2(section(i)->y() - bottom <= splitter->handleWidth() + 1, qPrintable(state));
+            bottom = section(i)->geometry().bottom();
+        }
+        QVERIFY(splitter->height() - bottom <= splitter->handleWidth() + 1);
+    }
+}
+
+void GitPanelTest::testDragging()
+{
+    for (int i = 0; i < 60; ++i) {
+        m_repo->write(QStringLiteral("many/%1.txt").arg(i), "x\n");
+    }
+    m_repo->write(QStringLiteral("a.txt"), QByteArray("changed line\n").repeated(500));
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.widget()->resize(480, 900);
+    panel.widget()->show();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel).size(), 2);
+    files(&panel)->setCurrentPath(QStringLiteral("a.txt"));
+    auto *diffToggle = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitDiffToggle"));
+    auto *commitToggle = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitToggle"));
+    diffToggle->setChecked(true);
+    QWidget *diffSection = diffToggle->parentWidget()->parentWidget();
+    auto *splitter = qobject_cast<QSplitter *>(diffSection->parentWidget());
+    for (const bool commitOpen : {true, false}) {
+        commitToggle->setChecked(commitOpen);
+        QTest::qWait(300);
+        QSplitterHandle *handle = splitter->handle(1); // above the diff
+        const QPoint grip = handle->rect().center();
+        QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, grip);
+        const int start = handle->y();
+        QElapsedTimer timer;
+        timer.start();
+        int worst = 0;
+        qint64 slowest = 0;
+        for (int step = 1; step <= 60; ++step) {
+            const int target = start - step * 2;
+            QElapsedTimer one;
+            one.start();
+            QTest::mouseMove(handle, QPoint(grip.x(), grip.y() + target - handle->y()));
+            QCoreApplication::processEvents();
+            slowest = qMax(slowest, one.elapsed());
+            worst = qMax(worst, qAbs(handle->y() - target));
+        }
+        const qint64 elapsed = timer.elapsed();
+        QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, grip);
+        const QString result =
+            QStringLiteral("commit open %1: off by up to %2 px, %3 ms for 60 steps, slowest %4 ms").arg(commitOpen).arg(worst).arg(elapsed).arg(slowest);
+        qInfo().noquote() << result;
+        QVERIFY2(worst <= 2, qPrintable(result));
+        // And it stays there.
+        const int end = handle->y();
+        QTest::qWait(300);
+        QCOMPARE(handle->y(), end);
+        QCOMPARE(diffSection->height(), splitter->sizes().at(1));
+    }
+    diffToggle->setChecked(false);
+    commitToggle->setChecked(true);
 }
 
 void GitPanelTest::testBranches()

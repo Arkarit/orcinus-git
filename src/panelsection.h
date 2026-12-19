@@ -7,6 +7,7 @@
 #ifndef ORCINUSGIT_PANELSECTION_H
 #define ORCINUSGIT_PANELSECTION_H
 
+#include <QTimer>
 #include <QWidget>
 
 class QLabel;
@@ -39,19 +40,19 @@ Q_SIGNALS:
     void toggled(bool open);
 
 protected:
-    void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void apply();
+    void save();
     QSplitter *splitter() const;
 
     const QString m_name;
     QToolButton *m_button;
     QLabel *m_note;
-    QString m_noteText;
     QWidget *m_content;
     int m_openHeight = 0;
+    QTimer m_saveTimer;
 };
 
 #endif

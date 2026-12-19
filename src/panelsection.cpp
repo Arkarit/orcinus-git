@@ -11,8 +11,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
-#include <QResizeEvent>
-#include <QSignalBlocker>
+#include <QPainter>
 #include <QSplitter>
 #include <QStyleOptionToolButton>
 #include <QToolButton>
@@ -20,6 +19,22 @@
 
 namespace
 {
+/// Shortens its text when it paints. Setting a shortened text would start a new layout with each
+/// step while a border is dragged.
+class ElidedLabel : public QLabel
+{
+public:
+    using QLabel::QLabel;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QPainter painter(this);
+        painter.setPen(palette().color(foregroundRole()));
+        painter.drawText(rect(), int(alignment()), fontMetrics().elidedText(text(), Qt::ElideMiddle, width()));
+    }
+};
+
 /// The arrow says whether the section is open; the button must not look pressed all the time.
 class HeaderButton : public QToolButton
 {
@@ -42,7 +57,7 @@ PanelSection::PanelSection(const QString &name, const QString &title, QWidget *c
     : QWidget(parent)
     , m_name(name)
     , m_button(new HeaderButton)
-    , m_note(new QLabel)
+    , m_note(new ElidedLabel)
     , m_content(content)
 {
     auto *header = new QWidget;
@@ -79,6 +94,9 @@ PanelSection::PanelSection(const QString &name, const QString &title, QWidget *c
     const KConfigGroup state = stateGroup(QStringLiteral("Panel"));
     m_openHeight = state.readEntry(name + QStringLiteral("Height"), height);
     m_button->setChecked(state.readEntry(name + QStringLiteral("Open"), openByDefault));
+    m_saveTimer.setSingleShot(true);
+    m_saveTimer.setInterval(500);
+    connect(&m_saveTimer, &QTimer::timeout, this, &PanelSection::save);
     apply();
     connect(m_button, &QToolButton::toggled, this, [this](bool open) {
         stateGroup(QStringLiteral("Panel")).writeEntry(m_name + QStringLiteral("Open"), open);
@@ -87,7 +105,12 @@ PanelSection::PanelSection(const QString &name, const QString &title, QWidget *c
     });
 }
 
-PanelSection::~PanelSection() = default;
+PanelSection::~PanelSection()
+{
+    if (m_saveTimer.isActive()) {
+        save();
+    }
+}
 
 bool PanelSection::isOpen() const
 {
@@ -110,9 +133,10 @@ void PanelSection::setOpen(bool open)
 
 void PanelSection::setNote(const QString &note)
 {
-    m_noteText = note;
-    m_note->setToolTip(note);
-    m_note->setText(m_note->fontMetrics().elidedText(note, Qt::ElideMiddle, m_note->width()));
+    if (note != m_note->text()) {
+        m_note->setText(note);
+        m_note->setToolTip(note);
+    }
 }
 
 QSplitter *PanelSection::splitter() const
@@ -121,18 +145,18 @@ QSplitter *PanelSection::splitter() const
     return splitter && splitter->orientation() == Qt::Vertical ? splitter : nullptr;
 }
 
-void PanelSection::resizeEvent(QResizeEvent *event)
-{
-    QWidget::resizeEvent(event);
-    setNote(m_noteText);
-}
-
 void PanelSection::rememberHeight()
 {
     if (isOpen() && splitter() && height() != m_openHeight) {
         m_openHeight = height();
-        stateGroup(QStringLiteral("Panel")).writeEntry(m_name + QStringLiteral("Height"), m_openHeight);
+        m_saveTimer.start(); // not for each step while a border is dragged
     }
+}
+
+void PanelSection::save()
+{
+    m_saveTimer.stop();
+    stateGroup(QStringLiteral("Panel")).writeEntry(m_name + QStringLiteral("Height"), m_openHeight);
 }
 
 void PanelSection::apply()
@@ -148,18 +172,19 @@ void PanelSection::apply()
 void PanelSection::restoreHeight()
 {
     QSplitter *parent = splitter();
-    if (!isOpen() || !parent || m_openHeight <= 0) {
+    const int index = parent ? parent->indexOf(this) : -1;
+    if (index <= 0) {
         return;
     }
-    // At the expense of the first part, the files.
-    const int wanted = m_openHeight;
+    // The splitter does not do this by itself: it would keep the room of a collapsed section empty,
+    // and a border would not move until it has crossed that room.
+    const int wanted = isOpen() ? m_openHeight : maximumHeight();
     QList<int> sizes = parent->sizes();
-    const int index = parent->indexOf(this);
-    if (index > 0) {
-        sizes[0] = qMax(0, sizes.at(0) - (wanted - sizes.at(index)));
-        sizes[index] = wanted;
-        parent->setSizes(sizes);
-    }
+    const int difference = wanted - sizes.at(index);
+    sizes[index] = wanted;
+    // The first part gets the room or gives it: the files.
+    sizes[0] = qMax(0, sizes.at(0) - difference);
+    parent->setSizes(sizes);
 }
 
 #include "moc_panelsection.cpp"

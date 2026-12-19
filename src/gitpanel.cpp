@@ -310,6 +310,14 @@ void GitPanel::updateFiller()
 {
     // Something has to take the height when all sections in the first column are collapsed.
     m_filler->setVisible(m_wide && !m_commitSection->isOpen() && !m_commitsSection->isOpen());
+    // A border can only be dragged if an open section is below it.
+    bool openBelow = false;
+    for (int i = m_parts->count() - 1; i > 0; --i) {
+        const auto *section = qobject_cast<PanelSection *>(m_parts->widget(i));
+        openBelow = openBelow || (section && section->isOpen());
+        m_parts->handle(i)->setEnabled(openBelow);
+        m_parts->handle(i)->setCursor(openBelow ? Qt::SplitVCursor : Qt::ArrowCursor);
+    }
 }
 
 void GitPanel::updateNotes()
