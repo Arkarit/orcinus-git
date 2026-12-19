@@ -1,0 +1,104 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="330" viewBox="0 0 1100 330">
+<rect x="0.5" y="0.5" width="1099" height="329" rx="0" fill="#2a2e32" stroke="#5a6066"/>
+<text x="12" y="21" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Git</text>
+<rect x="8.5" y="34.5" width="226" height="30" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="17" y="53.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">main</text>
+<path d="M216 47.0l4 4l4-4" fill="none" stroke="#fcfcfc" stroke-width="1.4"/>
+<text x="246" y="54" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">↑2 ↓0</text>
+<rect x="294.5" y="34.5" width="28" height="30" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="308.0" y="53.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">⧉</text>
+<rect x="8.5" y="72.5" width="62" height="28" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="39.0" y="90.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Pull</text>
+<rect x="78.5" y="72.5" width="62" height="28" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="109.0" y="90.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Push</text>
+<rect x="148.5" y="72.5" width="62" height="28" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="179.0" y="90.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Sync</text>
+<rect x="8.5" y="108.5" width="313" height="146" rx="3" fill="#1b1e20" stroke="#5a6066"/>
+<text x="16" y="127" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">Make the player jump higher</text>
+<text x="16" y="159" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">The first level needs it. The debug</text>
+<text x="16" y="176" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">output stays here for now.</text>
+<text x="314" y="247" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="11" text-anchor="end" xml:space="preserve">27/72</text>
+<rect x="8.5" y="270.5" width="14" height="14" rx="2" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="30" y="282" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Amend</text>
+<rect x="88.5" y="263.5" width="46" height="28" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="97" y="281.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">↺</text>
+<path d="M116 275.0l4 4l4-4" fill="none" stroke="#fcfcfc" stroke-width="1.4"/>
+<rect x="196.5" y="263.5" width="125" height="28" rx="3" fill="#31363b" stroke="#3daee9"/>
+<text x="249.5" y="281.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Commit</text>
+<path d="M299.5 267v20" stroke="#5a6066"/>
+<path d="M306 275.0l4 4l4-4" fill="none" stroke="#fcfcfc" stroke-width="1.4"/>
+<text x="12" y="314" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">5 of 7 files chosen</text>
+<text x="318" y="314" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">+90 −14</text>
+<rect x="332.5" y="8.5" width="330" height="312" rx="0" fill="#1b1e20" stroke="#5a6066"/>
+<path d="M341 20l4 4l4-4" fill="none" stroke="#fcfcfc" stroke-width="1.4"/>
+<text x="356" y="27" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">Modified Files (5)</text>
+<rect x="342.5" y="38.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M345.5 45.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M366 38h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="50" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">game.ini</text>
+<text x="451.2" y="50" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">config</text>
+<text x="653" y="50" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Modified</text>
+<rect x="342.5" y="60.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M345.5 67.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M366 60h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="72" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">intro.md</text>
+<text x="451.2" y="72" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">docs</text>
+<text x="653" y="72" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Renamed</text>
+<rect x="342.5" y="82.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M345.5 89.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M366 82h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="94" fill="#e8727a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" text-decoration="line-through">old.txt</text>
+<text x="443.8" y="94" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">docs</text>
+<text x="653" y="94" fill="#e8727a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Deleted</text>
+<rect x="342.5" y="104.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M345.5 111.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M366 104h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="116" fill="#d08be6" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">enemy.cpp</text>
+<text x="458.6" y="116" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">src</text>
+<text x="653" y="116" fill="#d08be6" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Added</text>
+<rect x="333.5" y="122.5" width="328" height="22" rx="0" fill="#1f4a63" />
+<rect x="342.5" y="126.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M346 133.5h7" stroke="#fff" stroke-width="2"/>
+<path d="M366 126h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="138" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">player.cpp</text>
+<text x="466.0" y="138" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">src</text>
+<text x="653" y="138" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Modified</text>
+<path d="M341 160l4 4l4-4" fill="none" stroke="#fcfcfc" stroke-width="1.4"/>
+<text x="356" y="167" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">Not Versioned Files (2)</text>
+<rect x="342.5" y="178.5" width="14" height="14" rx="2" fill="#1b1e20" stroke="#a1a9b1"/>
+<path d="M366 178h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="190" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">hero.psd</text>
+<text x="451.2" y="190" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">art</text>
+<text x="653" y="190" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve"></text>
+<rect x="342.5" y="200.5" width="14" height="14" rx="2" fill="#1b1e20" stroke="#a1a9b1"/>
+<path d="M366 200h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="384" y="212" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">notes.txt</text>
+<text x="458.6" y="212" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve"></text>
+<text x="653" y="212" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve"></text>
+<rect x="670.5" y="8.5" width="421" height="312" rx="3" fill="#1b1e20" stroke="#5a6066"/>
+<rect x="670.5" y="8.5" width="421" height="24" rx="3" fill="#2a2e32" stroke="#5a6066"/>
+<text x="680" y="25" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">src/player.cpp</text>
+<text x="1081" y="25" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">1 of 2 changes chosen</text>
+<rect x="671.5" y="34.5" width="419" height="24" rx="0" fill="#26323d" />
+<rect x="680.5" y="39.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M683.5 46.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="704" y="51" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">@@ -12,4 +12,4 @@ void Player::jump()</text>
+<text x="704" y="73" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve"> {</text>
+<rect x="671.5" y="78.5" width="419" height="20" rx="0" fill="#3d1f22" />
+<text x="704" y="93" fill="#f08a91" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">-    const float height = 2.0f;</text>
+<rect x="671.5" y="98.5" width="419" height="20" rx="0" fill="#173526" />
+<text x="704" y="113" fill="#6fdc9a" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">+    const float height = 2.6f;</text>
+<text x="704" y="133" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">     m_velocity.y = speedFor(height);</text>
+<text x="704" y="153" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve"> }</text>
+<rect x="671.5" y="168.5" width="419" height="24" rx="0" fill="#26323d" />
+<rect x="680.5" y="173.5" width="14" height="14" rx="2" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="704" y="185" fill="#a1a9b1" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">@@ -40,2 +40,4 @@ void Player::update(float delta)</text>
+<text x="704" y="207" fill="#a1a9b1" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">     move(delta);</text>
+<text x="704" y="227" fill="#a1a9b1" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve" text-decoration="line-through">+    qDebug() &lt;&lt; "position" &lt;&lt; m_position;</text>
+<text x="704" y="247" fill="#a1a9b1" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve" text-decoration="line-through">+    qDebug() &lt;&lt; "velocity" &lt;&lt; m_velocity;</text>
+<text x="704" y="267" fill="#a1a9b1" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">     animate(delta);</text>
+</svg>

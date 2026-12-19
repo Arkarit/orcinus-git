@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Orcinus contributors
 SPDX-License-Identifier: CC0-1.0
 -->
 
-# 3. The commit dialog
+# 3. Committing
 
 ## TortoiseGit
 
@@ -37,6 +37,28 @@ a special, partial check state. Files on disk are never touched; excluded change
 
 ## Orcinus
 
+**One content, three places** (decided 2026-12-18). Who likes TortoiseGit works with overlays, the context menu and a
+window; who likes a workbench has Git next to the files all the time. Both use the same widgets and the same state:
+
+| Place | Layout |
+|---|---|
+| Window *Commit* | message, list and diff; not modal, one per repository |
+| Panel, docked at a side | list, message below; no room for the diff |
+| Panel, docked at the bottom or detached | message, list and diff side by side, as soon as there is room (about 800 px) |
+
+- **The state belongs to the repository**, not to the place: the message, the check boxes, the chosen changes. What is
+  started in the panel can be finished in the window. Both can be open, they follow each other. The message
+  is also kept when Orcinus is closed.
+- ***Git Commit…*** uses the panel if it is visible: it checks the files and puts the cursor into the message.
+  Otherwise it opens the window.
+- **New changes** that appear while the user works are checked, as at the start; not versioned files are not. A box the
+  user has changed stays as it is.
+- **After a commit** the message is cleared, and a line says what was committed, with the link *Push*. The panel
+  stays, the window closes (except with *Commit and Stay*).
+- *Commit* is only enabled with a message and a file. While a merge is in progress, the panel says so above the list.
+
+### The window
+
 TortoiseGit's layout, with TortoiseHg's diff next to the list.
 
 <picture>
@@ -50,6 +72,25 @@ TortoiseGit's layout, with TortoiseHg's diff next to the list.
 - **Commit and Stay** is our name for *ReCommit*, which says little. *Commit and Push* asks to publish the
   branch if needed.
 - **No progress window.** If hooks take long, the dialog shows it; errors stay in the dialog.
+
+### The panel
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/panel-dark.svg">
+  <img alt="Mockup of the Git panel at the side: branch, files with check boxes, message, Commit" src="mockups/panel-light.svg">
+</picture>
+
+- The message is below the list here: the way goes from top to bottom, and *Commit* is at the same place as in the window.
+- The button with the arrow has the recent messages.
+- In a narrow panel a file opens its diff with a double click. To choose single changes, *Choose Changes…* in the
+  context menu opens the window at this file.
+
+Docked at the bottom, or detached:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/panel-wide-dark.svg">
+  <img alt="Mockup of the wide Git panel: message, files and the diff with check boxes side by side" src="mockups/panel-wide-light.svg">
+</picture>
 
 ### Choosing single changes
 
@@ -76,6 +117,10 @@ Author and author date, bug tracker fields, spell checker snippets, *Message onl
 *Add Signed-off-by* can follow; some projects require it.
 
 ## Open
+
+- Is the order right: message on top in the window (as in TortoiseGit), below the list in the panel? Proposal: yes.
+- Should new changes be checked by themselves while a message is being written? Proposal: yes, with a short note
+  ("2 new changes"), so nothing slips in unseen.
 
 - Should *Commit and Push* become the default after it was used once? Proposal: no. The button always
   commits, because a push cannot be taken back easily.

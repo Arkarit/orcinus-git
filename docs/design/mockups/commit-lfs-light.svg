@@ -120,5 +120,5 @@ SPDX-License-Identifier: GPL-2.0-or-later
 <path d="M958.5 724v20" stroke="#bcbebf"/>
 <path d="M965 732.0l4 4l4-4" fill="none" stroke="#232629" stroke-width="1.4"/>
 <rect x="990.5" y="720.5" width="94" height="28" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
-<text x="1037.0" y="738.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+<text x="1037.0" y="738.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Close</text>
 </svg>

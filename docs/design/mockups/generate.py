@@ -158,45 +158,139 @@ def overview(c):
     return s
 
 
-def panel(c):
-    s = Svg(330, 560, c)
-    s.rect(0, 0, 329, 559, "win", "line", 0)
-    s.text(12, 21, "Git", bold=True)
-    s.combo(8, 34, 226, "main", 30)
-    s.text(246, 54, "↑2 ↓0", bold=True)
-    for i, (name, w) in enumerate((("Commit", 84), ("Pull", 62), ("Push", 62), ("Sync", 62))):
-        s.button(8 + [0, 90, 158, 226][i], 72, w if i else 84, name, default=i == 0)
-    s.rect(0, 108, 329, 272, "view", "line", 0)
-    y = 110
+def compact_list(s, x, y, w, h, selected="src/player.cpp"):
+    """The file list of the panel: check boxes, name, folder, status."""
+    s.rect(x, y, w, h, "view", "line", 0)
+    y += 2
     for name, rows in (("Modified Files (5)", MODIFIED), ("Not Versioned Files (2)", NEW)):
-        s.arrow(13, y + 12)
-        s.text(24, y + 17, name, bold=True, size=12)
+        s.arrow(x + 13, y + 12)
+        s.text(x + 24, y + 17, name, bold=True, size=12)
         y += 24
         for path, ext, status, plus, minus, color, state, time in rows:
             folder, _, name_only = path.rpartition("/")
-            if path == "src/player.cpp":
-                s.rect(1, y, 327, 22, "sel", None, 0)
-            s.icon(24, y + 4)
-            s.text(44, y + 16, name_only, color, strike=status == "Deleted")
-            s.text(52 + len(name_only) * 7.4, y + 16, folder, "dim", size=12)
-            s.text(320, y + 16, {"Unknown": ""}.get(status, status), color, anchor="end", size=12)
+            if path == selected:
+                s.rect(x + 1, y, w - 2, 22, "sel", None, 0)
+            s.check(x + 10, y + 4, state)
+            s.icon(x + 32, y + 4)
+            s.text(x + 52, y + 16, name_only, color, strike=status == "Deleted")
+            s.text(x + 60 + len(name_only) * 7.4, y + 16, folder, "dim", size=12)
+            s.text(x + w - 9, y + 16, {"Unknown": ""}.get(status, status), color, anchor="end", size=12)
             y += 22
         y += 6
-    s.text(12, 402, "Open the overview…", "modified")
-    s.text(318, 402, "+90 −14", "dim", anchor="end", size=12)
-    s.rect(0, 414, 329, 145, "view", "line", 0)
-    for i, (message, who, refs) in enumerate((("Balance the first boss", "10 min", "main"), ("Add the enemy spawner", "2 h", ""),
-                                              ("Fix the jump height", "yesterday", "origin/main"), ("New title screen", "yesterday", ""),
-                                              ("Update the license", "3 days", ""))):
-        y = 434 + i * 25
-        x = 12
-        if refs:
-            w = len(refs) * 7 + 12
-            s.rect(x, y - 13, w, 18, "minusbg" if refs == "main" else "warn", "minus" if refs == "main" else "warnline")
-            s.text(x + 6, y, refs, size=11, bold=refs == "main")
-            x += w + 6
-        s.text(x, y, message, bold=refs == "main", size=12.5)
-        s.text(320, y, who, "dim", anchor="end", size=12)
+
+
+def diff(s, x, y, w, h, hint=True):
+    """The changes of src/player.cpp with a check box each; the second one is not chosen."""
+    s.rect(x, y, w, h)
+    s.rect(x, y, w, 24, "win")
+    s.text(x + 10, y + 17, "src/player.cpp", bold=True, size=12)
+    s.text(x + w - 10, y + 17, "1 of 2 changes chosen", "dim", anchor="end", size=12)
+    bottom = y + h
+    y += 26
+    hunks = ((2, "@@ -12,4 +12,4 @@ void Player::jump()", [(" ", "{"), ("-", "    const float height = 2.0f;"), ("+", "    const float height = 2.6f;"),
+                                                              (" ", "    m_velocity.y = speedFor(height);"), (" ", "}")]),
+             (0, "@@ -40,2 +40,4 @@ void Player::update(float delta)", [(" ", "    move(delta);"), ("+", "    qDebug() << \"position\" << m_position;"),
+                                                                       ("+", "    qDebug() << \"velocity\" << m_velocity;"), (" ", "    animate(delta);")]))
+    for state, title, lines in hunks:
+        if y + 24 > bottom:
+            return
+        s.rect(x + 1, y, w - 2, 24, "hunk", None, 0)
+        s.check(x + 10, y + 5, state)
+        s.text(x + 34, y + 17, title, "text" if state else "dim", mono=True, size=12)
+        y += 24
+        for kind, line in lines:
+            if y + 20 > bottom:
+                return
+            if kind != " " and state:
+                s.rect(x + 1, y, w - 2, 20, "plusbg" if kind == "+" else "minusbg", None, 0)
+            color = "dim" if not state else {"+": "plus", "-": "minus"}.get(kind, "text")
+            s.text(x + 34, y + 15, kind + line, color, mono=True, size=12, strike=kind != " " and not state)
+            y += 20
+        y += 10
+    if hint:
+        s.text(x + 14, y + 14, "Unchecked changes stay in your file for a later commit.", "dim", size=12)
+
+
+def panel_header(s, x, w):
+    """Branch, commits to push and to pull, and the buttons. Commit is below the message."""
+    s.combo(x + 8, 34, w - 104, "main", 30)
+    s.text(x + w - 84, 54, "↑2 ↓0", bold=True)
+    s.button(x + w - 36, 34, 28, "⧉", h=30)
+    for i, name in enumerate(("Pull", "Push", "Sync")):
+        s.button(x + 8 + i * 70, 72, 62, name)
+
+
+def panel(c):
+    """Docked at a side."""
+    s = Svg(330, 590, c)
+    s.rect(0, 0, 329, 589, "win", "line", 0)
+    s.text(12, 21, "Git", bold=True)
+    panel_header(s, 0, 330)
+    compact_list(s, 0, 108, 329, 256)
+    s.text(12, 383, "5 of 7 files chosen", "dim", size=12)
+    s.text(318, 383, "+90 −14", "dim", anchor="end", size=12)
+    s.rect(8, 394, 313, 108)
+    s.text(16, 413, "Make the player jump higher", mono=True, size=12)
+    s.text(16, 445, "The first level needs it. The debug", mono=True, size=12)
+    s.text(16, 462, "output stays here for now.", mono=True, size=12)
+    s.text(314, 495, "27/72", "dim", anchor="end", size=11)
+    s.check(8, 518, 0)
+    s.text(30, 530, "Amend")
+    s.combo(88, 511, 46, "↺")
+    s.button(196, 511, 125, "Commit", menu=True, default=True)
+    s.hline(0, 552, 329)
+    s.parts.append(f'<path d="M14 563l4 4l-4 4" fill="none" stroke="{s.color("text")}" stroke-width="1.4"/>')
+    s.text(28, 571, "Last Commits")
+    return s
+
+
+def panel_wide(c):
+    """Docked at the bottom, or detached: wide enough for the diff."""
+    s = Svg(1100, 330, c)
+    s.rect(0, 0, 1099, 329, "win", "line", 0)
+    s.text(12, 21, "Git", bold=True)
+    panel_header(s, 0, 330)
+    s.rect(8, 108, 313, 146)
+    s.text(16, 127, "Make the player jump higher", mono=True, size=12)
+    s.text(16, 159, "The first level needs it. The debug", mono=True, size=12)
+    s.text(16, 176, "output stays here for now.", mono=True, size=12)
+    s.text(314, 247, "27/72", "dim", anchor="end", size=11)
+    s.check(8, 270, 0)
+    s.text(30, 282, "Amend")
+    s.combo(88, 263, 46, "↺")
+    s.button(196, 263, 125, "Commit", menu=True, default=True)
+    s.text(12, 314, "5 of 7 files chosen", "dim", size=12)
+    s.text(318, 314, "+90 −14", "dim", anchor="end", size=12)
+    compact_list(s, 332, 8, 330, 312)
+    diff(s, 670, 8, 421, 312, hint=False)
+    return s
+
+
+def workbench(c):
+    """The panel in its place: Git, files, AI."""
+    s = Svg(1240, 640, c)
+    s.window("mygame – Orcinus")
+    inner = panel(c)
+    s.parts.append(f'<g transform="translate(0,38)">{"".join(inner.parts)}</g>')
+    s.rect(336, 38, 560, 589, "view", "line", 0)
+    s.text(348, 59, "mygame  ›  src", bold=True)
+    s.hline(336, 68, 560)
+    for i, (name, kind, color) in enumerate((("assets", "folder", None), ("levels", "folder", "warnline"), ("enemy.cpp", "file", "added"), ("enemy.h", "file", None),
+                                             ("main.cpp", "file", None), ("player.cpp", "file", "warnline"), ("player.h", "file", None))):
+        y = 78 + i * 26
+        if name == "player.cpp":
+            s.rect(337, y - 4, 558, 25, "sel", None, 0)
+        s.icon(350, y, kind)
+        if color:
+            s.parts.append(f'<circle cx="362" cy="{y + 12}" r="4.5" fill="{s.color(color)}"/>')
+        s.text(374, y + 12, name)
+    s.rect(902, 38, 337, 589, "win", "line", 0)
+    s.text(914, 59, "AI Assistant", bold=True)
+    s.rect(912, 72, 317, 466)
+    s.text(924, 98, "The jump height is now 2.6. I left two", size=12)
+    s.text(924, 115, "debug lines in update() for you to check.", size=12)
+    s.rect(912, 548, 317, 64)
+    s.text(924, 570, "Message…", "dim")
     return s
 
 
@@ -245,32 +339,12 @@ def commit_dialog(c, lfs=False):
         s.rect(570, top + 120, 200, 150, "alt")
         s.text(670, top + 200, "Preview", "dim", anchor="middle")
     else:
-        s.rect(552, top + 24, 532, 24, "win")
-        s.text(562, top + 41, "src/player.cpp", bold=True, size=12)
-        s.text(1074, top + 41, "1 of 2 changes chosen", "dim", anchor="end", size=12)
-        y = top + 50
-        hunks = ((2, "@@ -12,4 +12,4 @@ void Player::jump()", [(" ", "{"), ("-", "    const float height = 2.0f;"), ("+", "    const float height = 2.6f;"),
-                                                                  (" ", "    m_velocity.y = speedFor(height);"), (" ", "}")]),
-                 (0, "@@ -40,2 +40,4 @@ void Player::update(float delta)", [(" ", "    move(delta);"), ("+", "    qDebug() << \"position\" << m_position;"),
-                                                                           ("+", "    qDebug() << \"velocity\" << m_velocity;"), (" ", "    animate(delta);")]))
-        for state, title, lines in hunks:
-            s.rect(553, y, 530, 24, "hunk", None, 0)
-            s.check(562, y + 5, state)
-            s.text(586, y + 17, title, "text" if state else "dim", mono=True, size=12)
-            y += 24
-            for kind, line in lines:
-                if kind != " " and state:
-                    s.rect(553, y, 530, 20, "plusbg" if kind == "+" else "minusbg", None, 0)
-                color = "dim" if not state else {"+": "plus", "-": "minus"}.get(kind, "text")
-                s.text(586, y + 15, kind + line, color, mono=True, size=12, strike=kind != " " and not state)
-                y += 20
-            y += 10
-        s.text(566, y + 14, "Unchecked changes stay in your file for a later commit.", "dim", size=12)
+        diff(s, 552, top + 24, 532, height)
     s.check(16, 696, 2)
     s.text(38, 708, "Show not versioned files")
     s.text(542, 708, "6 files chosen, 7 in total" if lfs else "5 files chosen, 7 in total", "dim", anchor="end", size=12)
     s.button(850, 720, 130, "Commit", menu=True, default=True)
-    s.button(990, 720, 94, "Cancel")
+    s.button(990, 720, 94, "Close")
     if not lfs:
         s.rect(830, 626, 150, 88, "btn")
         for i, name in enumerate(("Commit", "Commit and Stay", "Commit and Push")):
@@ -303,6 +377,8 @@ def lfs_menu(c):
 for variant, palette in (("light", LIGHT), ("dark", DARK)):
     overview(palette).save(f"overview-{variant}.svg")
     panel(palette).save(f"panel-{variant}.svg")
+    panel_wide(palette).save(f"panel-wide-{variant}.svg")
+    workbench(palette).save(f"workbench-{variant}.svg")
     commit_dialog(palette).save(f"commit-{variant}.svg")
     commit_dialog(palette, lfs=True).save(f"commit-lfs-{variant}.svg")
     lfs_menu(palette).save(f"lfs-menu-{variant}.svg")

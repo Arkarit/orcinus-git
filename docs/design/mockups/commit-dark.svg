@@ -91,6 +91,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 <text x="406" y="474" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve"></text>
 <text x="474" y="474" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve"></text>
 <rect x="552.5" y="250.5" width="532" height="434" rx="3" fill="#1b1e20" stroke="#5a6066"/>
+<rect x="552.5" y="250.5" width="532" height="434" rx="3" fill="#1b1e20" stroke="#5a6066"/>
 <rect x="552.5" y="250.5" width="532" height="24" rx="3" fill="#2a2e32" stroke="#5a6066"/>
 <text x="562" y="267" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">src/player.cpp</text>
 <text x="1074" y="267" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">1 of 2 changes chosen</text>
@@ -122,7 +123,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 <path d="M958.5 724v20" stroke="#5a6066"/>
 <path d="M965 732.0l4 4l4-4" fill="none" stroke="#fcfcfc" stroke-width="1.4"/>
 <rect x="990.5" y="720.5" width="94" height="28" rx="3" fill="#31363b" stroke="#5a6066"/>
-<text x="1037.0" y="738.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+<text x="1037.0" y="738.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Close</text>
 <rect x="830.5" y="626.5" width="150" height="88" rx="3" fill="#31363b" stroke="#5a6066"/>
 <text x="846" y="648" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Commit</text>
 <text x="846" y="675" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Commit and Stay</text>

@@ -17,7 +17,7 @@ Each document says how TortoiseGit does it, how we do it, and what is open.
 
 1. [The file list](01-file-list.md): the one list that all the others use
 2. [The overview](02-overview.md): the panel and the *Working Tree* window
-3. [The commit dialog](03-commit.md), with choosing single changes of a file
+3. [Committing](03-commit.md): the window and the panel, with choosing single changes of a file
 4. [Git LFS](04-lfs.md): required for game projects
 5. [Add, ignore, revert, delete](05-file-actions.md)
 6. [Fetch, pull, push, sync](06-sync.md)
@@ -30,7 +30,7 @@ style and colors. `mockups/generate.py` draws them.
 
 ## Principles
 
-- **No staging area.** The user chooses what to commit in the commit dialog.
+- **No staging area.** The user chooses what to commit with check boxes.
 - **Nothing gets lost silently.** What can destroy work asks first, or moves files to the trash.
 - **Say what happens, not how git calls it.** Git's own output is there when something fails.
 - **One list, one menu.** A file looks the same and offers the same actions everywhere.
@@ -38,7 +38,8 @@ style and colors. `mockups/generate.py` draws them.
 
 ## Where we differ from TortoiseGit
 
-- **The diff is always visible in the commit dialog**, not behind *View Patch*: that is where single
+- **Committing also works in the panel**, with the same state as the window.
+- **The diff is always visible in the commit window**, not behind *View Patch*: that is where single
   changes are chosen. TortoiseGit has only *Restore after commit* and an experimental staging mode
   for this; the model here is TortoiseHg.
 - **The overlays are those of Orcinus** (orange for changed files), not the red exclamation mark. They
@@ -56,7 +57,7 @@ would disturb it.
 ## Order of the work
 
 1. The file list, then the panel and the *Working Tree* window with it
-2. The commit dialog: new layout, then the LFS safeguards, then single changes
+2. Committing: one content for the window and the panel, then the LFS safeguards, then single changes
 3. Revert and delete
 4. LFS: tracking and locks
 5. Sync, branches and merge, log
