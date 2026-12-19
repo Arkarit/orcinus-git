@@ -35,7 +35,7 @@ for every Orcinus version.
 - *Check for Modifications…* (*Git* menu, context menu, panel): the same files in a window of their own,
   with more columns, a filter, and optionally the ignored files.
 
-- Settings: *Configure Orcinus → Plugins → Git → Configure…* (diff program, double click, commit dialog)
+- Settings: *Configure Orcinus → Plugins → Git* (diff program, double click, commit dialog)
   and *Configure Orcinus → Panels → Git* (the list of the last commits).
 
 Not included yet: resolving conflicts, continuing a rebase, stashes, tags.

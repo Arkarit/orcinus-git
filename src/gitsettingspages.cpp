@@ -40,6 +40,8 @@ GitSettingsPage::GitSettingsPage(QWidget *parent)
 {
     const GitSettings *settings = GitSettings::instance();
     auto *layout = new QFormLayout(this);
+    layout->setRowWrapPolicy(QFormLayout::WrapLongRows); // the settings dialog may be narrow
+    layout->setContentsMargins(0, 0, 0, 0);
 
     m_diffProgram->setObjectName(QStringLiteral("gitDiffProgram"));
     fillDiffPrograms();
@@ -132,6 +134,7 @@ GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)
     , m_commitsShownBefore(GitSettings::instance()->commitsShown())
 {
     auto *layout = new QFormLayout(this);
+    layout->setRowWrapPolicy(QFormLayout::WrapLongRows); // the settings dialog may be narrow
     layout->setContentsMargins(0, 0, 0, 0);
     m_commitsShown->setObjectName(QStringLiteral("gitCommitsShown"));
     m_commitsShown->setChecked(m_commitsShownBefore);

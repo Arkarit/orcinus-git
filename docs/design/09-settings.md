@@ -8,8 +8,7 @@ SPDX-License-Identifier: CC0-1.0
 **Reminder (user, 2026-12-18): all of this has to be configurable.** This page collects what the sections
 need, so nothing is forgotten.
 
-**Where (decided 2026-12-19):** settings of the plugin are in *Configure Orcinus → Plugins → Git →
-Configure…*, those that only concern the panel in *Configure Orcinus → Panels → Git*. "Settings page" below
+**Where (decided 2026-12-19):** settings of the plugin are in *Configure Orcinus → Plugins → Git*, those that only concern the panel in *Configure Orcinus → Panels → Git*. "Settings page" below
 means it is there; "fixed" that it is still missing.
 
 Where git has a setting of its own, we use that one instead of a second one, and the page edits it.
