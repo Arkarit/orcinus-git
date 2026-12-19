@@ -465,13 +465,18 @@ QString CommitDraft::lfsProblem() const
 
 QString CommitDraft::lfsHint() const
 {
-    if (m_data.lfs.hook != GitRepository::LfsHook::Foreign) {
-        return QString(); // a missing one is installed by Git LFS itself with the first file
-    }
     const bool any = std::any_of(m_data.lfs.paths.cbegin(), m_data.lfs.paths.cend(), [this](const QString &path) {
         return checkState(path) != Qt::Unchecked;
     });
-    return any ? GitRepository(m_root).foreignHookText() : QString();
+    if (!any) {
+        return QString();
+    }
+    const QString attributes = QStringLiteral(".gitattributes");
+    if (entry(attributes) && checkState(attributes) == Qt::Unchecked) {
+        return i18nc("@info", "The rules for Git LFS in .gitattributes have changed, but are not part of this commit. Check this file as well.");
+    }
+    // A missing one is installed by Git LFS itself with the first file.
+    return m_data.lfs.hook == GitRepository::LfsHook::Foreign ? GitRepository(m_root).foreignHookText() : QString();
 }
 
 QStringList CommitDraft::largeFiles() const
@@ -529,7 +534,7 @@ void CommitDraft::storeLargeFileInLfs()
     if (path.isEmpty() || !canStoreInLfs()) {
         return;
     }
-    const QString error = GitRepository(m_root).storeInLfs(path);
+    const QString error = GitRepository(m_root).storeInLfs(path); // adds a new .gitattributes
     readNow();
     // Without the rule in the same commit the file would be a riddle for everybody else.
     setCheckState(QStringLiteral(".gitattributes"), Qt::Checked);

@@ -8,6 +8,7 @@
 
 #include "diffviewer.h"
 #include "gitsettings.h"
+#include "lfsactions.h"
 #include "newfileactions.h"
 #include "state.h"
 
@@ -147,6 +148,7 @@ GitFileList::GitFileList(Form form, const QString &name, QWidget *parent)
     , m_name(name)
     , m_model(new GitFileModel(this))
     , m_proxy(new SortModel(this))
+    , m_lfsActions(new LfsActions(this))
     , m_newFileActions(new NewFileActions(this))
 {
     setObjectName(name);
@@ -596,6 +598,13 @@ void GitFileList::fillContextMenu(QMenu *menu)
     }
     if (versioned.isEmpty() && !ignored) {
         menu->addActions(m_newFileActions->actionsFor(m_root, newFiles));
+    }
+    if (!ignored) {
+        QStringList versionedFiles;
+        for (const GitStatus::Entry &entry : std::as_const(versioned)) {
+            versionedFiles.append(entry.path);
+        }
+        menu->addActions(m_lfsActions->actionsFor(m_root, newFiles, versionedFiles));
     }
     menu->addSeparator();
     if (single && QFileInfo::exists(fullPath(first))) {

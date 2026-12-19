@@ -170,8 +170,11 @@ public:
     /// Configures Git LFS and its hooks for this repository. @return As add().
     QString setUpLfs() const;
     /// Adds a rule to .gitattributes: for all files of the type of @p path, or just for it if it has none.
-    /// Files that git knows already count as changed then. @return As add().
+    /// Files that git knows already count as changed then. A new .gitattributes is added, so it belongs
+    /// to the next commit. @return As add().
     QString storeInLfs(const QString &path) const;
+    /// @return How many files of the type of @p path git knows already.
+    int versionedFilesOfType(const QString &path) const;
     /// @return A pattern for all files of the type of @p path, e.g. "*.log"; empty if it has none.
     static QString typePattern(const QString &path);
     /// @return Whether add() fails for these until setUpLfs() was called.

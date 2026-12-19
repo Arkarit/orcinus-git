@@ -10,6 +10,7 @@
 #include "gitpanel.h"
 #include "gitpush.h"
 #include "gitsettings.h"
+#include "lfsactions.h"
 #include "newfileactions.h"
 #include "testrepository.h"
 
@@ -56,6 +57,8 @@ private Q_SLOTS:
     void testLargeFile();
     void testLargeFileWithoutType();
     void testLargeFileLimit();
+    void testStoreTypeMenu();
+    void testRulesNotCommitted();
     void testProgress();
     void testMissingFiles();
     void testRealGitLfs();
@@ -564,6 +567,69 @@ void GitLfsTest::testLargeFileLimit()
     GitSettings::instance()->setLargeFileSize(0);
     QCOMPARE(dialog.draft()->largeFile(), QString());
     GitSettings::instance()->setLargeFileSize(GitSettings::DefaultLargeFileSize);
+}
+
+void GitLfsTest::testStoreTypeMenu()
+{
+    const QByteArray binary("\0\1\2", 3);
+    m_repo->git("rm -q .gitattributes");
+    m_repo->commitAll("no-rules");
+    for (const char *name : {"new.bin", "dir/new2.bin", "new.dat", "new.txt", "noextension"}) {
+        m_repo->write(QLatin1String(name), QByteArray(name).endsWith("txt") ? QByteArray("text") : binary);
+    }
+    m_repo->write(QStringLiteral("old.bin"), binary);
+    m_repo->git("add old.bin");
+    m_repo->git("commit -q -m old");
+    LfsActions actions;
+    const auto texts = [&](const QStringList &newFiles, const QStringList &versioned = {}) {
+        QStringList result;
+        const QList<QAction *> offered = actions.actionsFor(m_repo->root(), newFiles, versioned);
+        for (const QAction *action : offered) {
+            result.append(action->text());
+        }
+        return result;
+    };
+    const QStringList bin{QStringLiteral("Store All *.bin in Git LFS")};
+    QCOMPARE(texts({QStringLiteral("new.txt")}), QStringList());
+    QCOMPARE(texts({QStringLiteral("noextension")}), QStringList());
+    QCOMPARE(texts({QStringLiteral("dir/")}), QStringList());
+    QCOMPARE(texts({QStringLiteral("new.bin"), QStringLiteral("new.dat")}), QStringList());
+    QCOMPARE(texts({}, {QStringLiteral("old.bin")}), QStringList()); // this repository does not use Git LFS
+    QCOMPARE(texts({QStringLiteral("new.bin"), QStringLiteral("dir/new2.bin")}), bin);
+
+    // Asks, because of the versioned file.
+    QString question;
+    QTimer::singleShot(0, this, [&question]() {
+        auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        question = box->text();
+        box->defaultButton()->click();
+    });
+    actions.actionsFor(m_repo->root(), {QStringLiteral("new.bin")}, {}).constFirst()->trigger();
+    QVERIFY2(question.startsWith(QLatin1String("1 file *.bin")), qPrintable(question));
+    QCOMPARE(texts({QStringLiteral("new.bin")}), QStringList()); // has a rule now
+    QVERIFY(m_repo->status().contains(QLatin1String("A  .gitattributes\n")));
+
+    // Both the rule and the versioned file belong to the next commit.
+    CommitDialog dialog(m_repo->root());
+    QCOMPARE(dialog.draft()->checkedPaths(), QStringList({QStringLiteral(".gitattributes"), QStringLiteral("old.bin")}));
+    QCOMPARE(commit(&dialog), QString());
+    QVERIFY(isPointer("HEAD:old.bin"));
+    m_repo->write(QStringLiteral("old.dat"), binary);
+    m_repo->git("add old.dat");
+    QCOMPARE(texts({}, {QStringLiteral("old.dat")}), QStringList{QStringLiteral("Store All *.dat in Git LFS")}); // it does now
+}
+
+void GitLfsTest::testRulesNotCommitted()
+{
+    setUp();
+    m_repo->write(QStringLiteral(".gitattributes"), "*.psd filter=lfs\n*.x filter=lfs\n");
+    m_repo->write(m_name, m_picture);
+    CommitDialog dialog(m_repo->root(), nullptr, {m_name});
+    auto *bar = dialog.findChild<KMessageWidget *>(QStringLiteral("gitCommitLfs"));
+    QVERIFY(!bar->isHidden());
+    QVERIFY(bar->text().contains(QLatin1String(".gitattributes")));
+    dialog.draft()->setCheckState(QStringLiteral(".gitattributes"), Qt::Checked);
+    QVERIFY(bar->isHidden());
 }
 
 void GitLfsTest::testProgress()

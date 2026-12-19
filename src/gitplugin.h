@@ -14,6 +14,7 @@
 #include <QMutex>
 #include <QPointer>
 
+class LfsActions;
 class NewFileActions;
 class QAction;
 
@@ -54,6 +55,7 @@ private:
     QPointer<QAction> m_commitAction;
     QPointer<QAction> m_overviewAction;
     NewFileActions *m_newFileActions = nullptr;
+    LfsActions *m_lfsActions = nullptr;
 };
 
 #endif

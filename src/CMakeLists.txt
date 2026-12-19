@@ -22,6 +22,7 @@ add_library(orcinusgitcore STATIC
     gitpush.cpp
     panelsection.cpp
     newfileactions.cpp
+    lfsactions.cpp
     gitfilemodel.cpp
     gitfilelist.cpp
     diffviewer.cpp

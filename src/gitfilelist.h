@@ -12,6 +12,7 @@
 #include <QFutureWatcher>
 #include <QTreeView>
 
+class LfsActions;
 class NewFileActions;
 class QMenu;
 class QSortFilterProxyModel;
@@ -103,6 +104,7 @@ private:
     const QString m_name;
     GitFileModel *m_model = nullptr;
     QSortFilterProxyModel *m_proxy = nullptr;
+    LfsActions *m_lfsActions;
     NewFileActions *m_newFileActions = nullptr;
     QString m_root;
     QSet<int> m_collapsed; ///< groups the user closed

@@ -9,6 +9,7 @@
 #include "gitoperations.h"
 #include "gitrepository.h"
 #include "gitwindowextension.h"
+#include "lfsactions.h"
 #include "newfileactions.h"
 #include "workingtreewindow.h"
 
@@ -28,6 +29,7 @@ GitPlugin::GitPlugin(QObject *parent)
     m_overviewAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@action:inmenu", "Git Check for Modifications…"), this);
     connect(m_overviewAction, &QAction::triggered, this, &GitPlugin::checkForModifications);
     m_newFileActions = new NewFileActions(this);
+    m_lfsActions = new LfsActions(this);
     connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, &GitPlugin::repositoryChanged);
 }
 
@@ -87,6 +89,7 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
 {
     QMutexLocker locker(&m_mutex);
     QStringList newFiles;
+    QStringList versionedFiles;
     m_chosen.clear();
     bool rootChosen = false;
     for (const KFileItem &item : items) {
@@ -95,6 +98,8 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
         m_chosen.append(item.isDir() ? path + QLatin1Char('/') : path);
         if (!path.isEmpty() && m_status.versionOf(path, item.isDir()) == UnversionedVersion) {
             newFiles.append(item.isDir() ? path + QLatin1Char('/') : path);
+        } else if (!path.isEmpty() && !item.isDir() && m_status.versionOf(path, false) != IgnoredVersion) {
+            versionedFiles.append(path);
         }
     }
     if (rootChosen) {
@@ -102,7 +107,8 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
     }
     m_overviewAction->setEnabled(!m_root.isEmpty());
     m_commitAction->setEnabled(!m_root.isEmpty() && !GitOperations::instance()->isRunning(m_root));
-    return QList<QAction *>{m_commitAction, m_overviewAction} + m_newFileActions->actionsFor(m_root, newFiles);
+    return QList<QAction *>{m_commitAction, m_overviewAction} + m_newFileActions->actionsFor(m_root, newFiles)
+        + m_lfsActions->actionsFor(m_root, newFiles, versionedFiles);
 }
 
 QList<QAction *> GitPlugin::outOfVersionControlActions(const KFileItemList &items) const

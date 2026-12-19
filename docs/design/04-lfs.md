@@ -77,8 +77,10 @@ We take over the locks and add what protects the user.
   <img alt="Mockup of the context menus for Git LFS" src="mockups/lfs-menu-light.svg">
 </picture>
 
-- *Store All \*.psd in Git LFS* for files that are not versioned yet: sets LFS up if needed, then
-  `git lfs track`. The change of `.gitattributes` shows up as a change to commit.
+- *Store All \*.psd in Git LFS* for binary files without a rule: sets LFS up if needed, then
+  `git lfs track`. The change of `.gitattributes` shows up as a change to commit; a new one is added. For versioned files the
+  entry is only there if the repository uses LFS already.
+- If `.gitattributes` has changed, but is left out of a commit with LFS files, there is a note.
 - For a file that is versioned already, the rule holds only from the next change on; the history keeps its
   size. The dialog says so. Rewriting the history (`git lfs migrate`) stays on the command line.
 

@@ -674,7 +674,27 @@ QString GitRepository::storeInLfs(const QString &path) const
         arguments << pattern;
     }
     const Result result = run(arguments);
-    return result.ok ? error : result.error.isEmpty() ? QString::fromUtf8(result.output) : result.error;
+    if (!result.ok) {
+        return result.error.isEmpty() ? QString::fromUtf8(result.output) : result.error;
+    }
+    const QString attributes = QStringLiteral(".gitattributes");
+    if (!run({QStringLiteral("ls-files"), QStringLiteral("--error-unmatch"), QStringLiteral("--"), literal(attributes)}).ok) {
+        const QString addError = add({attributes});
+        if (!addError.isEmpty()) {
+            return addError;
+        }
+    }
+    return error;
+}
+
+int GitRepository::versionedFilesOfType(const QString &path) const
+{
+    const QString pattern = typePattern(path);
+    if (pattern.isEmpty()) {
+        return 0;
+    }
+    const Result result = run({QStringLiteral("ls-files"), QStringLiteral("-z"), QStringLiteral("--"), pattern});
+    return int(result.output.count('\0'));
 }
 
 bool GitRepository::lfsBlocksAdding(const QStringList &paths) const
