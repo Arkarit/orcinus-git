@@ -112,15 +112,19 @@ DESTDIR="${stage_dir}" cmake --install "${build_dir}" > /dev/null
 collisions=0
 while IFS= read -r file; do
     file="${file#.}"
-    if dpkg -S "${file}" > /dev/null 2>&1; then
-        echo "Collision: ${file} belongs to package $(dpkg -S "${file}" 2>/dev/null | cut -d: -f1)" >&2
-        collisions=1
-    elif [[ -e "${file}" || -L "${file}" ]] && ! grep -qxF "${file}" <<< "${previous_files}" \
+    if [[ -e "${file}" || -L "${file}" ]] && ! grep -qxF "${file}" <<< "${previous_files}" \
         && [[ "${file,,}" != *orcinus* ]]; then
         echo "Collision: ${file} already exists and was not installed by orcinus-git" >&2
         collisions=1
     fi
 done < <(cd "${stage_dir}" && find . ! -type d)
+# All files in one call, each one takes a moment. dpkg prints only those that belong to a package.
+owned="$(cd "${stage_dir}" && find . ! -type d -printf '/%P\0' | xargs -0 -r dpkg -S 2> /dev/null || true)"
+if [[ -n "${owned}" ]]; then
+    echo "Collision: these files belong to packages (package: file):" >&2
+    echo "${owned}" >&2
+    collisions=1
+fi
 
 # No absolute RUNPATH into a development prefix.
 while IFS= read -r file; do
