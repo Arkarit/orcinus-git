@@ -95,6 +95,8 @@ public:
     QLabel *const length; ///< of the first line
     QCheckBox *const amend;
     QToolButton *const recent;
+    /// Prepares a request to Orcinus' AI assistant; only there if the window has one.
+    QToolButton *const suggest;
     QToolButton *const commit;
     QLabel *const problem;
     KMessageWidget *const lfs; ///< files that should go to Git LFS, but cannot or do not, or will not be pushed
@@ -113,6 +115,7 @@ private:
     void update();
     void updateMessage();
     void fillRecentMenu();
+    void askForMessage();
 
     QPointer<CommitDraft> m_draft;
     QPointer<QWidget> m_mainWindow;

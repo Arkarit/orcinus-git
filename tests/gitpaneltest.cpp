@@ -55,6 +55,7 @@ private Q_SLOTS:
     void testIgnore();
     void testIgnoreFolder();
     void testCommit();
+    void testSuggestMessage();
     void testStartCommit();
     void testSections();
     void testWide();
@@ -453,6 +454,34 @@ void GitPanelTest::testCommit()
     QCOMPARE(m_repo->git("log -1 --format=%s"), QStringLiteral("From the panel"));
     QCOMPARE(message->toPlainText(), QString());
     QVERIFY(!panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitDone"))->isHidden());
+}
+
+void GitPanelTest::testSuggestMessage()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    // Without an AI panel in the window: no button.
+    {
+        FakeContext context;
+        GitPanel panel(&context, {});
+        QVERIFY(!panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitSuggest"))->isVisibleTo(panel.widget()));
+    }
+    QWidget window;
+    FakeContext context;
+    context.mainWindow = &window;
+    GitWindowExtension extension(&context);
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QVERIFY(updated.wait());
+    auto *suggest = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitSuggest"));
+    QVERIFY(suggest->isVisibleTo(panel.widget()));
+    QTRY_VERIFY(suggest->isEnabled());
+    suggest->click();
+    QCOMPARE(context.aiPrompts.size(), 1);
+    QVERIFY2(context.aiPrompts.constFirst().contains(m_repo->root()), qPrintable(context.aiPrompts.constFirst()));
+    QVERIFY(context.aiPrompts.constFirst().contains(QLatin1String("a.txt")));
+    QVERIFY(context.aiPrompts.constFirst().contains(QLatin1String("Do not commit")));
 }
 
 void GitPanelTest::testStartCommit()

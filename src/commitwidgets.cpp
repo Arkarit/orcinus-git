@@ -6,10 +6,14 @@
 
 #include "commitwidgets.h"
 
+#include "gitwindowextension.h"
+
 #include "commitdraft.h"
 #include "diffhighlighter.h"
 #include "gitpush.h"
 #include "gitsettings.h"
+
+#include <Orcinus/WindowContext>
 
 #include <KLocalizedString>
 #include <KMessageWidget>
@@ -189,6 +193,7 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
     , length(new QLabel(parent))
     , amend(new QCheckBox(parent))
     , recent(new QToolButton(parent))
+    , suggest(new QToolButton(parent))
     , commit(new QToolButton(parent))
     , problem(new QLabel(parent))
     , lfs(new KMessageWidget(parent))
@@ -265,6 +270,12 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
         }
     });
 
+    suggest->setObjectName(QStringLiteral("gitCommitSuggest"));
+    suggest->setIcon(QIcon::fromTheme(QStringLiteral("dialog-messages")));
+    suggest->setText(i18nc("@action:button", "Suggest Message"));
+    suggest->setToolTip(i18nc("@info:tooltip", "Asks the AI assistant for a message: the request is put into its input field, and you send it."));
+    suggest->setVisible(false);
+    connect(suggest, &QToolButton::clicked, this, &CommitControls::askForMessage);
     recent->setObjectName(QStringLiteral("gitCommitRecent"));
     recent->setIcon(QIcon::fromTheme(QStringLiteral("view-history")));
     recent->setToolTip(i18nc("@info:tooltip", "Recent messages"));
@@ -304,6 +315,31 @@ CommitControls::~CommitControls() = default;
 void CommitControls::setMainWindow(QWidget *window)
 {
     m_mainWindow = window;
+    const Orcinus::WindowContext *context = window ? GitWindowExtension::contextOf(window) : nullptr;
+    suggest->setVisible(context && context->isAiAvailable());
+}
+
+void CommitControls::askForMessage()
+{
+    Orcinus::WindowContext *context = m_mainWindow ? GitWindowExtension::contextOf(m_mainWindow) : nullptr;
+    if (!context || !m_draft) {
+        return;
+    }
+    const QStringList paths = m_draft->checkedPaths();
+    QString files;
+    if (paths.isEmpty()) {
+        files = i18nc("@info part of a request to an AI assistant", "all changes");
+    } else if (paths.size() <= 20) {
+        files = i18nc("@info part of a request to an AI assistant, %1 is a list of files", "these files: %1", paths.join(QStringLiteral(", ")));
+    } else {
+        files = i18ncp("@info part of a request to an AI assistant", "the %1 checked file", "the %1 checked files", paths.size());
+    }
+    context->askAi(i18nc("@info a request to an AI assistant; %1 is a folder, %2 what to commit, %3 a number",
+                         "Suggest a commit message for %2 in the Git repository %1. Read the changes with the Git tools of Orcinus (status, diff). "
+                         "Write a first line of at most %3 characters, an empty line, then what changed and why. Do not commit.",
+                         m_draft->root(),
+                         files,
+                         GitSettings::instance()->summaryLength()));
 }
 
 void CommitControls::setDraft(CommitDraft *draft)
@@ -402,6 +438,7 @@ void CommitControls::update()
     const bool busy = m_draft && m_draft->isCommitting();
     message->setReadOnly(!m_draft || busy);
     recent->setEnabled(m_draft && !busy);
+    suggest->setEnabled(m_draft && !busy);
     amend->setEnabled(m_draft && !busy && m_draft->canAmend());
     {
         const QSignalBlocker blocker(amend);

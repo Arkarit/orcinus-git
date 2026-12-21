@@ -45,6 +45,8 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     top->addWidget(m_branch, 1);
     m_controls->recent->setText(i18nc("@action:button", "Recent Messages"));
     m_controls->recent->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_controls->suggest->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    top->addWidget(m_controls->suggest);
     top->addWidget(m_controls->recent);
     layout->addLayout(top);
 

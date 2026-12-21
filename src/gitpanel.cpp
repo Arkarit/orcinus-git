@@ -168,6 +168,7 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     auto *commitRow = new QHBoxLayout;
     commitRow->addWidget(m_controls->amend);
     commitRow->addWidget(m_controls->recent);
+    commitRow->addWidget(m_controls->suggest);
     commitRow->addStretch();
     commitRow->addWidget(m_controls->length);
     commitRow->addWidget(m_controls->commit);
