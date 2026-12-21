@@ -28,6 +28,9 @@ public:
 
     bool isRunning(const QString &root) const;
 
+    /// @return The job running for @p root, or nullptr.
+    GitJob *job(const QString &root) const;
+
     /**
      * Starts a job with progress and cancel in the desktop's job list. When it fails, git's
      * output is shown in a dialog of @p window.

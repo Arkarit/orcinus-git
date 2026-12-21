@@ -33,6 +33,8 @@ public:
     Orcinus::SettingsPage *createPanelSettingsPage(const QString &id, QWidget *parent) override;
     QList<QAction *> actions() const override;
     QString menuTitle() const override;
+    QList<Orcinus::AiToolInfo> aiTools() const override;
+    void callAiTool(Orcinus::AiToolCall *call) override;
 
     /// Shows a file of the working tree @p shownRoot in the active view and selects it. Of a
     /// deleted one, the nearest folder that still exists.

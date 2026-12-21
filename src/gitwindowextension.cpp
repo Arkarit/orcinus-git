@@ -6,6 +6,8 @@
 
 #include "gitwindowextension.h"
 
+#include "gitaitools.h"
+
 #include "branchmenu.h"
 #include "commitdialog.h"
 #include "gitoperations.h"
@@ -156,6 +158,17 @@ QList<QAction *> GitWindowExtension::actions() const
 QString GitWindowExtension::menuTitle() const
 {
     return i18nc("@title:menu", "&Git");
+}
+
+QList<Orcinus::AiToolInfo> GitWindowExtension::aiTools() const
+{
+    // Always all of them: the permissions in Orcinus' settings are kept per tool.
+    return GitAiTools::tools();
+}
+
+void GitWindowExtension::callAiTool(Orcinus::AiToolCall *call)
+{
+    GitAiTools::call(call, context());
 }
 
 QAction *GitWindowExtension::createAction(const QString &id, const QString &icon, const QString &text, const QString &toolTip, GitJob::Operation operation)

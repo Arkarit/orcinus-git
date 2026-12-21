@@ -4,6 +4,7 @@
 
 # Everything but the plugin entry point, so the tests can use it directly.
 add_library(orcinusgitcore STATIC
+    gitaitools.cpp
     gitstatus.cpp
     gitrepository.cpp
     gitjob.cpp

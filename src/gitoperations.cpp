@@ -64,6 +64,11 @@ bool GitOperations::isRunning(const QString &root) const
     return m_jobs.contains(root);
 }
 
+GitJob *GitOperations::job(const QString &root) const
+{
+    return m_jobs.value(root);
+}
+
 void GitOperations::notifyChanged(const QString &root, const QString &message)
 {
     Q_EMIT repositoryChanged(root, message);
