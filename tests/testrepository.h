@@ -131,9 +131,18 @@ public:
     {
         return mainWindow;
     }
+    bool isAiAvailable() const override
+    {
+        return true;
+    }
+    void askAi(const QString &prompt) override
+    {
+        aiPrompts.append(prompt);
+    }
 
     QList<QUrl> selected;
     QWidget *mainWindow = nullptr;
+    QStringList aiPrompts;
 
 private:
     QUrl m_url;

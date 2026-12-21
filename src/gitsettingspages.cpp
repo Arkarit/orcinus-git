@@ -30,63 +30,67 @@ void choose(QComboBox *box, const QVariant &data)
 }
 }
 
-GitSettingsPage::GitSettingsPage(QWidget *parent)
+GitSettingsPage::GitSettingsPage(Parts parts, QWidget *parent)
     : Orcinus::SettingsPage(parent)
-    , m_diffProgram(new QComboBox(this))
-    , m_doubleClick(new QComboBox(this))
-    , m_commitFiles(new QComboBox(this))
-    , m_commitShowsNew(new QCheckBox(i18nc("@option:check", "Show files that are not versioned"), this))
-    , m_summaryLength(new QSpinBox(this))
-    , m_largeFileSize(new QSpinBox(this))
 {
     const GitSettings *settings = GitSettings::instance();
     auto *layout = new QFormLayout(this);
     layout->setRowWrapPolicy(QFormLayout::WrapLongRows); // the settings dialog may be narrow
-    layout->setContentsMargins(0, 0, 0, 0);
 
-    m_diffProgram->setObjectName(QStringLiteral("gitDiffProgram"));
-    fillDiffPrograms();
-    layout->addRow(i18nc("@label:listbox", "Compare files with:"), m_diffProgram);
-    auto *diffHint = new QLabel(i18nc("@info", "A program chosen here is saved in your Git settings (diff.guitool). A repository can have its own."), this);
-    diffHint->setWordWrap(true);
-    diffHint->setEnabled(false);
-    layout->addRow(QString(), diffHint);
+    if (parts.testFlag(General)) {
+        m_diffProgram = new QComboBox(this);
+        m_diffProgram->setObjectName(QStringLiteral("gitDiffProgram"));
+        fillDiffPrograms();
+        layout->addRow(i18nc("@label:listbox", "Compare files with:"), m_diffProgram);
+        auto *diffHint = new QLabel(i18nc("@info", "A program chosen here is saved in your Git settings (diff.guitool). A repository can have its own."), this);
+        diffHint->setWordWrap(true);
+        diffHint->setEnabled(false);
+        layout->addRow(QString(), diffHint);
 
-    m_doubleClick->setObjectName(QStringLiteral("gitDoubleClick"));
-    m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Compare with Base"), int(GitSettings::DoubleClick::Compare));
-    m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Show Changes as Unified Diff"), int(GitSettings::DoubleClick::UnifiedDiff));
-    m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Open"), int(GitSettings::DoubleClick::Open));
-    choose(m_doubleClick, int(settings->doubleClick()));
-    layout->addRow(i18nc("@label:listbox", "Double click on a changed file:"), m_doubleClick);
+        m_doubleClick = new QComboBox(this);
+        m_doubleClick->setObjectName(QStringLiteral("gitDoubleClick"));
+        m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Compare with Base"), int(GitSettings::DoubleClick::Compare));
+        m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Show Changes as Unified Diff"), int(GitSettings::DoubleClick::UnifiedDiff));
+        m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Open"), int(GitSettings::DoubleClick::Open));
+        choose(m_doubleClick, int(settings->doubleClick()));
+        layout->addRow(i18nc("@label:listbox", "Double click on a changed file:"), m_doubleClick);
+        connect(m_diffProgram, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+        connect(m_doubleClick, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+    }
 
-    m_commitFiles->setObjectName(QStringLiteral("gitCommitScope"));
-    m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "All changes, with these checked"), false);
-    m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "Only these files"), true);
-    choose(m_commitFiles, settings->commitOnlyChosen());
-    layout->addRow(i18nc("@label:listbox", "Commit of selected files shows:"), m_commitFiles);
-    m_commitShowsNew->setObjectName(QStringLiteral("gitCommitShowsNew"));
-    m_commitShowsNew->setChecked(settings->commitShowsNew());
-    layout->addRow(i18nc("@title:group", "Commit dialog:"), m_commitShowsNew);
+    if (parts.testFlag(Commit)) {
+        m_commitFiles = new QComboBox(this);
+        m_commitFiles->setObjectName(QStringLiteral("gitCommitScope"));
+        m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "All changes, with these checked"), false);
+        m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "Only these files"), true);
+        choose(m_commitFiles, settings->commitOnlyChosen());
+        layout->addRow(i18nc("@label:listbox", "Commit of selected files shows:"), m_commitFiles);
+        m_commitShowsNew = new QCheckBox(i18nc("@option:check", "Show files that are not versioned"), this);
+        m_commitShowsNew->setObjectName(QStringLiteral("gitCommitShowsNew"));
+        m_commitShowsNew->setChecked(settings->commitShowsNew());
+        layout->addRow(i18nc("@title:group", "Commit dialog:"), m_commitShowsNew);
 
-    m_summaryLength->setObjectName(QStringLiteral("gitSummaryLength"));
-    m_summaryLength->setRange(20, 500);
-    m_summaryLength->setValue(settings->summaryLength());
-    m_summaryLength->setSuffix(i18nc("@item:valuesuffix", " characters"));
-    layout->addRow(i18nc("@label:spinbox", "Hint when the first line is longer than:"), m_summaryLength);
+        m_summaryLength = new QSpinBox(this);
+        m_summaryLength->setObjectName(QStringLiteral("gitSummaryLength"));
+        m_summaryLength->setRange(20, 500);
+        m_summaryLength->setValue(settings->summaryLength());
+        m_summaryLength->setSuffix(i18nc("@item:valuesuffix", " characters"));
+        layout->addRow(i18nc("@label:spinbox", "Hint when the first line is longer than:"), m_summaryLength);
+        connect(m_commitFiles, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+        connect(m_commitShowsNew, &QCheckBox::toggled, this, &GitSettingsPage::changed);
+        connect(m_summaryLength, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
+    }
 
-    m_largeFileSize->setObjectName(QStringLiteral("gitLargeFileSize"));
-    m_largeFileSize->setRange(0, 10000);
-    m_largeFileSize->setSpecialValueText(i18nc("@item:inrange no warning about large files", "Never"));
-    m_largeFileSize->setValue(settings->largeFileSize());
-    m_largeFileSize->setSuffix(i18nc("@item:valuesuffix mebibytes", " MiB"));
-    layout->addRow(i18nc("@label:spinbox", "Warn about files without Git LFS from:"), m_largeFileSize);
-
-    connect(m_diffProgram, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
-    connect(m_doubleClick, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
-    connect(m_commitFiles, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
-    connect(m_commitShowsNew, &QCheckBox::toggled, this, &GitSettingsPage::changed);
-    connect(m_summaryLength, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
-    connect(m_largeFileSize, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
+    if (parts.testFlag(Lfs)) {
+        m_largeFileSize = new QSpinBox(this);
+        m_largeFileSize->setObjectName(QStringLiteral("gitLargeFileSize"));
+        m_largeFileSize->setRange(0, 10000);
+        m_largeFileSize->setSpecialValueText(i18nc("@item:inrange no warning about large files", "Never"));
+        m_largeFileSize->setValue(settings->largeFileSize());
+        m_largeFileSize->setSuffix(i18nc("@item:valuesuffix mebibytes", " MiB"));
+        layout->addRow(i18nc("@label:spinbox", "Warn about files without Git LFS from:"), m_largeFileSize);
+        connect(m_largeFileSize, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
+    }
 }
 
 GitSettingsPage::~GitSettingsPage() = default;
@@ -112,6 +116,18 @@ void GitSettingsPage::fillDiffPrograms()
 void GitSettingsPage::apply()
 {
     GitSettings *settings = GitSettings::instance();
+    if (m_commitFiles) {
+        settings->setCommitOnlyChosen(m_commitFiles->currentData().toBool());
+        settings->setCommitShowsNew(m_commitShowsNew->isChecked());
+        settings->setSummaryLength(m_summaryLength->value());
+    }
+    if (m_largeFileSize) {
+        settings->setLargeFileSize(m_largeFileSize->value());
+    }
+    if (!m_diffProgram) {
+        return;
+    }
+    settings->setDoubleClick(GitSettings::DoubleClick(m_doubleClick->currentData().toInt()));
     const QString program = m_diffProgram->currentData().toString();
     settings->setOwnDiffWindow(program == OwnWindow);
     // Git's own setting only if it has to change.
@@ -121,21 +137,22 @@ void GitSettingsPage::apply()
             QMessageBox::warning(this, i18nc("@title:window", "Git"), i18nc("@info", "The diff program could not be saved in the Git settings:\n%1", error));
         }
     }
-    settings->setDoubleClick(GitSettings::DoubleClick(m_doubleClick->currentData().toInt()));
-    settings->setCommitOnlyChosen(m_commitFiles->currentData().toBool());
-    settings->setCommitShowsNew(m_commitShowsNew->isChecked());
-    settings->setSummaryLength(m_summaryLength->value());
-    settings->setLargeFileSize(m_largeFileSize->value());
 }
 
 void GitSettingsPage::restoreDefaults()
 {
-    choose(m_diffProgram, Automatic);
-    choose(m_doubleClick, int(GitSettings::DoubleClick::Compare));
-    choose(m_commitFiles, false);
-    m_commitShowsNew->setChecked(true);
-    m_summaryLength->setValue(GitSettings::DefaultSummaryLength);
-    m_largeFileSize->setValue(GitSettings::DefaultLargeFileSize);
+    if (m_diffProgram) {
+        choose(m_diffProgram, Automatic);
+        choose(m_doubleClick, int(GitSettings::DoubleClick::Compare));
+    }
+    if (m_commitFiles) {
+        choose(m_commitFiles, false);
+        m_commitShowsNew->setChecked(true);
+        m_summaryLength->setValue(GitSettings::DefaultSummaryLength);
+    }
+    if (m_largeFileSize) {
+        m_largeFileSize->setValue(GitSettings::DefaultLargeFileSize);
+    }
 }
 
 GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)

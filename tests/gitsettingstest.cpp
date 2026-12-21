@@ -111,7 +111,13 @@ void GitSettingsTest::testPlugin()
     GitWindowPlugin plugin;
     QVERIFY(plugin.hasSettings());
     QWidget parent;
-    QVERIFY(qobject_cast<GitSettingsPage *>(plugin.createSettingsPage(&parent)));
+    const QList<Orcinus::SettingsPage *> pages = plugin.createSettingsPages(&parent);
+    QCOMPARE(pages.size(), 3);
+    QCOMPARE(pages.at(0)->title(), QStringLiteral("General"));
+    QVERIFY(pages.at(0)->findChild<QComboBox *>(QStringLiteral("gitDiffProgram")));
+    QVERIFY(!pages.at(0)->findChild<QSpinBox *>(QStringLiteral("gitLargeFileSize")));
+    QCOMPARE(pages.at(2)->title(), QStringLiteral("Git LFS"));
+    QVERIFY(pages.at(2)->findChild<QSpinBox *>(QStringLiteral("gitLargeFileSize")));
     FakeContext context;
     GitWindowExtension extension(&context);
     QVERIFY(qobject_cast<GitPanelSettingsPage *>(extension.createPanelSettingsPage(QStringLiteral("workbench"), &parent)));

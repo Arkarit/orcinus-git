@@ -23,7 +23,7 @@ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Concurrent Widgets T
 find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS ColorScheme Config CoreAddons I18n KIO WidgetsAddons)
 # The Orcinus plugin SDK: Orcinus::DolphinVcs (KVersionControlPlugin, in Orcinus' copy) and
 # Orcinus::Plugins (window plugins). Built against one exact API version while the API is a preview.
-find_package(OrcinusPlugins 0.3 EXACT REQUIRED)
+find_package(OrcinusPlugins 0.4 EXACT REQUIRED)
 
 add_definitions(-DTRANSLATION_DOMAIN=\"orcinus_git\")
 

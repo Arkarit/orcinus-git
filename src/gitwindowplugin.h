@@ -22,7 +22,7 @@ public:
 
     Orcinus::WindowExtension *createExtension(Orcinus::WindowContext *context) override;
     bool hasSettings() const override;
-    Orcinus::SettingsPage *createSettingsPage(QWidget *parent) override;
+    QList<Orcinus::SettingsPage *> createSettingsPages(QWidget *parent) override;
 };
 
 #endif
