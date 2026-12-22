@@ -24,6 +24,8 @@
 
 #include <QAction>
 #include <QCheckBox>
+#include <QDir>
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QScrollArea>
@@ -88,6 +90,16 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     bold.setBold(true);
     m_upstream->setFont(bold);
     header->addWidget(m_upstream);
+    m_link = new QToolButton;
+    m_link->setObjectName(QStringLiteral("gitLink"));
+    m_link->setAutoRaise(true);
+    m_link->setCheckable(true);
+    m_link->setIcon(QIcon::fromTheme(QStringLiteral("link")));
+    m_link->setToolTip(i18nc("@info:tooltip", "Link with the file view: files selected here are also selected there, and the other way round"));
+    connect(m_link, &QToolButton::clicked, this, [](bool checked) {
+        GitSettings::instance()->setFilesLinked(checked);
+    });
+    header->addWidget(m_link);
     auto *refresh = new QToolButton;
     refresh->setAutoRaise(true);
     refresh->setIcon(QIcon::fromTheme(QStringLiteral("view-refresh")));
@@ -232,6 +244,16 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     connect(m_changes, &GitFileList::showInViewRequested, this, [this](const QString &path) {
         GitWindowExtension::showInView(m_context, m_shownRoot, path);
     });
+    // Not for every file while the user goes through the list with the keyboard.
+    m_linkTimer.setSingleShot(true);
+    m_linkTimer.setInterval(150);
+    connect(&m_linkTimer, &QTimer::timeout, this, &GitPanel::linkToView);
+    connect(m_changes, &GitFileList::selectedPathsChanged, this, [this]() {
+        if (!m_linking) {
+            m_linkTimer.start();
+        }
+    });
+    connect(m_context, &Orcinus::WindowContext::selectionChanged, this, &GitPanel::linkFromView);
     connect(m_changes, &GitFileList::commitRequested, this, &GitPanel::startCommit);
     connect(m_changes, &GitFileList::lineCountsChanged, this, &GitPanel::updateNotes);
     connect(m_changes, &GitFileList::currentPathChanged, this, [this]() {
@@ -282,8 +304,85 @@ void GitPanel::startCommit(const QStringList &paths)
     m_controls->message->setFocus();
 }
 
+void GitPanel::linkToView()
+{
+    const GitSettings::LinkFiles link = GitSettings::instance()->linkFiles();
+    if (link == GitSettings::LinkFiles::No || !m_active || !m_draft) {
+        return;
+    }
+    // The current file decides about the folder.
+    QStringList paths = m_changes->selectedPaths();
+    if (const qsizetype current = paths.indexOf(m_changes->currentPath()); current > 0) {
+        paths.move(current, 0);
+    }
+    QList<QUrl> urls;
+    for (const QString &path : std::as_const(paths)) {
+        const QFileInfo file(QDir::cleanPath(m_shownRoot + QLatin1Char('/') + path));
+        if (file.exists() || file.isSymLink()) { // not deleted
+            urls.append(QUrl::fromLocalFile(file.filePath()));
+        }
+    }
+    const QList<QUrl> selected = m_context->selectedItems();
+    const QSet<QUrl> requested(urls.cbegin(), urls.cend());
+    if (urls.isEmpty() || requested == QSet<QUrl>(selected.cbegin(), selected.cend())) {
+        return;
+    }
+    m_requested = requested;
+    if (link != GitSettings::LinkFiles::Folder) {
+        m_context->revealItems(urls,
+                               link == GitSettings::LinkFiles::Expand ? Orcinus::WindowContext::Reveal::Expand
+                                                                      : Orcinus::WindowContext::Reveal::ExpandAndCollapse);
+        return;
+    }
+    const auto folderOf = [](const QUrl &url) {
+        return url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    };
+    const QUrl folder = folderOf(urls.constFirst());
+    urls.removeIf([&](const QUrl &url) {
+        return folderOf(url) != folder;
+    });
+    if (!m_context->url().matches(folder, QUrl::StripTrailingSlash)) {
+        m_context->openUrl(folder);
+    }
+    m_context->selectItems(urls);
+}
+
+void GitPanel::linkFromView(const QList<QUrl> &selection)
+{
+    // The view also reports the same selection again, e.g. when a folder is expanded.
+    const QSet<QUrl> selected(selection.cbegin(), selection.cend());
+    if (selected == std::exchange(m_viewSelection, selected) || selected.isEmpty()) {
+        return;
+    }
+    // The answer to linkToView(); it may leave out files, which stay selected here.
+    if (std::exchange(m_requested, {}).contains(selected)) {
+        return;
+    }
+    if (GitSettings::instance()->linkFiles() == GitSettings::LinkFiles::No || !m_active || !m_draft) {
+        return;
+    }
+    const QString prefix = m_shownRoot + QLatin1Char('/');
+    const QStringList listed = m_changes->files()->paths();
+    QStringList paths;
+    for (const QUrl &url : selection) {
+        const QString file = url.toLocalFile();
+        if (file.startsWith(prefix) && listed.contains(file.mid(prefix.size()))) {
+            paths.append(file.mid(prefix.size()));
+        }
+    }
+    if (paths.isEmpty()) {
+        return;
+    }
+    m_linkTimer.stop();
+    m_linking = true;
+    m_changes->setCurrentPath(paths.constFirst());
+    m_changes->setSelectedPaths(paths);
+    m_linking = false;
+}
+
 void GitPanel::readSettings()
 {
+    m_link->setChecked(GitSettings::instance()->linkFiles() != GitSettings::LinkFiles::No);
     m_commitsSection->setOpen(GitSettings::instance()->commitsShown());
 }
 

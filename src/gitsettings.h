@@ -27,6 +27,14 @@ public:
         Open, ///< opens the file
     };
 
+    /// What the file view does when files are selected in the panel, and the other way round.
+    enum class LinkFiles {
+        No,
+        Folder, ///< the view goes to the folder of the file
+        Expand, ///< the view expands the folders down to the file
+        ExpandAndCollapse, ///< and collapses them again
+    };
+
     static constexpr int DefaultSummaryLength = 72;
     static constexpr int DefaultLargeFileSize = 50;
     static constexpr int DefaultCommitCount = 20;
@@ -62,6 +70,11 @@ public:
 
     int commitCount() const;
     void setCommitCount(int count);
+
+    LinkFiles linkFiles() const;
+    void setLinkFiles(LinkFiles link);
+    /// Switches between LinkFiles::No and the kind that was used last.
+    void setFilesLinked(bool linked);
 
 Q_SIGNALS:
     /// A setting has another value now.

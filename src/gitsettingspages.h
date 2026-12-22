@@ -63,6 +63,8 @@ private:
     QCheckBox *m_commitsShown;
     QSpinBox *m_commitCount;
     bool m_commitsShownBefore;
+    QComboBox *m_linkFiles;
+    int m_linkFilesBefore;
 };
 
 #endif

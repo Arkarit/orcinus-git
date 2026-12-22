@@ -35,11 +35,14 @@ for every Orcinus version.
   and *Last Commits* (with their branches and tags), which can be collapsed. If it is wide, the files and the diff are next
   to the rest. A double click compares a file with the last commit, in the diff
   program set in git or an installed one (Kompare, Meld, KDiff3; see the settings); the context menu has more.
+- The panel is linked with the file view: files selected in one are selected in the other. The view expands the folders
+  down to the file; the settings of the panel can also let it collapse them again or go to the folder instead. The link button in the
+  panel switches this off. The check boxes are never changed by it.
 - *Check for Modifications…* (*Git* menu, context menu, panel): the same files in a window of their own,
   with more columns, a filter, and optionally the ignored files.
 
 - Settings: *Configure Orcinus → Plugins → Git* (diff program, double click, commit dialog)
-  and *Configure Orcinus → Panels → Git* (the list of the last commits).
+  and *Configure Orcinus → Panels → Git* (the link with the file view, the last commits).
 
 - Git LFS: if a file belongs to Git LFS by `.gitattributes`, but LFS is not set up or not installed, *Commit* and *Git Add*
   stop and offer to set it up. Otherwise git would commit it in full size without an error. *Push* warns if the repository has a

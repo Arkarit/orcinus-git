@@ -12,6 +12,9 @@
 #include <Orcinus/Panel>
 
 #include <QPointer>
+#include <QSet>
+#include <QTimer>
+#include <QUrl>
 
 class BranchMenu;
 class CommitControls;
@@ -73,11 +76,19 @@ private:
     void updateFiller();
     void updateNotes();
     void updateMissing();
+    /// The file view selects the files that are selected in the panel.
+    void linkToView();
+    /// The panel selects the files that are selected in the file view.
+    void linkFromView(const QList<QUrl> &selection);
 
     Orcinus::WindowContext *const m_context;
     QString m_shownRoot;
     QPointer<CommitDraft> m_draft;
     bool m_active = false;
+    QTimer m_linkTimer;
+    bool m_linking = false; ///< the selection of the panel comes from the view
+    QSet<QUrl> m_viewSelection; ///< the last one that is known
+    QSet<QUrl> m_requested; ///< the view was asked to select these and has not done it yet
     bool m_wide = false;
     bool m_arranged = false;
 
@@ -90,6 +101,7 @@ private:
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
     QLabel *m_missing = nullptr; ///< files that Git LFS has not downloaded
+    QToolButton *m_link = nullptr;
     CommitFileList *m_changes = nullptr;
     PanelSection *m_diffSection = nullptr;
     CommitDiffView *m_diff = nullptr;

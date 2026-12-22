@@ -77,6 +77,8 @@ public:
 
 Q_SIGNALS:
     void currentPathChanged();
+    /// The user or setSelectedPaths() selected other files; not when setFiles() removes some.
+    void selectedPathsChanged();
     /// The changed lines were counted, some time after setFiles().
     void lineCountsChanged();
     void commitRequested(const QStringList &paths);

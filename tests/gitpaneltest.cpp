@@ -10,6 +10,7 @@
 #include "gitfilelist.h"
 #include "gitoperations.h"
 #include "gitplugin.h"
+#include "gitsettings.h"
 #include "gitwindowextension.h"
 #include "testrepository.h"
 
@@ -48,6 +49,8 @@ private Q_SLOTS:
     void testUpdatesByItself();
     void testKeepsCollapsedGroups();
     void testShowInView();
+    void testLinkToView();
+    void testLinkFromView();
     void testOnlyReadsWhenVisible();
     void testPending();
     void testStates();
@@ -260,6 +263,126 @@ void GitPanelTest::testShowInView()
     Q_EMIT files(&panel)->showInViewRequested(QStringLiteral("gone/deep/x.txt"));
     QCOMPARE(context.url(), QUrl::fromLocalFile(link));
     QCOMPARE(context.selected, QList<QUrl>());
+}
+
+// Orcinus #41
+void GitPanelTest::testLinkToView()
+{
+    m_repo->write(QStringLiteral("c.txt"), "c\n");
+    m_repo->commitAll("second");
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("sub/b.txt"), "changed\n");
+    QVERIFY(QFile::remove(m_repo->path(QStringLiteral("c.txt"))));
+    const auto url = [this](const QString &name) {
+        return QUrl::fromLocalFile(m_repo->path(name));
+    };
+    const QUrl a = url(QStringLiteral("a.txt"));
+    const QUrl b = url(QStringLiteral("sub/b.txt"));
+    FakeContext context;
+    context.setUrl(QUrl::fromLocalFile(m_repo->root()));
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QVERIFY(updated.wait());
+    GitFileList *list = files(&panel);
+    const auto select = [list](const QStringList &paths, const QString &current) {
+        list->setCurrentPath(current);
+        list->setSelectedPaths(paths);
+    };
+
+    // Expand is the default. Deleted files are left out, the current one is the first.
+    QCOMPARE(GitSettings::instance()->linkFiles(), GitSettings::LinkFiles::Expand);
+    select(list->files()->paths(), QStringLiteral("sub/b.txt"));
+    QTRY_COMPARE(context.revealed, QList<QUrl>({b, a}));
+    QCOMPARE(context.lastReveal, Orcinus::WindowContext::Reveal::Expand);
+    // The view shows a part of it, e.g. of one folder only: the panel keeps its selection.
+    Q_EMIT context.selectionChanged({a});
+    QCOMPARE(list->selectedPaths().size(), 3);
+
+    GitSettings::instance()->setLinkFiles(GitSettings::LinkFiles::ExpandAndCollapse);
+    select({QStringLiteral("a.txt")}, QStringLiteral("a.txt"));
+    QTRY_COMPARE(context.revealed, QList<QUrl>({a}));
+    QCOMPARE(context.lastReveal, Orcinus::WindowContext::Reveal::ExpandAndCollapse);
+
+    // Nothing to show for a deleted file.
+    context.revealed.clear();
+    select({QStringLiteral("c.txt")}, QStringLiteral("c.txt"));
+    QTest::qWait(250);
+    QCOMPARE(context.revealed, QList<QUrl>());
+
+    GitSettings::instance()->setLinkFiles(GitSettings::LinkFiles::Folder);
+    select({QStringLiteral("a.txt"), QStringLiteral("sub/b.txt")}, QStringLiteral("sub/b.txt"));
+    QTRY_COMPARE(context.url(), url(QStringLiteral("sub")));
+    QCOMPARE(context.selected, QList<QUrl>({b}));
+    QCOMPARE(context.revealed, QList<QUrl>());
+
+    // The button switches it off, and on again as it was. The check boxes never change.
+    auto *button = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitLink"));
+    QVERIFY(button->isChecked());
+    button->click();
+    QCOMPARE(GitSettings::instance()->linkFiles(), GitSettings::LinkFiles::No);
+    select({QStringLiteral("a.txt")}, QStringLiteral("a.txt"));
+    QTest::qWait(250);
+    QCOMPARE(context.selected, QList<QUrl>({b}));
+    button->click();
+    QCOMPARE(GitSettings::instance()->linkFiles(), GitSettings::LinkFiles::Folder);
+    for (const QString &path : list->files()->paths()) {
+        QCOMPARE(list->files()->checkState(path), Qt::Checked);
+    }
+    GitSettings::instance()->setLinkFiles(GitSettings::LinkFiles::Expand);
+}
+
+void GitPanelTest::testLinkFromView()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("sub/b.txt"), "changed\n");
+    m_repo->write(QStringLiteral("c.txt"), "c\n");
+    m_repo->git("add c.txt");
+    m_repo->git("commit -q -m c c.txt");
+    // Through a link, as the view shows it.
+    const QTemporaryDir elsewhere;
+    const QString link = elsewhere.filePath(QStringLiteral("link"));
+    QVERIFY(QFile::link(m_repo->root(), link));
+    const auto url = [&link](const QString &name) {
+        return QUrl::fromLocalFile(link + QLatin1Char('/') + name);
+    };
+    FakeContext context;
+    context.setUrl(QUrl::fromLocalFile(link));
+    GitPanel panel(&context, {});
+    QSignalSpy updated(&panel, &GitPanel::updated);
+    panel.setRepository(m_repo->root(), link);
+    panel.activate();
+    QVERIFY(updated.wait());
+    GitFileList *list = files(&panel);
+
+    const auto selectInView = [&context](const QList<QUrl> &urls) {
+        context.selected = urls;
+        Q_EMIT context.selectionChanged(urls);
+    };
+    selectInView({url(QStringLiteral("sub/b.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList{QStringLiteral("sub/b.txt")});
+    QCOMPARE(list->currentPath(), QStringLiteral("sub/b.txt"));
+    selectInView({url(QStringLiteral("c.txt")), url(QStringLiteral("a.txt")), url(QStringLiteral("sub/b.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList({QStringLiteral("a.txt"), QStringLiteral("sub/b.txt")}));
+    // An unchanged file, or nothing: the list stays.
+    selectInView({url(QStringLiteral("c.txt"))});
+    selectInView({});
+    QCOMPARE(list->selectedPaths().size(), 2);
+    // It does not go back to the view.
+    QTest::qWait(250);
+    QCOMPARE(context.revealed, QList<QUrl>());
+
+    // The same selection once more, e.g. because a folder was expanded, is no new one.
+    selectInView({url(QStringLiteral("a.txt"))});
+    list->setSelectedPaths({QStringLiteral("sub/b.txt")});
+    Q_EMIT context.selectionChanged({url(QStringLiteral("a.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList{QStringLiteral("sub/b.txt")});
+
+    GitSettings::instance()->setLinkFiles(GitSettings::LinkFiles::No);
+    selectInView({url(QStringLiteral("a.txt")), url(QStringLiteral("c.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList{QStringLiteral("sub/b.txt")});
+    GitSettings::instance()->setLinkFiles(GitSettings::LinkFiles::Expand);
 }
 
 void GitPanelTest::testOnlyReadsWhenVisible()

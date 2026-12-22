@@ -124,6 +124,11 @@ public:
     {
         selected = urls;
     }
+    void revealItems(const QList<QUrl> &urls, Reveal mode) override
+    {
+        revealed = urls;
+        lastReveal = mode;
+    }
     void refreshItemStates() override
     {
     }
@@ -141,6 +146,8 @@ public:
     }
 
     QList<QUrl> selected;
+    QList<QUrl> revealed;
+    Reveal lastReveal = Reveal::Expand;
     QWidget *mainWindow = nullptr;
     QStringList aiPrompts;
 

@@ -125,4 +125,39 @@ void GitSettings::setCommitCount(int count)
     write("Panel", "CommitCount", count, commitCount());
 }
 
+namespace
+{
+const QStringList &linkNames()
+{
+    static const QStringList names{QStringLiteral("No"), QStringLiteral("Folder"), QStringLiteral("Expand"), QStringLiteral("ExpandAndCollapse")};
+    return names;
+}
+
+GitSettings::LinkFiles readLink(const char *key)
+{
+    const qsizetype index = linkNames().indexOf(config("Panel").readEntry(key, QString()));
+    return index < 0 ? GitSettings::LinkFiles::Expand : GitSettings::LinkFiles(index);
+}
+}
+
+GitSettings::LinkFiles GitSettings::linkFiles() const
+{
+    return readLink("LinkFiles");
+}
+
+void GitSettings::setLinkFiles(LinkFiles link)
+{
+    if (link != LinkFiles::No) {
+        config("Panel").writeEntry("LastLinkFiles", linkNames().at(int(link)));
+    }
+    write("Panel", "LinkFiles", linkNames().at(int(link)), linkNames().at(int(linkFiles())));
+}
+
+void GitSettings::setFilesLinked(bool linked)
+{
+    if (linked != (linkFiles() != LinkFiles::No)) {
+        setLinkFiles(linked ? readLink("LastLinkFiles") : LinkFiles::No);
+    }
+}
+
 #include "moc_gitsettings.cpp"

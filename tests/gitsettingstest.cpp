@@ -38,6 +38,7 @@ private Q_SLOTS:
     void init();
 
     void testPlugin();
+    void testLinkFiles();
     void testPage();
     void testApplyWithoutChanges();
     void testDiffProgram();
@@ -122,6 +123,28 @@ void GitSettingsTest::testPlugin()
     GitWindowExtension extension(&context);
     QVERIFY(qobject_cast<GitPanelSettingsPage *>(extension.createPanelSettingsPage(QStringLiteral("workbench"), &parent)));
     QVERIFY(!extension.createPanelSettingsPage(QStringLiteral("other"), &parent));
+}
+
+void GitSettingsTest::testLinkFiles()
+{
+    GitSettings *settings = GitSettings::instance();
+    QCOMPARE(settings->linkFiles(), GitSettings::LinkFiles::Expand);
+    GitPanelSettingsPage page;
+    auto *box = page.findChild<QComboBox *>(QStringLiteral("gitLinkFiles"));
+    // The number of commits is changed as well: saving one value must not reset the other.
+    page.findChild<QSpinBox *>(QStringLiteral("gitCommitCount"))->setValue(7);
+    choose(box, int(GitSettings::LinkFiles::ExpandAndCollapse));
+    page.apply();
+    QCOMPARE(settings->linkFiles(), GitSettings::LinkFiles::ExpandAndCollapse);
+    QCOMPARE(settings->commitCount(), 7);
+    // The button in the panel, while the page is open.
+    settings->setFilesLinked(false);
+    QCOMPARE(box->currentData().toInt(), int(GitSettings::LinkFiles::No));
+    settings->setFilesLinked(true);
+    QCOMPARE(box->currentData().toInt(), int(GitSettings::LinkFiles::ExpandAndCollapse));
+    page.restoreDefaults();
+    page.apply();
+    QCOMPARE(settings->linkFiles(), GitSettings::LinkFiles::Expand);
 }
 
 void GitSettingsTest::testPage()

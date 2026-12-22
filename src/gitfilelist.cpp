@@ -177,6 +177,12 @@ GitFileList::GitFileList(Form form, const QString &name, QWidget *parent)
         rememberGroup(index, false);
     });
 
+    connect(selectionModel(), &QItemSelectionModel::selectionChanged, this, [this]() {
+        if (!m_updating) {
+            Q_EMIT selectedPathsChanged();
+        }
+    });
+
     connect(&m_lineReader, &QFutureWatcher<QHash<QString, GitRepository::LineCount>>::finished, this, [this]() {
         if (m_linesOutdated) {
             readLineCounts();

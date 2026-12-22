@@ -160,10 +160,23 @@ GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)
     , m_commitsShown(new QCheckBox(i18nc("@option:check", "Show the last commits"), this))
     , m_commitCount(new QSpinBox(this))
     , m_commitsShownBefore(GitSettings::instance()->commitsShown())
+    , m_linkFiles(new QComboBox(this))
+    , m_linkFilesBefore(int(GitSettings::instance()->linkFiles()))
 {
     auto *layout = new QFormLayout(this);
     layout->setRowWrapPolicy(QFormLayout::WrapLongRows); // the settings dialog may be narrow
     layout->setContentsMargins(0, 0, 0, 0);
+    m_linkFiles->setObjectName(QStringLiteral("gitLinkFiles"));
+    m_linkFiles->addItem(i18nc("@item:inlistbox link the selected files with the file view", "No"), int(GitSettings::LinkFiles::No));
+    m_linkFiles->addItem(i18nc("@item:inlistbox link the selected files with the file view", "Go to the folder"), int(GitSettings::LinkFiles::Folder));
+    m_linkFiles->addItem(i18nc("@item:inlistbox link the selected files with the file view", "Expand folders"), int(GitSettings::LinkFiles::Expand));
+    m_linkFiles->addItem(i18nc("@item:inlistbox link the selected files with the file view", "Expand and collapse folders"),
+                         int(GitSettings::LinkFiles::ExpandAndCollapse));
+    choose(m_linkFiles, m_linkFilesBefore);
+    m_linkFiles->setToolTip(i18nc("@info:tooltip",
+                                  "Files selected in the panel are also selected in the file view, and the other way round. "
+                                  "Only folders that were expanded this way are collapsed again."));
+    layout->addRow(i18nc("@label:listbox", "Link files with the view:"), m_linkFiles);
     m_commitsShown->setObjectName(QStringLiteral("gitCommitsShown"));
     m_commitsShown->setChecked(m_commitsShownBefore);
     layout->addRow(m_commitsShown);
@@ -174,7 +187,8 @@ GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)
 
     connect(m_commitsShown, &QCheckBox::toggled, this, &GitPanelSettingsPage::changed);
     connect(m_commitCount, &QSpinBox::valueChanged, this, &GitPanelSettingsPage::changed);
-    // The button in the panel changes it as well, also while this page is open.
+    connect(m_linkFiles, &QComboBox::currentIndexChanged, this, &GitPanelSettingsPage::changed);
+    // The buttons in the panel change them as well, also while this page is open.
     connect(GitSettings::instance(), &GitSettings::changed, this, [this]() {
         const bool shown = GitSettings::instance()->commitsShown();
         if (shown != m_commitsShownBefore && m_commitsShown->isChecked() == m_commitsShownBefore) {
@@ -182,6 +196,12 @@ GitPanelSettingsPage::GitPanelSettingsPage(QWidget *parent)
             m_commitsShown->setChecked(shown);
         }
         m_commitsShownBefore = shown;
+        const int link = int(GitSettings::instance()->linkFiles());
+        if (link != m_linkFilesBefore && m_linkFiles->currentData().toInt() == m_linkFilesBefore) {
+            const QSignalBlocker blocker(m_linkFiles);
+            choose(m_linkFiles, link);
+        }
+        m_linkFilesBefore = link;
     });
 }
 
@@ -189,14 +209,18 @@ GitPanelSettingsPage::~GitPanelSettingsPage() = default;
 
 void GitPanelSettingsPage::apply()
 {
+    // Read first: each saved value updates this page.
+    const auto link = GitSettings::LinkFiles(m_linkFiles->currentData().toInt());
     GitSettings::instance()->setCommitsShown(m_commitsShown->isChecked());
     GitSettings::instance()->setCommitCount(m_commitCount->value());
+    GitSettings::instance()->setLinkFiles(link);
 }
 
 void GitPanelSettingsPage::restoreDefaults()
 {
     m_commitsShown->setChecked(false);
     m_commitCount->setValue(GitSettings::DefaultCommitCount);
+    choose(m_linkFiles, int(GitSettings::LinkFiles::Expand));
 }
 
 #include "moc_gitsettingspages.cpp"

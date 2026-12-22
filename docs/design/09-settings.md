@@ -28,6 +28,7 @@ Where git has a setting of its own, we use that one instead of a second one, and
 | Action of a double click | compare with base | settings page |
 | Colors of the states | from the color scheme | fixed |
 | Last commits in the panel | shown, 20 | settings page of the panel; the button in the panel hides them as well |
+| Link files with the view | expand folders | settings page of the panel; the button in the panel switches it off and on (Orcinus #41) |
 | Fetch from time to time | off | section 6 |
 
 ## Commit
