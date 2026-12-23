@@ -34,6 +34,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QVBoxLayout>
 
 // The workbench panel and the branch menu.
 class GitPanelTest : public QObject
@@ -58,6 +59,8 @@ private Q_SLOTS:
     void testIgnore();
     void testIgnoreFolder();
     void testCommit();
+    void testPushedCommit();
+    void testReadsAgainWhenFocused();
     void testSuggestMessage();
     void testStartCommit();
     void testSections();
@@ -577,6 +580,56 @@ void GitPanelTest::testCommit()
     QCOMPARE(m_repo->git("log -1 --format=%s"), QStringLiteral("From the panel"));
     QCOMPARE(message->toPlainText(), QString());
     QVERIFY(!panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitDone"))->isHidden());
+}
+
+void GitPanelTest::testPushedCommit()
+{
+    m_repo->git("remote add origin /nowhere");
+    m_repo->git("update-ref refs/remotes/origin/main HEAD");
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.widget()->resize(330, 800);
+    panel.widget()->show();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Modified Files (1): a.txt")});
+    QTest::keyClicks(panel.widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitCommitMessage")), QStringLiteral("To push"));
+    panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitButton"))->click();
+    const auto *done = panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitDone"));
+    QTRY_VERIFY(!done->isHidden());
+
+    // Pushed, e.g. in a terminal: nothing left to push.
+    m_repo->git("update-ref refs/remotes/origin/main HEAD");
+    QTRY_VERIFY_WITH_TIMEOUT(done->isHidden(), 10000);
+}
+
+void GitPanelTest::testReadsAgainWhenFocused()
+{
+    FakeContext context;
+    GitPanel panel(&context, {});
+    // The panel next to something else of the window, as in Orcinus.
+    QWidget window;
+    auto *layout = new QVBoxLayout(&window);
+    auto *elsewhere = new QLineEdit;
+    layout->addWidget(elsewhere);
+    layout->addWidget(panel.widget());
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    elsewhere->setFocus();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel), QStringList());
+    QTest::qWait(500);
+
+    // Changed while Orcinus stays active, e.g. by its AI agent: nothing else notices it.
+    m_repo->write(QStringLiteral("sub/b.txt"), "changed\n");
+    QTest::qWait(500);
+    QCOMPARE(changes(&panel), QStringList());
+    files(&panel)->setFocus();
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Modified Files (1): sub/b.txt")});
+    layout->removeWidget(panel.widget());
+    panel.widget()->setParent(nullptr); // the panel deletes it
 }
 
 void GitPanelTest::testSuggestMessage()

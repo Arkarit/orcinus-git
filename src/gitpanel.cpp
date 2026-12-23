@@ -23,6 +23,7 @@
 #include <Orcinus/WindowContext>
 
 #include <QAction>
+#include <QApplication>
 #include <QCheckBox>
 #include <QDir>
 #include <QFileInfo>
@@ -231,6 +232,14 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     m_columns->addWidget(firstColumn);
     m_widget->addWidget(m_columns);
     m_columns->installEventFilter(this);
+    // Files that change while Orcinus stays active, e.g. by its AI agent or in a folder the view
+    // does not show, are noticed by nothing else: read the state again when the user turns here.
+    m_widget->installEventFilter(this);
+    connect(qApp, &QApplication::focusChanged, this, [this](QWidget *old, QWidget *now) {
+        if (now && m_widget->isAncestorOf(now) && !(old && m_widget->isAncestorOf(old))) {
+            readAgain();
+        }
+    });
     for (PanelSection *section : {m_diffSection, m_commitSection, m_commitsSection}) {
         connect(section, &PanelSection::toggled, this, &GitPanel::updateFiller);
     }
@@ -388,11 +397,21 @@ void GitPanel::readSettings()
 
 bool GitPanel::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_widget && event->type() == QEvent::Enter) {
+        readAgain();
+    }
     if (watched == m_columns && event->type() == QEvent::Resize) {
         // Not at once: the splitter is in the middle of its layout.
         QTimer::singleShot(0, this, &GitPanel::arrange);
     }
     return Orcinus::Panel::eventFilter(watched, event);
+}
+
+void GitPanel::readAgain()
+{
+    if (m_draft && m_active) {
+        m_draft->update();
+    }
 }
 
 void GitPanel::arrange()

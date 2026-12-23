@@ -33,6 +33,7 @@ private Q_SLOTS:
     void testModel();
     void testHeaderOfAnOlderVersion();
     void testLineCounts();
+    void testSameFilesAreNotReset();
     void testSorting();
     void testCheckBoxes();
     void testColumnsAreKept();
@@ -141,6 +142,34 @@ void GitFileListTest::testLineCounts()
     empty.write(QStringLiteral("first.txt"), "1\n2\n");
     empty.git("add first.txt");
     QCOMPARE(GitRepository(empty.root()).lineCounts().value(QStringLiteral("first.txt")).added, 2);
+}
+
+void GitFileListTest::testSameFilesAreNotReset()
+{
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    fill(&list);
+    GitFileModel *model = list.files();
+    QAbstractItemModelTester tester(model);
+    const QModelIndex a = model->indexOf(QStringLiteral("a.txt"));
+    QTRY_COMPARE(a.siblingAtColumn(GitFileModel::AddedColumn).data().toInt(), 2);
+    QSignalSpy reset(model, &QAbstractItemModel::modelReset);
+    QSignalSpy dataChanged(model, &QAbstractItemModel::dataChanged);
+
+    // A file was saved again: the same list, only its data is new.
+    m_repo->write(QStringLiteral("a.txt"), "1\n2\n3\n4\n5\n6\n");
+    fill(&list);
+    QCOMPARE(reset.size(), 0);
+    QVERIFY(dataChanged.size() > 0);
+    QVERIFY(QPersistentModelIndex(a).isValid());
+    // The old count until the new one is read.
+    QCOMPARE(a.siblingAtColumn(GitFileModel::AddedColumn).data().toInt(), 2);
+    QTRY_COMPARE(a.siblingAtColumn(GitFileModel::AddedColumn).data().toInt(), 3);
+
+    // Another file: the list is built anew.
+    m_repo->write(QStringLiteral("another.txt"), "x\n");
+    fill(&list);
+    QCOMPARE(reset.size(), 1);
+    QVERIFY(model->indexOf(QStringLiteral("another.txt")).isValid());
 }
 
 void GitFileListTest::testSorting()

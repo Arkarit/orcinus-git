@@ -94,7 +94,7 @@ public:
     /// Whether setUpLfs() solves lfsProblem().
     bool canSetUpLfs() const;
     void setUpLfs();
-    /// What was committed last, until the next message is written.
+    /// What was committed last, until the next message is written or the commit is pushed.
     QString summary() const;
     /// Commits in a worker thread; then committed(), or changed() with a problem().
     void commit();

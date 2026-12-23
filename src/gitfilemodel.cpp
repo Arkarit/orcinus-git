@@ -96,16 +96,48 @@ bool GitFileModel::isCheckable() const
 
 void GitFileModel::setFiles(const QString &root, const QList<GitStatus::Entry> &files)
 {
-    beginResetModel();
-    m_root = root;
-    m_groups.clear();
-    m_positions.clear();
     QList<File> groups[GroupCount];
     for (const GitStatus::Entry &entry : files) {
         File file;
         file.entry = entry;
         groups[groupOf(entry)].append(file);
     }
+
+    // The same files in the same groups, e.g. read again after a file was saved: only their data
+    // changes. A reset would build the whole list anew, and the line counts would be gone until
+    // they are read again.
+    bool same = root == m_root;
+    qsizetype groupRow = 0;
+    for (int group = 0; same && group < GroupCount; ++group) {
+        if (groups[group].isEmpty()) {
+            continue;
+        }
+        same = groupRow < m_groups.size() && m_groups.at(groupRow).group == group && m_groups.at(groupRow).files.size() == groups[group].size();
+        for (qsizetype row = 0; same && row < groups[group].size(); ++row) {
+            same = m_groups.at(groupRow).files.at(row).entry.path == groups[group].at(row).entry.path;
+        }
+        ++groupRow;
+    }
+    if (same && groupRow == m_groups.size()) {
+        for (qsizetype row = 0; row < m_groups.size(); ++row) {
+            GroupFiles &group = m_groups[row];
+            for (qsizetype fileRow = 0; fileRow < group.files.size(); ++fileRow) {
+                File &file = group.files[fileRow];
+                file.entry = groups[group.group].at(fileRow).entry;
+                file.infoRead = false; // the size and the date may have changed
+            }
+            if (!group.files.isEmpty()) {
+                const QModelIndex parent = index(int(row), 0);
+                Q_EMIT dataChanged(index(0, 0, parent), index(int(group.files.size()) - 1, ColumnCount - 1, parent));
+            }
+        }
+        return;
+    }
+
+    beginResetModel();
+    m_root = root;
+    m_groups.clear();
+    m_positions.clear();
     for (int group = 0; group < GroupCount; ++group) {
         if (groups[group].isEmpty()) {
             continue;

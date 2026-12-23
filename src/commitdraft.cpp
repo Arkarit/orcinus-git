@@ -164,6 +164,9 @@ void CommitDraft::apply(const RepositoryMonitor::Data &data)
     const QHash<QString, File> filesBefore = std::exchange(m_files, {});
     const bool first = !std::exchange(m_read, true);
     m_data = data;
+    if (m_data.lastCommitPublished) {
+        m_summary.clear(); // pushed: nothing left to offer
+    }
 
     if (m_data.pending != GitRepository::Pending::None) {
         if (m_amend) {

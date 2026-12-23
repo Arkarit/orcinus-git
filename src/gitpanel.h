@@ -72,6 +72,8 @@ protected:
 private:
     void show(const RepositoryMonitor::Data &data);
     void readSettings();
+    /// When the user turns to the panel: files may have changed without anybody noticing.
+    void readAgain();
     void arrange();
     void updateFiller();
     void updateNotes();
