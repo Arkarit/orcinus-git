@@ -7,8 +7,10 @@
 // The tools for the AI agent (Orcinus plugin API 0.4) against throwaway repositories.
 
 #include "gitaitools.h"
+#include "commitdraft.h"
 #include "testrepository.h"
 
+#include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
@@ -76,6 +78,7 @@ private Q_SLOTS:
     void testWhichRepository();
     void testReading();
     void testAddAndCommit();
+    void testSetCommitMessage();
     void testBranches();
     void testPush();
 };
@@ -114,6 +117,8 @@ void GitAiToolsTest::testTheTools()
     QCOMPARE(kind(QStringLiteral("status")), AiToolInfo::Kind::Read);
     QCOMPARE(kind(QStringLiteral("diff")), AiToolInfo::Kind::Read);
     QCOMPARE(kind(QStringLiteral("commit")), AiToolInfo::Kind::LocalChange);
+    // Only fills the user's form: allowed without asking, also in a read-only mode.
+    QCOMPARE(kind(QStringLiteral("set_commit_message")), AiToolInfo::Kind::Read);
     QCOMPARE(kind(QStringLiteral("lfs_track")), AiToolInfo::Kind::LocalChange);
     QCOMPARE(kind(QStringLiteral("push")), AiToolInfo::Kind::Remote);
     QCOMPARE(kind(QStringLiteral("pull")), AiToolInfo::Kind::Remote);
@@ -229,6 +234,41 @@ void GitAiToolsTest::testAddAndCommit()
                  &context)
                 .error);
     QVERIFY(call(QStringLiteral("commit"), {{QStringLiteral("message"), QStringLiteral("x")}, {QStringLiteral("files"), QJsonArray()}}, &context).error);
+}
+
+void GitAiToolsTest::testSetCommitMessage()
+{
+    TestRepository repository;
+    repository.write(QStringLiteral("a.txt"), "one\n");
+    repository.commitAll("first");
+    repository.write(QStringLiteral("a.txt"), "two\n");
+    FakeContext context;
+    context.setUrl(QUrl::fromLocalFile(repository.root()));
+    CommitDraft *draft = CommitDraft::of(QDir(repository.root()).canonicalPath());
+    QSignalSpy messageChanged(draft, &CommitDraft::messageChanged);
+
+    Result result = call(QStringLiteral("set_commit_message"), {{QStringLiteral("message"), QStringLiteral("\nChange a\n\nTwo instead of one.\n")}}, &context);
+    QVERIFY2(!result.error, QJsonDocument(result.value).toJson().constData());
+    QCOMPARE(draft->message(), QStringLiteral("Change a\n\nTwo instead of one."));
+    QCOMPARE(messageChanged.count(), 1);
+    QVERIFY(!result.value.value(QLatin1String("replaced")).toBool());
+    QVERIFY(result.notice.contains(QLatin1String("Change a")));
+    QVERIFY(!result.notice.contains(QLatin1String("Two instead")));
+    // Nothing committed, nothing staged.
+    QCOMPARE(repository.git("log -1 --format=%s"), QStringLiteral("first"));
+    QCOMPARE(repository.status(), QStringLiteral(" M a.txt\n"));
+
+    // What the user wrote is replaced, and the agent learns it.
+    draft->setMessage(QStringLiteral("my own words"));
+    result = call(QStringLiteral("set_commit_message"), {{QStringLiteral("message"), QStringLiteral("Better words")}}, &context);
+    QVERIFY(!result.error);
+    QVERIFY(result.value.value(QLatin1String("replaced")).toBool());
+    QCOMPARE(draft->message(), QStringLiteral("Better words"));
+
+    // No message.
+    QVERIFY(call(QStringLiteral("set_commit_message"), {{QStringLiteral("message"), QStringLiteral("  \n")}}, &context).error);
+    QCOMPARE(draft->message(), QStringLiteral("Better words"));
+    draft->setMessage(QString());
 }
 
 void GitAiToolsTest::testBranches()

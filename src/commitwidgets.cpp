@@ -336,7 +336,9 @@ void CommitControls::askForMessage()
     }
     context->askAi(i18nc("@info a request to an AI assistant; %1 is a folder, %2 what to commit, %3 a number",
                          "Suggest a commit message for %2 in the Git repository %1. Read the changes with the Git tools of Orcinus (status, diff). "
-                         "Write a first line of at most %3 characters, an empty line, then what changed and why. Do not commit.",
+                         "Write a first line of at most %3 characters, an empty line, then what changed and why. Put the message into the "
+                         "commit form with the Git tool set_commit_message, so the user can review it there; if that tool is not available, "
+                         "write it in your answer. Do not commit.",
                          m_draft->root(),
                          files,
                          GitSettings::instance()->summaryLength()));

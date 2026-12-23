@@ -6,6 +6,7 @@
 
 #include "gitaitools.h"
 
+#include "commitdraft.h"
 #include "gitjob.h"
 #include "gitoperations.h"
 #include "gitpush.h"
@@ -485,6 +486,14 @@ QList<AiToolInfo> GitAiTools::tools()
               {QStringLiteral("amend"),
                property(QStringLiteral("boolean"), QStringLiteral("Replace the last commit (only if it is not pushed yet). Default: false."))}},
              {QStringLiteral("message"), QStringLiteral("files")}),
+        tool(QStringLiteral("set_commit_message"),
+             i18nc("@label AI tool", "Suggest a commit message"),
+             QStringLiteral("Puts a commit message into the message field of the Git panel and the commit window, for the user to read, "
+                            "change and commit. Replaces what the field holds; commits nothing. The message: a short first line, an empty "
+                            "line, then the description."),
+             Kind::Read,
+             {{QStringLiteral("message"), property(QStringLiteral("string"), QStringLiteral("The commit message."))}},
+             {QStringLiteral("message")}),
         tool(QStringLiteral("create_branch"),
              i18nc("@label AI tool", "Create a branch"),
              QStringLiteral("Creates a branch at the current commit and switches to it; the changes stay."),
@@ -548,8 +557,9 @@ void GitAiTools::call(AiToolCall *call, Orcinus::WindowContext *context)
             return;
         }
     }
+    // Also set_commit_message: it changes the draft of the user's commit, nothing in the repository.
     const bool reads = id == QLatin1String("status") || id == QLatin1String("diff") || id == QLatin1String("log") || id == QLatin1String("branches")
-        || id == QLatin1String("lfs_status");
+        || id == QLatin1String("lfs_status") || id == QLatin1String("set_commit_message");
     if (!reads && GitOperations::instance()->isRunning(root)) {
         call->fail(QStringLiteral("A Git operation is running in this repository; try again when it has ended."));
         return;
@@ -605,6 +615,18 @@ void GitAiTools::call(AiToolCall *call, Orcinus::WindowContext *context)
         inWorker(call, root, [root, message, files = *files, amend]() {
             return commit(root, message, files, amend);
         });
+    } else if (id == QLatin1String("set_commit_message")) {
+        // Without the empty lines and spaces around it, as the commit takes it.
+        const QString message = arguments.value(QLatin1String("message")).toString().trimmed();
+        if (message.isEmpty()) {
+            call->fail(QStringLiteral("The message is empty."));
+            return;
+        }
+        CommitDraft *draft = CommitDraft::of(root);
+        const bool replaced = !draft->message().trimmed().isEmpty() && draft->message().trimmed() != message;
+        draft->setMessage(message);
+        call->finish({{QStringLiteral("root"), root}, {QStringLiteral("replaced"), replaced}},
+                     i18nc("@info %1 is the first line of a commit message", "Commit message suggested: %1", message.section(QLatin1Char('\n'), 0, 0)));
     } else if (id == QLatin1String("create_branch") || id == QLatin1String("switch_branch")) {
         const QString name = arguments.value(QLatin1String("name")).toString().trimmed();
         const bool create = id == QLatin1String("create_branch");
