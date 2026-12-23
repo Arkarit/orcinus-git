@@ -16,6 +16,8 @@
 
 #include <Orcinus/PanelInfo>
 
+#include <KMessageWidget>
+
 #include <QAction>
 #include <QApplication>
 #include <QDialog>
@@ -63,6 +65,7 @@ private Q_SLOTS:
     void testReadsAgainWhenFocused();
     void testSuggestMessage();
     void testStartCommit();
+    void testFailedCommitAsksTheAi();
     void testSections();
     void testWide();
     void testCollapsedSectionsGiveRoom();
@@ -658,6 +661,48 @@ void GitPanelTest::testSuggestMessage()
     QVERIFY2(context.aiPrompts.constFirst().contains(m_repo->root()), qPrintable(context.aiPrompts.constFirst()));
     QVERIFY(context.aiPrompts.constFirst().contains(QLatin1String("a.txt")));
     QVERIFY(context.aiPrompts.constFirst().contains(QLatin1String("Do not commit")));
+}
+
+void GitPanelTest::testFailedCommitAsksTheAi()
+{
+    m_repo->write(QStringLiteral(".git/hooks/pre-commit"), "#!/bin/sh\necho 'please format your files' >&2\nexit 1\n");
+    QFile::setPermissions(m_repo->path(QStringLiteral(".git/hooks/pre-commit")), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    QWidget window;
+    FakeContext context;
+    context.mainWindow = &window;
+    GitWindowExtension extension(&context);
+    // Two forms of the same repository share its draft; only the one used asks.
+    GitPanel panel(&context, {});
+    GitPanel other(&context, {});
+    for (GitPanel *each : {&panel, &other}) {
+        each->setRepository(m_repo->root(), m_repo->root());
+        each->activate();
+    }
+    auto *commit = panel.widget()->findChild<QToolButton *>(QStringLiteral("gitCommitButton"));
+    auto *problem = panel.widget()->findChild<KMessageWidget *>(QStringLiteral("gitCommitProblem"));
+    QVERIFY(problem);
+    QTRY_COMPARE(files(&panel)->files()->checkState(QStringLiteral("a.txt")), Qt::Checked);
+    QTest::keyClicks(panel.widget()->findChild<QPlainTextEdit *>(QStringLiteral("gitCommitMessage")), QStringLiteral("Change a"));
+    QVERIFY(commit->isEnabled());
+    commit->click();
+
+    // In red, and in the AI assistant's input field (not sent: askAi() never sends).
+    QTRY_VERIFY(problem->isVisibleTo(panel.widget()));
+    QCOMPARE(problem->messageType(), KMessageWidget::Error);
+    QVERIFY2(problem->text().contains(QLatin1String("please format your files")), qPrintable(problem->text()));
+    QTRY_COMPARE(context.aiPrompts.size(), 1);
+    QVERIFY2(context.aiPrompts.constFirst().contains(QLatin1String("please format your files")), qPrintable(context.aiPrompts.constFirst()));
+    QVERIFY(context.aiPrompts.constFirst().contains(m_repo->root()));
+    QCOMPARE(m_repo->git("log -1 --format=%s"), QStringLiteral("start"));
+
+    // A successful commit does not ask, and the error goes.
+    QFile::remove(m_repo->path(QStringLiteral(".git/hooks/pre-commit")));
+    QTRY_VERIFY(commit->isEnabled());
+    commit->click();
+    QTRY_COMPARE(m_repo->git("log -1 --format=%s"), QStringLiteral("Change a"));
+    QCOMPARE(context.aiPrompts.size(), 1);
+    QTRY_VERIFY(problem->isHidden());
 }
 
 void GitPanelTest::testStartCommit()

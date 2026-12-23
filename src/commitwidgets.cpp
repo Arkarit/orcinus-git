@@ -195,7 +195,7 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
     , recent(new QToolButton(parent))
     , suggest(new QToolButton(parent))
     , commit(new QToolButton(parent))
-    , problem(new QLabel(parent))
+    , problem(new KMessageWidget(parent))
     , lfs(new KMessageWidget(parent))
     , news(new QLabel(parent))
     , done(new QLabel(parent))
@@ -214,12 +214,12 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
     });
 
     hint->setObjectName(QStringLiteral("gitCommitHint"));
+    hint->setWordWrap(true);
+    hint->setTextFormat(Qt::PlainText);
     problem->setObjectName(QStringLiteral("gitCommitProblem"));
-    for (QLabel *label : {hint, problem}) {
-        label->setWordWrap(true);
-        label->setTextFormat(Qt::PlainText);
-    }
-    problem->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    problem->setCloseButtonVisible(false);
+    problem->setWordWrap(true);
+    problem->setTextFormat(Qt::PlainText);
     lfs->setObjectName(QStringLiteral("gitCommitLfs"));
     lfs->setMessageType(KMessageWidget::Warning);
     lfs->setCloseButtonVisible(false);
@@ -344,6 +344,19 @@ void CommitControls::askForMessage()
                          GitSettings::instance()->summaryLength()));
 }
 
+void CommitControls::askAboutFailure(const QString &error)
+{
+    Orcinus::WindowContext *context = m_mainWindow ? GitWindowExtension::contextOf(m_mainWindow) : nullptr;
+    if (!context || !context->isAiAvailable() || !m_draft) {
+        return;
+    }
+    // Into the input field only: the user decides whether to send it.
+    context->askAi(i18nc("@info a request to an AI assistant; %1 is a folder, %2 the error message of Git",
+                         "The commit in the Git repository %1 failed with this message:\n\n%2\n\nFind out why, and tell me how to fix it.",
+                         m_draft->root(),
+                         error.trimmed()));
+}
+
 void CommitControls::setDraft(CommitDraft *draft)
 {
     if (m_draft) {
@@ -351,10 +364,18 @@ void CommitControls::setDraft(CommitDraft *draft)
     }
     m_draft = draft;
     m_pushAfterwards = false;
+    m_startedHere = false;
     if (draft) {
         connect(draft, &CommitDraft::messageChanged, this, &CommitControls::updateMessage);
         connect(draft, &CommitDraft::changed, this, &CommitControls::update);
+        connect(draft, &CommitDraft::commitFailed, this, [this](const QString &error) {
+            // Only the form the commit was started in: the panel and the window share the draft.
+            if (std::exchange(m_startedHere, false)) {
+                askAboutFailure(error);
+            }
+        });
         connect(draft, &CommitDraft::committed, this, [this]() {
+            m_startedHere = false;
             if (std::exchange(m_pushAfterwards, false)) {
                 startPush(m_draft->root(), m_mainWindow);
             }
@@ -385,10 +406,12 @@ void CommitControls::start(bool stay, bool push)
         return;
     }
     m_pushAfterwards = push;
+    m_startedHere = true;
     Q_EMIT started(stay);
     m_draft->commit();
     if (!m_draft->isCommitting()) {
         m_pushAfterwards = false; // it was not possible, see problem()
+        m_startedHere = false;
     }
 }
 
@@ -449,8 +472,15 @@ void CommitControls::update()
     commit->setEnabled(m_draft && m_draft->canCommit());
     commit->setText(busy ? i18nc("@action:button while it runs", "Committing…") : i18nc("@action:button", "Commit"));
 
-    problem->setText(m_draft ? m_draft->problem() : QString());
-    problem->setVisible(!problem->text().isEmpty());
+    // A failed commit in red, so it is not missed; a reason to wait or a warning in yellow.
+    const QString problemText = m_draft ? m_draft->problem() : QString();
+    if (!problemText.isEmpty()) {
+        const bool error = m_draft->problemIsError();
+        problem->setMessageType(error ? KMessageWidget::Error : KMessageWidget::Warning);
+        problem->setIcon(QIcon::fromTheme(error ? QStringLiteral("dialog-error") : QStringLiteral("dialog-warning")));
+        problem->setText(problemText);
+    }
+    problem->setVisible(!problemText.isEmpty());
 
     const QString lfsProblem = m_draft ? m_draft->lfsProblem() : QString();
     const QString largeFileHint = m_draft && lfsProblem.isEmpty() ? m_draft->largeFileHint() : QString();

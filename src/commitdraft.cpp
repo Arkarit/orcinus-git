@@ -458,6 +458,11 @@ QString CommitDraft::problem() const
     return QString();
 }
 
+bool CommitDraft::problemIsError() const
+{
+    return obstacle().isEmpty() && !m_error.isEmpty();
+}
+
 QString CommitDraft::lfsProblem() const
 {
     if (m_data.lfs.state == GitRepository::LfsState::Working) {
@@ -647,6 +652,7 @@ void CommitDraft::finished(const QString &error)
     if (!error.isEmpty()) {
         m_error = i18nc("@info", "The commit failed:\n%1", error);
         Q_EMIT changed();
+        Q_EMIT commitFailed(error);
         return;
     }
     QStringList recent = recentMessages();

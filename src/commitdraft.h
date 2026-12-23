@@ -79,6 +79,9 @@ public:
     bool isCommitting() const;
     /// Why the commit is not possible or has failed, or a warning; may be empty.
     QString problem() const;
+    /// Whether problem() is an error (the commit failed, Git LFS or conflict markers refused it)
+    /// rather than a reason to wait or a warning.
+    bool problemIsError() const;
     /// Why a checked file cannot go to Git LFS, as it should; then the commit is not possible.
     QString lfsProblem() const;
     /// What will go wrong with the checked files when they are pushed, or for others; the commit is possible.
@@ -109,6 +112,8 @@ Q_SIGNALS:
     /// Anything else: problem(), canCommit(), newChanges()…
     void changed();
     void committed(const QString &summary);
+    /// Git refused the commit; @p error is its message.
+    void commitFailed(const QString &error);
 
 private:
     struct File {

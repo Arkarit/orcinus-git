@@ -98,7 +98,7 @@ public:
     /// Prepares a request to Orcinus' AI assistant; only there if the window has one.
     QToolButton *const suggest;
     QToolButton *const commit;
-    QLabel *const problem;
+    KMessageWidget *const problem;
     KMessageWidget *const lfs; ///< files that should go to Git LFS, but cannot or do not, or will not be pushed
     QLabel *const news; ///< changes that came while the message was written
     QLabel *const done; ///< what was committed, with a link to push it
@@ -116,12 +116,15 @@ private:
     void updateMessage();
     void fillRecentMenu();
     void askForMessage();
+    /// Puts Git's @p error into the AI assistant's input field, with a request to explain it.
+    void askAboutFailure(const QString &error);
 
     QPointer<CommitDraft> m_draft;
     QPointer<QWidget> m_mainWindow;
     QAction *m_setUpLfs;
     QAction *m_storeInLfs;
     bool m_pushAfterwards = false;
+    bool m_startedHere = false; ///< the running commit was started in this form
 };
 
 #endif
