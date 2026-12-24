@@ -659,7 +659,7 @@ void GitFileList::fillContextMenu(QMenu *menu)
         });
     }
     if (single && m_showInViewOffered) {
-        connect(add("showInView", QStringLiteral("folder-open"), i18nc("@action:inmenu", "Show in View")), &QAction::triggered, this, [this, first]() {
+        connect(add("showInView", QStringLiteral("folder-open"), i18nc("@action:inmenu", "Go to Folder")), &QAction::triggered, this, [this, first]() {
             Q_EMIT showInViewRequested(first);
         });
     }

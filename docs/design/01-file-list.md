@@ -43,12 +43,12 @@ later the log. Options: check boxes, compact (for the panel), the columns shown 
 The menu, with what is in our scope:
 
 - Versioned: **Compare with Base**, Show Changes as Unified Diff | Commit…, Revert… | Show Log, Open, Open
-  With…, Show in View | Copy to Clipboard (full paths, relative paths, names)
+  With…, Go to Folder | Copy to Clipboard (full paths, relative paths, names)
 - Not versioned: Add, Ignore (this name, this type, this folder), Store in Git LFS | Open, Open With…, Show
   in View | Move to Trash | Copy to Clipboard
 - Conflict, on top: **Edit Conflicts**, Resolved, Use My Version, Use Their Version
 
-"Show in View" is TortoiseGit's "Explore to".
+"Go to Folder" (named "Show in View" until 2026-12-24) is TortoiseGit's "Explore to".
 
 **Large repositories:** the list is a model with a view (`QAbstractItemModel`, `QTreeView`), not a tree of
 items. The line counts come from a second call (`git diff --numstat`) after the list is already shown.

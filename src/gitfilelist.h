@@ -67,7 +67,7 @@ public:
 
     /// The entry "Commit…" in the menu.
     void setCommitOffered(bool offered);
-    /// The entry "Show in View" in the menu.
+    /// The entry "Go to Folder" in the menu: the view opens the folder and selects the file.
     void setShowInViewOffered(bool offered);
 
     /// Shows the changes of a file in an external program, or of a new file the file itself.
