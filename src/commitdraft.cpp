@@ -223,7 +223,9 @@ CommitDraft::File CommitDraft::defaultFor(const GitStatus::Entry &entry) const
         file.note = i18nc("@info:tooltip", "Check the file when you have resolved its conflicts.");
     } else if (entry.isPartlyStaged()) {
         file.state = Qt::PartiallyChecked;
-        file.note = i18nc("@info:tooltip", "Partially checked: only the part shown in the diff is committed. Checked: all changes of the file.");
+        file.note = i18nc("@info:tooltip",
+                          "Partially checked: only the part shown in the diff is committed. Checked: all changes of the file. A click goes on to checked, "
+                          "unchecked and back to partially checked.");
     } else if (entry.staged || (!pending && !entry.untracked)) {
         file.state = Qt::Checked;
     }

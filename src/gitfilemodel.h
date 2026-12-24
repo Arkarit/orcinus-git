@@ -67,6 +67,9 @@ public:
 
     Qt::CheckState checkState(const QString &path) const;
     void setCheckState(const QString &path, Qt::CheckState state);
+    /// The state after a click: partly staged files go partially checked -> checked -> unchecked -> partially
+    /// checked, the others checked <-> unchecked.
+    Qt::CheckState nextCheckState(const QString &path) const;
     /// The user cannot change the check state.
     void setLocked(const QString &path, bool locked);
     bool isLocked(const QString &path) const;

@@ -466,10 +466,11 @@ void GitFileList::toggleSelected()
 {
     const QStringList paths = selectedPaths();
     const QString reference = paths.contains(currentPath()) || paths.isEmpty() ? currentPath() : paths.constFirst();
-    const Qt::CheckState state = m_model->checkState(reference) == Qt::Checked ? Qt::Unchecked : Qt::Checked;
+    const Qt::CheckState state = m_model->nextCheckState(reference);
     for (const QString &path : paths.isEmpty() ? QStringList{reference} : paths) {
         if (!m_model->isLocked(path)) {
-            m_model->setCheckState(path, state);
+            const GitStatus::Entry *entry = m_model->entry(m_model->indexOf(path));
+            m_model->setCheckState(path, state == Qt::PartiallyChecked && entry && !entry->isPartlyStaged() ? Qt::Checked : state);
         }
     }
 }

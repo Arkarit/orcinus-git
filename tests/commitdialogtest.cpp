@@ -15,6 +15,8 @@
 #include <QMenu>
 #include <QPointer>
 #include <QSignalSpy>
+#include <QSortFilterProxyModel>
+#include <QStyle>
 #include <QTest>
 #include <QToolButton>
 
@@ -31,6 +33,7 @@ private Q_SLOTS:
     void testOtherStagedFilesStayStaged();
     void testStagedPartOnly();
     void testStagedPartWithAnotherWholeFile();
+    void testStagedPartComesBack();
     void testStagedPartNeedsAllStagedFiles();
     void testWholeOfAPartlyStagedFile();
     void testAddedFile();
@@ -152,6 +155,49 @@ void CommitDialogTest::testStagedPartOnly()
     QCOMPARE(m_repo->git("show HEAD:a.txt"), QStringLiteral("staged\n2\n3\n4\n5\n6\n7\n8\n9"));
     QCOMPARE(m_repo->read(QStringLiteral("a.txt")), later);
     QCOMPARE(m_repo->status(), QStringLiteral(" M a.txt\n"));
+}
+
+void CommitDialogTest::testStagedPartComesBack()
+{
+    // Partially checked is not lost after a click: it is the third state of a partly staged file.
+    m_repo->write(QStringLiteral("a.txt"), "staged\n");
+    m_repo->git("add a.txt");
+    m_repo->write(QStringLiteral("a.txt"), "later\n");
+    m_repo->write(QStringLiteral("b.txt"), "changed\n");
+    CommitDialog dialog(m_repo->root());
+    dialog.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+    auto *list = dialog.findChild<GitFileList *>(QStringLiteral("gitCommitFiles"));
+    const QString a = QStringLiteral("a.txt");
+    const QString b = QStringLiteral("b.txt");
+    const auto clickBox = [list](const QString &path) {
+        const QModelIndex index = qobject_cast<QSortFilterProxyModel *>(list->model())->mapFromSource(list->files()->indexOf(path));
+        QStyleOptionViewItem option;
+        option.initFrom(list);
+        option.rect = list->visualRect(index);
+        option.features |= QStyleOptionViewItem::HasCheckIndicator;
+        const QRect box = list->style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &option, list);
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, box.center());
+    };
+    QCOMPARE(dialog.draft()->checkState(a), Qt::PartiallyChecked);
+    const Qt::CheckState cycle[] = {Qt::Checked, Qt::Unchecked, Qt::PartiallyChecked, Qt::Checked};
+    for (const Qt::CheckState state : cycle) {
+        clickBox(a);
+        QCOMPARE(dialog.draft()->checkState(a), state);
+    }
+    // With the keyboard as well.
+    list->setCurrentPath(a);
+    const Qt::CheckState keys[] = {Qt::Unchecked, Qt::PartiallyChecked};
+    for (const Qt::CheckState state : keys) {
+        QTest::keyClick(list, Qt::Key_Space);
+        QCOMPARE(dialog.draft()->checkState(a), state);
+    }
+    // A file that is not partly staged has two states.
+    QCOMPARE(dialog.draft()->checkState(b), Qt::Checked);
+    clickBox(b);
+    QCOMPARE(dialog.draft()->checkState(b), Qt::Unchecked);
+    clickBox(b);
+    QCOMPARE(dialog.draft()->checkState(b), Qt::Checked);
 }
 
 void CommitDialogTest::testStagedPartWithAnotherWholeFile()
