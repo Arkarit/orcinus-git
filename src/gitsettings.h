@@ -48,6 +48,10 @@ public:
     bool ownDiffWindow() const;
     void setOwnDiffWindow(bool own);
 
+    /// Untracked files mark the folders above them as modified (as TortoiseSVN's option); off by default.
+    bool untrackedMarksFolders() const;
+    void setUntrackedMarksFolders(bool marks);
+
     /// The commit dialog shows untracked files.
     bool commitShowsNew() const;
     void setCommitShowsNew(bool shown);

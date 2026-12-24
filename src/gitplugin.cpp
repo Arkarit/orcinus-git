@@ -8,6 +8,7 @@
 
 #include "gitoperations.h"
 #include "gitrepository.h"
+#include "gitsettings.h"
 #include "gitwindowextension.h"
 #include "lfsactions.h"
 #include "newfileactions.h"
@@ -31,6 +32,13 @@ GitPlugin::GitPlugin(QObject *parent)
     m_newFileActions = new NewFileActions(this);
     m_lfsActions = new LfsActions(this);
     connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, &GitPlugin::repositoryChanged);
+    m_untrackedMarksFolders = GitSettings::instance()->untrackedMarksFolders();
+    connect(GitSettings::instance(), &GitSettings::changed, this, [this]() {
+        const bool marks = GitSettings::instance()->untrackedMarksFolders();
+        if (m_untrackedMarksFolders.exchange(marks) != marks) {
+            Q_EMIT itemVersionsChanged();
+        }
+    });
 }
 
 GitPlugin::~GitPlugin() = default;
@@ -73,7 +81,7 @@ KVersionControlPlugin::ItemVersion GitPlugin::itemVersion(const KFileItem &item)
         return UnversionedVersion;
     }
     const QString path = relativePath(item);
-    return path.isNull() ? UnversionedVersion : m_status.versionOf(path, item.isDir());
+    return path.isNull() ? UnversionedVersion : m_status.versionOf(path, item.isDir(), m_untrackedMarksFolders);
 }
 
 QString GitPlugin::relativePath(const KFileItem &item) const

@@ -54,8 +54,13 @@ GitSettingsPage::GitSettingsPage(Parts parts, QWidget *parent)
         m_doubleClick->addItem(i18nc("@item:inlistbox action of a double click", "Open"), int(GitSettings::DoubleClick::Open));
         choose(m_doubleClick, int(settings->doubleClick()));
         layout->addRow(i18nc("@label:listbox", "Double click on a changed file:"), m_doubleClick);
+        m_untrackedMarksFolders = new QCheckBox(i18nc("@option:check", "Untracked files mark the folders above them as modified"), this);
+        m_untrackedMarksFolders->setObjectName(QStringLiteral("gitUntrackedMarksFolders"));
+        m_untrackedMarksFolders->setChecked(settings->untrackedMarksFolders());
+        layout->addRow(i18nc("@label", "Folder icons:"), m_untrackedMarksFolders);
         connect(m_diffProgram, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
         connect(m_doubleClick, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
+        connect(m_untrackedMarksFolders, &QCheckBox::toggled, this, &GitSettingsPage::changed);
     }
 
     if (parts.testFlag(Commit)) {
@@ -120,6 +125,7 @@ void GitSettingsPage::apply()
         return;
     }
     settings->setDoubleClick(GitSettings::DoubleClick(m_doubleClick->currentData().toInt()));
+    settings->setUntrackedMarksFolders(m_untrackedMarksFolders->isChecked());
     const QString program = m_diffProgram->currentData().toString();
     settings->setOwnDiffWindow(program == OwnWindow);
     // Git's own setting only if it has to change.
@@ -136,6 +142,7 @@ void GitSettingsPage::restoreDefaults()
     if (m_diffProgram) {
         choose(m_diffProgram, Automatic);
         choose(m_doubleClick, int(GitSettings::DoubleClick::Compare));
+        m_untrackedMarksFolders->setChecked(false);
     }
     if (m_commitShowsNew) {
         m_commitShowsNew->setChecked(true);

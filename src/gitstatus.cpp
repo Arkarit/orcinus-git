@@ -57,14 +57,16 @@ void parseHeader(const QByteArray &record, GitStatus::Branch *branch)
     }
 }
 
-/// Rank of a state for a folder: the higher, the more it matters.
-int folderRank(const GitStatus::Entry &entry)
+/// Rank of a state for a folder: the higher, the more it matters; 0 does not mark it.
+int folderRank(const GitStatus::Entry &entry, bool untrackedMarksFolders)
 {
     switch (entry.version) {
     case KVersionControlPlugin::ConflictingVersion:
         return 2;
     case KVersionControlPlugin::IgnoredVersion:
         return 0;
+    case KVersionControlPlugin::UnversionedVersion:
+        return untrackedMarksFolders ? 1 : 0;
     default:
         return 1;
     }
@@ -177,11 +179,15 @@ GitStatus GitStatus::parse(const QByteArray &output)
     return status;
 }
 
-KVersionControlPlugin::ItemVersion GitStatus::versionOf(const QString &path, bool isDir) const
+KVersionControlPlugin::ItemVersion GitStatus::versionOf(const QString &path, bool isDir, bool untrackedMarksFolders) const
 {
+    const auto marked = [isDir, untrackedMarksFolders](KVersionControlPlugin::ItemVersion version) {
+        return isDir && untrackedMarksFolders && version == KVersionControlPlugin::UnversionedVersion ? KVersionControlPlugin::LocallyModifiedUnstagedVersion
+                                                                                                      : version;
+    };
     const auto exact = m_entries.constFind(isDir ? path + QLatin1Char('/') : path);
     if (exact != m_entries.constEnd()) {
-        return exact->version;
+        return marked(exact->version);
     }
     if (!isDir) {
         const auto file = m_entries.constFind(path);
@@ -194,7 +200,7 @@ KVersionControlPlugin::ItemVersion GitStatus::versionOf(const QString &path, boo
     for (qsizetype slash = path.indexOf(QLatin1Char('/')); slash >= 0; slash = path.indexOf(QLatin1Char('/'), slash + 1)) {
         const auto folder = m_entries.constFind(path.left(slash + 1));
         if (folder != m_entries.constEnd()) {
-            return folder->version;
+            return marked(folder->version);
         }
     }
 
@@ -202,11 +208,12 @@ KVersionControlPlugin::ItemVersion GitStatus::versionOf(const QString &path, boo
         const QString prefix = path.isEmpty() ? QString() : path + QLatin1Char('/');
         const Entry *mostImportant = nullptr;
         for (const Entry &entry : m_entries) {
-            if (entry.path.startsWith(prefix) && (!mostImportant || folderRank(entry) > folderRank(*mostImportant))) {
+            if (entry.path.startsWith(prefix)
+                && (!mostImportant || folderRank(entry, untrackedMarksFolders) > folderRank(*mostImportant, untrackedMarksFolders))) {
                 mostImportant = &entry;
             }
         }
-        if (mostImportant && folderRank(*mostImportant) > 0) {
+        if (mostImportant && folderRank(*mostImportant, untrackedMarksFolders) > 0) {
             return mostImportant->version == KVersionControlPlugin::ConflictingVersion ? KVersionControlPlugin::ConflictingVersion
                                                                                        : KVersionControlPlugin::LocallyModifiedUnstagedVersion;
         }

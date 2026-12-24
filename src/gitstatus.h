@@ -61,9 +61,10 @@ public:
     /**
      * @return The state of the item at @p path (relative to the root). A folder that git does not
      *         report itself shows the most important change below it: a conflict, then any
-     *         other change (including new files); NormalVersion if nothing changed.
+     *         other change; NormalVersion if nothing changed. Untracked files count only with
+     *         @p untrackedMarksFolders, which also marks wholly untracked folders as modified.
      */
-    ItemVersion versionOf(const QString &path, bool isDir) const;
+    ItemVersion versionOf(const QString &path, bool isDir, bool untrackedMarksFolders = false) const;
 
     /// @return The state of @p entry as a word for lists, e.g. "Added", as TortoiseGit names it.
     static QString stateText(const Entry &entry);

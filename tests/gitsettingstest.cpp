@@ -156,18 +156,20 @@ void GitSettingsTest::testPage()
         QSignalSpy changed(&page, &Orcinus::SettingsPage::changed);
         choose(page.findChild<QComboBox *>(QStringLiteral("gitDoubleClick")), int(GitSettings::DoubleClick::Open));
         page.findChild<QCheckBox *>(QStringLiteral("gitCommitShowsNew"))->setChecked(false);
+        page.findChild<QCheckBox *>(QStringLiteral("gitUntrackedMarksFolders"))->setChecked(true);
         page.findChild<QSpinBox *>(QStringLiteral("gitSummaryLength"))->setValue(50);
         page.findChild<QSpinBox *>(QStringLiteral("gitLargeFileSize"))->setValue(0);
-        QCOMPARE(changed.count(), 4);
+        QCOMPARE(changed.count(), 5);
         if (const QString file = qEnvironmentVariable("ORCINUS_GIT_SCREENSHOT"); !file.isEmpty()) {
             QVERIFY(page.grab().save(file));
         }
         QCOMPARE(saved.count(), 0);
         page.apply();
     }
-    QCOMPARE(saved.count(), 4);
+    QCOMPARE(saved.count(), 5);
     QCOMPARE(settings->doubleClick(), GitSettings::DoubleClick::Open);
     QVERIFY(!settings->commitShowsNew());
+    QVERIFY(settings->untrackedMarksFolders());
     QCOMPARE(settings->summaryLength(), 50);
     QCOMPARE(settings->largeFileSize(), 0);
 
@@ -180,7 +182,7 @@ void GitSettingsTest::testPage()
     QCOMPARE(settings->summaryLength(), 72);
     QCOMPARE(settings->largeFileSize(), 50);
     QCOMPARE(settings->doubleClick(), GitSettings::DoubleClick::Compare);
-    QVERIFY(settings->commitShowsNew());
+    QVERIFY(settings->commitShowsNew() && !settings->untrackedMarksFolders());
 }
 
 void GitSettingsTest::testApplyWithoutChanges()

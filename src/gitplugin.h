@@ -11,6 +11,8 @@
 
 #include <Dolphin/KVersionControlPlugin>
 
+#include <atomic>
+
 #include <QMutex>
 #include <QPointer>
 
@@ -56,6 +58,7 @@ private:
     QPointer<QAction> m_overviewAction;
     NewFileActions *m_newFileActions = nullptr;
     LfsActions *m_lfsActions = nullptr;
+    std::atomic<bool> m_untrackedMarksFolders = false; ///< the setting, read in the GUI thread
 };
 
 #endif

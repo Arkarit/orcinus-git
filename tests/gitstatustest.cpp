@@ -16,6 +16,7 @@ private Q_SLOTS:
     void testStatesOfFiles_data();
     void testStatesOfFiles();
     void testFolders();
+    void testUntrackedMarksFolders();
     void testStagedAndUnstaged();
     void testBranch();
 };
@@ -91,6 +92,25 @@ void GitStatusTest::testFolders()
     QCOMPARE(status.versionOf(QStringLiteral("untouched"), true), KVersionControlPlugin::NormalVersion);
     // A prefix of a name is not a parent folder.
     QCOMPARE(status.versionOf(QStringLiteral("su"), true), KVersionControlPlugin::NormalVersion);
+}
+
+void GitStatusTest::testUntrackedMarksFolders()
+{
+    // src has only an untracked file, new is untracked as a whole, docs has a change.
+    const GitStatus status = GitStatus::parse(record("? src/new.py") + record("? new/") + record("1 .M N... 100644 100644 100644 1111111 1111111 docs/a.txt")
+                                              + record("? docs/b.txt"));
+    // Off (the default): only changes that can be committed mark folders.
+    QCOMPARE(status.versionOf(QStringLiteral("src"), true), KVersionControlPlugin::NormalVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("new"), true), KVersionControlPlugin::UnversionedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("docs"), true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    // On: untracked files and folders mark them as well.
+    QCOMPARE(status.versionOf(QStringLiteral("src"), true, true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("new"), true, true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("new/deeper"), true, true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    QCOMPARE(status.versionOf(QString(), true, true), KVersionControlPlugin::LocallyModifiedUnstagedVersion);
+    // Files keep their own state.
+    QCOMPARE(status.versionOf(QStringLiteral("src/new.py"), false, true), KVersionControlPlugin::UnversionedVersion);
+    QCOMPARE(status.versionOf(QStringLiteral("new/x.txt"), false, true), KVersionControlPlugin::UnversionedVersion);
 }
 
 void GitStatusTest::testStagedAndUnstaged()

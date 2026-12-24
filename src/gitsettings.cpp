@@ -65,6 +65,16 @@ void GitSettings::setOwnDiffWindow(bool own)
     write("General", "OwnDiffWindow", own, ownDiffWindow());
 }
 
+bool GitSettings::untrackedMarksFolders() const
+{
+    return config("General").readEntry("UntrackedMarksFolders", false);
+}
+
+void GitSettings::setUntrackedMarksFolders(bool marks)
+{
+    write("General", "UntrackedMarksFolders", marks, untrackedMarksFolders());
+}
+
 bool GitSettings::commitShowsNew() const
 {
     return config("Commit").readEntry("ShowNotVersioned", true);
