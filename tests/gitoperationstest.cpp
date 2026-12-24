@@ -5,6 +5,7 @@
  */
 
 #include "gitoperations.h"
+#include "giterrordialog.h"
 #include "gitjob.h"
 #include "gitplugin.h"
 #include "gitrepository.h"
@@ -13,10 +14,13 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QDialog>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QLabel>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -42,6 +46,9 @@ private Q_SLOTS:
     void testPushOfAnUpstreamBranch();
     void testFailedPush();
     void testPullConflict();
+    void testErrorExplanations_data();
+    void testErrorExplanations();
+    void testErrorDialogAsksTheAi();
     void testCancel();
     void testActionsFollowTheView();
     void testPublishBranch_data();
@@ -183,15 +190,25 @@ void GitOperationsTest::testFailedPush()
     QCOMPARE(changed.at(0).at(1).toString(), QString());
     QCOMPARE(head(QStringLiteral("remote.git")), remote);
 
-    QMessageBox *box = nullptr;
+    QDialog *box = nullptr;
     const QWidgetList widgets = QApplication::topLevelWidgets();
     for (QWidget *widget : widgets) {
         if (widget->objectName() == QLatin1String("gitErrorBox")) {
-            box = qobject_cast<QMessageBox *>(widget);
+            box = qobject_cast<QDialog *>(widget);
         }
     }
     QVERIFY(box);
-    QVERIFY2(box->informativeText().contains(QLatin1String("rejected")), qPrintable(box->informativeText()));
+    // Git's output as it is, a sentence that says what to do, and the next step as a button.
+    const QString output = box->findChild<QPlainTextEdit *>(QStringLiteral("gitErrorOutput"))->toPlainText();
+    QVERIFY2(output.contains(QLatin1String("rejected")), qPrintable(output));
+    QVERIFY(box->findChild<QLabel *>(QStringLiteral("gitErrorExplanation"))->text().contains(QLatin1String("Pull them first")));
+    QVERIFY(box->findChild<QPushButton *>(QStringLiteral("gitErrorPull")));
+    QVERIFY(!box->findChild<QPushButton *>(QStringLiteral("gitErrorAskAi"))); // no window with an AI panel
+    if (const QString file = qEnvironmentVariable("ORCINUS_GIT_SCREENSHOT"); !file.isEmpty()) {
+        box->show();
+        QVERIFY(QTest::qWaitForWindowExposed(box));
+        QVERIFY(box->grab().save(file));
+    }
     delete box;
 }
 
@@ -205,6 +222,87 @@ void GitOperationsTest::testPullConflict()
     const QString error = run(GitJob::Operation::Pull, QStringLiteral("b"));
     QVERIFY2(error.contains(QLatin1String("CONFLICT")), qPrintable(error));
     QCOMPARE(GitRepository(path(QStringLiteral("b"))).status().versionOf(QStringLiteral("file.txt"), false), KVersionControlPlugin::ConflictingVersion);
+}
+
+void GitOperationsTest::testErrorExplanations_data()
+{
+    QTest::addColumn<int>("operation");
+    QTest::addColumn<QString>("output");
+    QTest::addColumn<QString>("expected"); ///< a part of the explanation, empty for none
+    QTest::addColumn<bool>("pull");
+    using Operation = GitJob::Operation;
+    QTest::newRow("push rejected")
+        << int(Operation::Push)
+        << QStringLiteral(" ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'x'\nhint: Updates were rejected")
+        << QStringLiteral("Pull them first") << true;
+    QTest::newRow("push not fast-forward") << int(Operation::Push) << QStringLiteral(" ! [rejected]        main -> main (non-fast-forward)")
+                                           << QStringLiteral("Pull them first") << true;
+    QTest::newRow("local changes") << int(Operation::Pull)
+                                   << QStringLiteral(
+                                          "error: Your local changes to the following files would be overwritten by merge:\n\tdocs/notes.txt\n\tsrc/"
+                                          "app.py\nPlease commit your changes or stash them before you merge.\nAborting")
+                                   << QStringLiteral("docs/notes.txt, src/app.py") << false;
+    QTest::newRow("untracked in the way")
+        << int(Operation::SwitchBranch)
+        << QStringLiteral("error: The following untracked working tree files would be overwritten by checkout:\n\tversion.txt\nPlease move or remove them")
+        << QStringLiteral("version.txt") << false;
+    QTest::newRow("local changes, without tabs") << int(Operation::SwitchBranch)
+                                                 << QStringLiteral(
+                                                        "error: Your local changes to the following files would be overwritten by checkout:\na.txt\nb "
+                                                        "c.txt\nPlease commit your changes or stash them before you switch branches.\nAborting")
+                                                 << QStringLiteral("overwritten: a.txt, b c.txt.") << false;
+    QTest::newRow("conflict") << int(Operation::Pull)
+                              << QStringLiteral("CONFLICT (content): Merge conflict in settings.txt\nAutomatic merge failed; fix conflicts")
+                              << QStringLiteral("conflict") << false;
+    QTest::newRow("password") << int(Operation::Fetch) << QStringLiteral("fatal: Authentication failed for 'https://x/'") << QStringLiteral("sign in") << false;
+    QTest::newRow("ssh key") << int(Operation::Fetch) << QStringLiteral("git@x: Permission denied (publickey).\nfatal: Could not read from remote repository.")
+                             << QStringLiteral("SSH key") << false;
+    QTest::newRow("network") << int(Operation::Fetch) << QStringLiteral("fatal: unable to access 'https://x/': Could not resolve host: x")
+                             << QStringLiteral("cannot be reached") << false;
+    QTest::newRow("no repository") << int(Operation::Fetch) << QStringLiteral("fatal: '/nowhere' does not appear to be a git repository")
+                                   << QStringLiteral("no repository") << false;
+    QTest::newRow("no upstream") << int(Operation::Pull) << QStringLiteral("There is no tracking information for the current branch.")
+                                 << QStringLiteral("Push it once") << false;
+    QTest::newRow("no remote") << int(Operation::Push) << QStringLiteral("fatal: No configured push destination.") << QStringLiteral("no remote") << false;
+    QTest::newRow("unknown") << int(Operation::Fetch) << QStringLiteral("fatal: something new") << QString() << false;
+    // A rejected push is only that for a push.
+    QTest::newRow("rejected, but not a push") << int(Operation::Fetch) << QStringLiteral(" ! [rejected]        main -> main (non-fast-forward)") << QString()
+                                              << false;
+}
+
+void GitOperationsTest::testErrorExplanations()
+{
+    QFETCH(int, operation);
+    QFETCH(QString, output);
+    QFETCH(QString, expected);
+    QFETCH(bool, pull);
+    const GitErrorDialog::Explanation explanation = GitErrorDialog::explain(GitJob::Operation(operation), output);
+    if (expected.isEmpty()) {
+        QVERIFY2(explanation.text.isEmpty(), qPrintable(explanation.text));
+    } else {
+        QVERIFY2(explanation.text.contains(expected), qPrintable(explanation.text));
+    }
+    QCOMPARE(explanation.offerPull, pull);
+}
+
+void GitOperationsTest::testErrorDialogAsksTheAi()
+{
+    QWidget window;
+    FakeContext context;
+    context.mainWindow = &window;
+    GitWindowExtension extension(&context);
+    const QString output = QStringLiteral("fatal: something new");
+    GitErrorDialog dialog(GitJob::Operation::Fetch, path(QStringLiteral("b")), output, &window);
+    QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("gitErrorExplanation"))->isHidden());
+    QVERIFY(!dialog.findChild<QPushButton *>(QStringLiteral("gitErrorPull")));
+    auto *ask = dialog.findChild<QPushButton *>(QStringLiteral("gitErrorAskAi"));
+    QVERIFY(ask);
+    ask->click();
+    // Only into the input field; askAi() never sends.
+    QCOMPARE(context.aiPrompts.size(), 1);
+    QVERIFY(context.aiPrompts.constFirst().contains(output));
+    QVERIFY(context.aiPrompts.constFirst().contains(path(QStringLiteral("b"))));
+    QCOMPARE(dialog.result(), int(QDialog::Accepted));
 }
 
 void GitOperationsTest::testCancel()

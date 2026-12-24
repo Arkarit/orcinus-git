@@ -1,0 +1,209 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#include "giterrordialog.h"
+
+#include "gitoperations.h"
+#include "gitwindowextension.h"
+
+#include <Orcinus/WindowContext>
+
+#include <KLocalizedString>
+
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFontDatabase>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QPushButton>
+#include <QStyle>
+#include <QVBoxLayout>
+
+namespace
+{
+/// The files that git lists after @p intro, e.g. after "would be overwritten by merge:". Git indents
+/// them with a tab, but the output may come without it.
+QStringList filesAfter(const QString &output, const QString &intro)
+{
+    QStringList lines = output.mid(output.indexOf(intro)).split(QLatin1Char('\n'));
+    lines.removeFirst();
+    QStringList found;
+    for (const QString &line : std::as_const(lines)) {
+        const QString file = line.trimmed();
+        if (file.isEmpty() || file.startsWith(QLatin1String("Please ")) || file.startsWith(QLatin1String("Aborting")) || file.contains(QLatin1String(": "))) {
+            break;
+        }
+        found.append(file);
+    }
+    return found;
+}
+
+bool containsAny(const QString &output, std::initializer_list<const char *> texts)
+{
+    return std::any_of(texts.begin(), texts.end(), [&output](const char *text) {
+        return output.contains(QLatin1String(text));
+    });
+}
+}
+
+GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation, const QString &output)
+{
+    // Git's messages are not translated (LC_ALL=C).
+    if (operation == GitJob::Operation::Push && output.contains(QLatin1String("[rejected]")) && containsAny(output, {"(fetch first)", "(non-fast-forward)"})) {
+        return {i18nc("@info", "The remote repository has commits that are not here yet. Pull them first, then push again."), true};
+    }
+    const QString overwritten = QStringLiteral("Your local changes to the following files would be overwritten");
+    if (output.contains(overwritten)) {
+        return {i18nc("@info %1 is a list of files",
+                      "Your changes to these files are not committed yet and would be overwritten: %1. Commit them first, then try again.",
+                      filesAfter(output, overwritten).join(QLatin1String(", ")))};
+    }
+    const QString untracked = QStringLiteral("untracked working tree files would be");
+    if (output.contains(untracked)) {
+        return {i18nc("@info %1 is a list of files",
+                      "These untracked files are in the way: %1. Move, rename or delete them, then try again.",
+                      filesAfter(output, untracked).join(QLatin1String(", ")))};
+    }
+    if (containsAny(output, {"CONFLICT (", "Automatic merge failed"})) {
+        return {i18nc("@info",
+                      "Some remote changes conflict with yours. The files with conflicts are marked: resolve them in an editor, check them "
+                      "in the commit window and commit, that concludes the merge.")};
+    }
+    if (containsAny(output, {"Authentication failed", "could not read Username", "could not read Password", "Permission denied (publickey"})) {
+        return {i18nc("@info", "Git could not sign in to the remote repository. Check your user name and password, access token or SSH key.")};
+    }
+    if (containsAny(output, {"Could not resolve host", "Connection refused", "Connection timed out", "Failed to connect", "Network is unreachable"})) {
+        return {i18nc("@info", "The remote repository cannot be reached. Check the network connection and the address of the remote repository.")};
+    }
+    if (containsAny(output, {"does not appear to be a git repository", "Repository not found"})) {
+        return {i18nc("@info", "There is no repository at the address of the remote. Check the address, and whether you have access to it.")};
+    }
+    if (output.contains(QLatin1String("There is no tracking information for the current branch"))) {
+        return {i18nc("@info", "The current branch has no branch in the remote repository to pull from. Push it once to publish it.")};
+    }
+    if (containsAny(output, {"No configured push destination", "No such remote"})) {
+        return {i18nc("@info", "This repository has no remote repository to push to.")};
+    }
+    return {};
+}
+
+GitErrorDialog::GitErrorDialog(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window)
+    : QDialog(window ? window->window() : nullptr)
+    , m_operation(operation)
+    , m_root(root)
+    , m_output(output.trimmed())
+{
+    setObjectName(QStringLiteral("gitErrorBox"));
+    setWindowTitle(i18nc("@title:window", "Git"));
+    const Explanation explanation = explain(operation, m_output);
+
+    auto *layout = new QVBoxLayout(this);
+    auto *top = new QHBoxLayout;
+    auto *icon = new QLabel;
+    const int iconSize = style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, this);
+    icon->setPixmap(QIcon::fromTheme(QStringLiteral("dialog-error")).pixmap(iconSize));
+    icon->setAlignment(Qt::AlignTop);
+    top->addWidget(icon);
+    auto *texts = new QVBoxLayout;
+    auto *title = new QLabel(headline());
+    title->setObjectName(QStringLiteral("gitErrorHeadline"));
+    title->setTextFormat(Qt::PlainText);
+    QFont bold = title->font();
+    bold.setBold(true);
+    title->setFont(bold);
+    texts->addWidget(title);
+    auto *text = new QLabel(explanation.text);
+    text->setObjectName(QStringLiteral("gitErrorExplanation"));
+    text->setTextFormat(Qt::PlainText);
+    text->setWordWrap(true);
+    text->setVisible(!explanation.text.isEmpty());
+    texts->addWidget(text);
+    top->addLayout(texts, 1);
+    layout->addLayout(top);
+
+    // Git's own lines, as git breaks them: in a fixed font, so its hints stay readable.
+    auto *details = new QPlainTextEdit(m_output);
+    details->setObjectName(QStringLiteral("gitErrorOutput"));
+    details->setReadOnly(true);
+    details->setLineWrapMode(QPlainTextEdit::NoWrap);
+    const QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    details->setFont(fixed);
+    const QFontMetrics metrics(fixed);
+    const int lines = std::clamp(int(m_output.count(QLatin1Char('\n'))) + 1, 3, 14);
+    details->setMinimumHeight(metrics.lineSpacing() * lines + 2 * details->frameWidth() + 8);
+    layout->addWidget(details, 1);
+
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    const QPointer<QWidget> parentWindow = window;
+    if (explanation.offerPull) {
+        auto *pull = buttons->addButton(i18nc("@action:button", "Pull"), QDialogButtonBox::ActionRole);
+        pull->setObjectName(QStringLiteral("gitErrorPull"));
+        pull->setIcon(QIcon::fromTheme(QStringLiteral("vcs-pull")));
+        connect(pull, &QPushButton::clicked, this, [this, parentWindow]() {
+            GitOperations::instance()->start(GitJob::Operation::Pull, m_root, {}, parentWindow);
+            accept();
+        });
+    }
+    Orcinus::WindowContext *context = GitWindowExtension::contextOf(window ? window->window() : nullptr);
+    if (context && context->isAiAvailable()) {
+        auto *ask = buttons->addButton(i18nc("@action:button", "Ask the AI Assistant"), QDialogButtonBox::ActionRole);
+        ask->setObjectName(QStringLiteral("gitErrorAskAi"));
+        ask->setIcon(QIcon::fromTheme(QStringLiteral("help-hint")));
+        const QPointer<Orcinus::WindowContext> safeContext = context;
+        connect(ask, &QPushButton::clicked, this, [this, safeContext]() {
+            if (safeContext) {
+                // Into the input field only: the user decides whether to send it.
+                safeContext->askAi(i18nc("@info a request to an AI assistant; %1 says what failed, %2 is a folder, %3 the error message of Git",
+                                         "%1 (Git repository %2)\n\nGit's message:\n\n%3\n\nFind out why, and tell me how to fix it.",
+                                         headline(),
+                                         m_root,
+                                         m_output));
+            }
+            accept();
+        });
+    }
+    buttons->button(QDialogButtonBox::Close)->setDefault(true);
+    layout->addWidget(buttons);
+
+    const int width = std::min(metrics.horizontalAdvance(QLatin1Char('x')) * 90, 900);
+    // As high as git's lines need; QPlainTextEdit would ask for more.
+    resize(std::max(width, sizeHint().width()), minimumSizeHint().height());
+}
+
+GitErrorDialog::~GitErrorDialog() = default;
+
+GitErrorDialog *GitErrorDialog::show(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window)
+{
+    auto *dialog = new GitErrorDialog(operation, root, output, window);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    // Not exec(): the job ends whenever it wants, also while another dialog is open.
+    dialog->open();
+    return dialog;
+}
+
+QString GitErrorDialog::headline() const
+{
+    const QString name = QDir(m_root).dirName();
+    switch (m_operation) {
+    case GitJob::Operation::Fetch:
+        return i18nc("@info %1 is the folder name of a repository", "Fetching the remote changes of %1 failed.", name);
+    case GitJob::Operation::Pull:
+        return i18nc("@info %1 is the folder name of a repository", "Pulling the remote changes into %1 failed.", name);
+    case GitJob::Operation::Push:
+        return i18nc("@info %1 is the folder name of a repository", "Pushing %1 failed.", name);
+    case GitJob::Operation::SwitchBranch:
+        return i18nc("@info %1 is the folder name of a repository", "Switching the branch of %1 failed.", name);
+    case GitJob::Operation::DownloadLfs:
+        return i18nc("@info %1 is the folder name of a repository", "Downloading the Git LFS files of %1 failed.", name);
+    }
+    return QString();
+}
+
+#include "moc_giterrordialog.cpp"

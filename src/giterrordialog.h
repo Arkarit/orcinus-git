@@ -1,0 +1,49 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Orcinus contributors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later
+ */
+
+#ifndef ORCINUSGIT_GITERRORDIALOG_H
+#define ORCINUSGIT_GITERRORDIALOG_H
+
+#include "gitjob.h"
+
+#include <QDialog>
+
+class QPushButton;
+
+/**
+ * Says that a fetch, pull, push, switch or LFS download failed: what happened in a sentence where
+ * git's output is a known case, git's output itself below it, readable (fixed font, git's own
+ * line breaks), and the next step as buttons: Pull after a rejected push, and asking Orcinus' AI
+ * assistant about it if there is one.
+ */
+class GitErrorDialog : public QDialog
+{
+    Q_OBJECT
+
+public:
+    struct Explanation {
+        QString text; ///< empty for an unknown case
+        bool offerPull = false;
+    };
+    /// @param output git's output (LC_ALL=C).
+    static Explanation explain(GitJob::Operation operation, const QString &output);
+
+    /// @param window The main window, or a widget in it; may be null.
+    GitErrorDialog(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window);
+    ~GitErrorDialog() override;
+
+    /// Shows it without blocking, deleted when it is closed.
+    static GitErrorDialog *show(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window);
+
+private:
+    QString headline() const;
+
+    const GitJob::Operation m_operation;
+    const QString m_root;
+    const QString m_output;
+};
+
+#endif

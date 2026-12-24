@@ -1035,7 +1035,8 @@ void GitPanelTest::testSwitchKeepsLocalChanges()
     bool shown = false;
     for (QWidget *widget : widgets) {
         if (widget->objectName() == QLatin1String("gitErrorBox")) {
-            shown = qobject_cast<QMessageBox *>(widget)->informativeText().contains(QLatin1String("a.txt"));
+            shown = widget->findChild<QPlainTextEdit *>(QStringLiteral("gitErrorOutput"))->toPlainText().contains(QLatin1String("a.txt"))
+                && widget->findChild<QLabel *>(QStringLiteral("gitErrorExplanation"))->text().contains(QLatin1String("a.txt"));
             delete widget;
         }
     }
