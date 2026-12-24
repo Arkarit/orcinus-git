@@ -87,7 +87,7 @@ void WorkingTreeWindowTest::testContent()
     QVERIFY(window.findChild<QLabel *>(QStringLiteral("gitWindowBranch"))->text().contains(QLatin1String("<b>main</b>")));
     const auto *summary = window.findChild<QLabel *>(QStringLiteral("gitSummary"));
     QTRY_VERIFY2(summary->text().startsWith(QStringLiteral("Lines: +2 −2")), qPrintable(summary->text()));
-    QVERIFY(summary->text().contains(QLatin1String("Modified 3, added 0, deleted 0, renamed 0, conflicts 0, not versioned 1")));
+    QVERIFY(summary->text().contains(QLatin1String("Modified 3, added 0, deleted 0, renamed 0, conflicts 0, untracked 1")));
     QVERIFY(!window.findChild<QCheckBox *>(QStringLiteral("gitWholeProject"))->isEnabled());
 }
 
@@ -116,7 +116,9 @@ void WorkingTreeWindowTest::testOptions()
         WorkingTreeWindow window(m_repo->root(), {}, nullptr);
         QSignalSpy updated(&window, &WorkingTreeWindow::updated);
         QVERIFY(updated.wait());
-        window.findChild<QCheckBox *>(QStringLiteral("gitShowNew"))->setChecked(false);
+        auto *showNew = window.findChild<QCheckBox *>(QStringLiteral("gitShowNew"));
+        QVERIFY(showNew->text().contains(QLatin1String("untracked")) && showNew->text().contains(QLatin1String("(1)")));
+        showNew->setChecked(false);
         QCOMPARE(shown(window).size(), 3);
         window.findChild<QCheckBox *>(QStringLiteral("gitShowIgnored"))->setChecked(true);
         QTRY_VERIFY(shown(window).contains(QLatin1String("debug.log")));

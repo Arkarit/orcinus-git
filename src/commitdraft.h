@@ -21,7 +21,7 @@
  * the panels of all main windows show the same one, so what is started in one can be finished in
  * another. The message is also kept when the program ends.
  *
- * All changes are checked, files that are not versioned yet are not; checking one adds it. The user
+ * All changes are checked, untracked files are not; checking one adds it. The user
  * does not need to know what "staged" means. If only a part of a file was staged in a terminal, the
  * file is partially checked and just that part is committed. While a merge is in progress, all that
  * is staged belongs to the commit, and checking a file with conflicts marks them as resolved.

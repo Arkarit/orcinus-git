@@ -95,7 +95,7 @@ void GitFileListTest::testModel()
     const QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
     model.setFiles(m_repo->root(), GitRepository(m_repo->root()).changes().sortedEntries());
     QCOMPARE(model.rowCount(), 2);
-    QCOMPARE(model.index(1, 0).data().toString(), QStringLiteral("Not Versioned Files (1)"));
+    QCOMPARE(model.index(1, 0).data().toString(), QStringLiteral("Untracked Files (1)"));
     const QModelIndex file = model.indexOf(QStringLiteral("b.cpp"));
     QCOMPARE(file.siblingAtColumn(GitFileModel::ExtensionColumn).data().toString(), QStringLiteral(".cpp"));
     QVERIFY(!file.siblingAtColumn(GitFileModel::ModifiedColumn).data().toString().isEmpty());

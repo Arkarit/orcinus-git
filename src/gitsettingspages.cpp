@@ -59,13 +59,7 @@ GitSettingsPage::GitSettingsPage(Parts parts, QWidget *parent)
     }
 
     if (parts.testFlag(Commit)) {
-        m_commitFiles = new QComboBox(this);
-        m_commitFiles->setObjectName(QStringLiteral("gitCommitScope"));
-        m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "All changes, with these checked"), false);
-        m_commitFiles->addItem(i18nc("@item:inlistbox files in the commit dialog", "Only these files"), true);
-        choose(m_commitFiles, settings->commitOnlyChosen());
-        layout->addRow(i18nc("@label:listbox", "Commit of selected files shows:"), m_commitFiles);
-        m_commitShowsNew = new QCheckBox(i18nc("@option:check", "Show files that are not versioned"), this);
+        m_commitShowsNew = new QCheckBox(i18nc("@option:check", "Show untracked files"), this);
         m_commitShowsNew->setObjectName(QStringLiteral("gitCommitShowsNew"));
         m_commitShowsNew->setChecked(settings->commitShowsNew());
         layout->addRow(i18nc("@title:group", "Commit dialog:"), m_commitShowsNew);
@@ -76,7 +70,6 @@ GitSettingsPage::GitSettingsPage(Parts parts, QWidget *parent)
         m_summaryLength->setValue(settings->summaryLength());
         m_summaryLength->setSuffix(i18nc("@item:valuesuffix", " characters"));
         layout->addRow(i18nc("@label:spinbox", "Hint when the first line is longer than:"), m_summaryLength);
-        connect(m_commitFiles, &QComboBox::currentIndexChanged, this, &GitSettingsPage::changed);
         connect(m_commitShowsNew, &QCheckBox::toggled, this, &GitSettingsPage::changed);
         connect(m_summaryLength, &QSpinBox::valueChanged, this, &GitSettingsPage::changed);
     }
@@ -116,8 +109,7 @@ void GitSettingsPage::fillDiffPrograms()
 void GitSettingsPage::apply()
 {
     GitSettings *settings = GitSettings::instance();
-    if (m_commitFiles) {
-        settings->setCommitOnlyChosen(m_commitFiles->currentData().toBool());
+    if (m_commitShowsNew) {
         settings->setCommitShowsNew(m_commitShowsNew->isChecked());
         settings->setSummaryLength(m_summaryLength->value());
     }
@@ -145,8 +137,7 @@ void GitSettingsPage::restoreDefaults()
         choose(m_diffProgram, Automatic);
         choose(m_doubleClick, int(GitSettings::DoubleClick::Compare));
     }
-    if (m_commitFiles) {
-        choose(m_commitFiles, false);
+    if (m_commitShowsNew) {
         m_commitShowsNew->setChecked(true);
         m_summaryLength->setValue(GitSettings::DefaultSummaryLength);
     }

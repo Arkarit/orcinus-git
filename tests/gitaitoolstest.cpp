@@ -179,7 +179,7 @@ void GitAiToolsTest::testReading()
     const QStringList found = states(result);
     QVERIFY2(found.contains(QStringLiteral("a.txt=modified")), qPrintable(found.join(QLatin1Char(' '))));
     QVERIFY(found.contains(QStringLiteral("b.txt=deleted")));
-    QVERIFY(found.contains(QStringLiteral("new.txt=not versioned")));
+    QVERIFY(found.contains(QStringLiteral("new.txt=untracked")));
 
     result = call(QStringLiteral("diff"), {{QStringLiteral("files"), QJsonArray{QStringLiteral("a.txt")}}}, &context);
     QVERIFY(!result.error);

@@ -50,7 +50,6 @@ void CommitFileList::setDraft(CommitDraft *draft)
     }
     m_draft = draft;
     clear();
-    m_hiddenCount = 0;
     if (!draft) {
         return;
     }
@@ -79,7 +78,6 @@ void CommitFileList::showFiles()
             shown.append(entry);
         }
     }
-    m_hiddenCount = int(m_draft->entries().size() - shown.size());
     setFiles(m_draft->root(), shown);
     {
         const QSignalBlocker blocker(files());
@@ -91,11 +89,6 @@ void CommitFileList::showFiles()
     }
     viewport()->update();
     Q_EMIT filesShown();
-}
-
-int CommitFileList::hiddenCount() const
-{
-    return m_hiddenCount;
 }
 
 CommitDiffView::CommitDiffView(QWidget *parent)

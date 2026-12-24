@@ -26,7 +26,7 @@ QString groupTitle(GitFileModel::Group group, int count)
     case GitFileModel::ChangeGroup:
         return i18nc("@title:group Git, with the number of files", "Modified Files (%1)", count);
     case GitFileModel::NewGroup:
-        return i18nc("@title:group Git, with the number of files", "Not Versioned Files (%1)", count);
+        return i18nc("@title:group Git, with the number of files", "Untracked Files (%1)", count);
     case GitFileModel::IgnoredGroup:
         return i18nc("@title:group Git, with the number of files", "Ignored Files (%1)", count);
     case GitFileModel::GroupCount:

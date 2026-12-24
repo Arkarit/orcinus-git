@@ -153,7 +153,7 @@ std::optional<QStringList> relativeFiles(const QJsonArray &list, const QString &
 QString stateName(const GitStatus::Entry &entry)
 {
     if (entry.untracked) {
-        return QStringLiteral("not versioned");
+        return QStringLiteral("untracked");
     }
     switch (entry.version) {
     case KVersionControlPlugin::AddedVersion:
@@ -451,7 +451,7 @@ QList<AiToolInfo> GitAiTools::tools()
         tool(QStringLiteral("status"),
              i18nc("@label AI tool", "Show the status"),
              QStringLiteral("The branch, its upstream with commits ahead and behind, an operation in progress (merge, rebase, …) and the changed "
-                            "files with their state (modified, added, deleted, renamed, conflict, not versioned)."),
+                            "files with their state (modified, added, deleted, renamed, conflict, untracked)."),
              Kind::Read),
         tool(QStringLiteral("diff"),
              i18nc("@label AI tool", "Show the changes"),
@@ -472,7 +472,7 @@ QList<AiToolInfo> GitAiTools::tools()
              Kind::Read),
         tool(QStringLiteral("add"),
              i18nc("@label AI tool", "Add files to Git"),
-             QStringLiteral("Puts files that are not versioned under version control (git add), so they belong to the changes."),
+             QStringLiteral("Puts untracked files under version control (git add), so they belong to the changes."),
              Kind::LocalChange,
              {{QStringLiteral("files"), filesProperty(files)}},
              {QStringLiteral("files")}),

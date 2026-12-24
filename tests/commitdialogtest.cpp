@@ -517,7 +517,7 @@ void CommitDialogTest::testNewChanges()
     QCOMPARE(dialog.draft()->newChanges(), QStringList{QStringLiteral("c.txt")});
     QVERIFY(!news->isHidden());
     QVERIFY(news->text().contains(QLatin1Char('1')));
-    // Not versioned files are not checked, so there is nothing to say.
+    // Untracked files are not checked, so there is nothing to say.
     change(QStringLiteral("new.txt"));
     QTRY_COMPARE(dialog.draft()->entries().size(), 4);
     QCOMPARE(dialog.draft()->newChanges(), QStringList{QStringLiteral("c.txt")});

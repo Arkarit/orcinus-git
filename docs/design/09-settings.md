@@ -35,8 +35,7 @@ Where git has a setting of its own, we use that one instead of a second one, and
 
 | Setting | Default | Now |
 |---|---|---|
-| Opened for some files: show all changes, or only these | all | settings page; staged files are always listed |
-| Show not versioned files | on | settings page; in the window *Working Tree* a check box |
+| Show untracked files | on | settings page; a check box with their number in the commit window and in *Working Tree*. Opened for some files, the commit window always lists all changes (the option "only these files" was dropped 2026-12-24: it hid changes, and its "Show all" link broke the check box) |
 | Length of the summary line for the hint | 72 | settings page |
 | Number of recent messages that are kept | 25 | section 3 |
 | Action of the main button | Commit | section 3 |

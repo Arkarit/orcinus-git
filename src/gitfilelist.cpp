@@ -121,7 +121,7 @@ public:
     }
 };
 
-/// The group says already that a file is not versioned.
+/// The group says already that a file is untracked.
 class CompactStatusDelegate : public QStyledItemDelegate
 {
 public:

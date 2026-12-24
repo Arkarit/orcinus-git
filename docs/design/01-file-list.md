@@ -15,7 +15,7 @@ One list control (`CGitStatusListCtrl`) serves the commit dialog, *Check for Mod
 - **Columns:** Path, Filename, Extension, Status, Lines added, Lines removed, Last Modified, Size, LFS
   Lock Owner. A right click on the header chooses them; the choice is kept per dialog. Shown by default:
   Path, Extension, Status, Lines added, Lines removed; in *Check for Modifications* also Last Modified.
-- **Groups:** Modified Files, Not Versioned Files, Ignored Files; with a merge also Merged Files.
+- **Groups:** Modified Files, Untracked Files, Ignored Files; with a merge also Merged Files.
 - **Colors:** modified blue, added purple, deleted dark red, conflict bright red, not versioned black.
 - **Double click:** the diff. For a conflict: the merge tool.
 - **Menu for versioned files:** Compare with base (bold), Show changes as unified diff | Commit, Revert,

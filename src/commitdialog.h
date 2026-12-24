@@ -57,9 +57,7 @@ private:
     CommitDiffView *m_diff = nullptr;
     QLabel *m_branch = nullptr;
     QLabel *m_count = nullptr;
-    QLabel *m_hidden = nullptr; ///< how many files are not shown
     QCheckBox *m_showNew = nullptr;
-    bool m_showAll = false;
     bool m_closeAfterCommit = false;
 };
 

@@ -15,7 +15,7 @@
 #include <QIcon>
 
 /**
- * Changed files in groups (conflicts, modified, not versioned), with the columns of TortoiseGit's
+ * Changed files in groups (conflicts, modified, untracked), with the columns of TortoiseGit's
  * file list. See docs/design/01-file-list.md.
  */
 class GitFileModel : public QAbstractItemModel

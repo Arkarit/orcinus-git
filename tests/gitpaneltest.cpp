@@ -155,7 +155,7 @@ void GitPanelTest::testContent()
     panel.setRepository(m_repo->root(), m_repo->root());
     panel.activate();
     QVERIFY(updated.wait());
-    QCOMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (2): a.txt, c.txt"), QStringLiteral("Not Versioned Files (1): new/x.txt")}));
+    QCOMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (2): a.txt, c.txt"), QStringLiteral("Untracked Files (1): new/x.txt")}));
     QCOMPARE(panel.widget()->findChild<QToolButton *>(QStringLiteral("gitBranch"))->text(), QStringLiteral("main"));
     QCOMPARE(panel.widget()->findChild<QLabel *>(QStringLiteral("gitUpstream"))->text(), QStringLiteral("↑1 ↓0"));
     const auto *commits = panel.widget()->findChild<QTreeWidget *>(QStringLiteral("gitCommits"));
@@ -179,7 +179,7 @@ void GitPanelTest::testFollowsTheRepository()
     QVERIFY(updated.wait());
     QCOMPARE(changes(panel.get()), QStringList());
     context.setUrl(QUrl::fromLocalFile(other.root()));
-    QTRY_COMPARE(changes(panel.get()), QStringList{QStringLiteral("Not Versioned Files (1): o.txt")});
+    QTRY_COMPARE(changes(panel.get()), QStringList{QStringLiteral("Untracked Files (1): o.txt")});
     context.setUrl(QUrl::fromLocalFile(QStringLiteral("/")));
     QCOMPARE(changes(panel.get()), QStringList());
 }
@@ -510,7 +510,7 @@ void GitPanelTest::testIgnore()
     files(&panel)->fillContextMenu(&menu);
     find(menu, QStringLiteral("Git Ignore"))->trigger();
     QTRY_COMPARE(changes(&panel),
-                 QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Not Versioned Files (2): #1 xx.txt, sub/folder/file")}));
+                 QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Untracked Files (2): #1 xx.txt, sub/folder/file")}));
     QVERIFY(m_repo->read(QStringLiteral(".gitignore")).startsWith("*.o\n/"));
 
     // All files of the type; a pattern that is there already is not added again.
@@ -520,7 +520,7 @@ void GitPanelTest::testIgnore()
     QAction *ignoreType = find(typeMenu, QStringLiteral("Git Ignore All *.txt"));
     QVERIFY(ignoreType);
     ignoreType->trigger();
-    QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Not Versioned Files (1): sub/folder/file")}));
+    QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Untracked Files (1): sub/folder/file")}));
     const QByteArray content = m_repo->read(QStringLiteral(".gitignore"));
     QVERIFY(content.endsWith("\n*.txt\n"));
     QCOMPARE(GitRepository(m_repo->root()).ignore({QStringLiteral("*.txt")}), QString());
@@ -553,7 +553,7 @@ void GitPanelTest::testIgnoreFolder()
     QAction *ignore = find(menu, QStringLiteral("Git Ignore Folder sub/build/"));
     QVERIFY(ignore);
     ignore->trigger();
-    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Not Versioned Files (3): .gitignore, new.txt, sub/c.txt")});
+    QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Untracked Files (3): .gitignore, new.txt, sub/c.txt")});
 }
 
 void GitPanelTest::testCommit()

@@ -44,8 +44,8 @@ private Q_SLOTS:
     void testDiffProgram();
     void testDiffProgramOfTheUser();
     void testDoubleClick();
-    void testCommitOnlyChosen();
-    void testCommitKeepsStagedFilesVisible();
+    void testCommitListsAllChanges();
+    void testCommitToggleUntracked();
     void testCommitWithoutNewFiles();
     void testSummaryLength();
     void testPanel();
@@ -155,20 +155,18 @@ void GitSettingsTest::testPage()
         GitSettingsPage page;
         QSignalSpy changed(&page, &Orcinus::SettingsPage::changed);
         choose(page.findChild<QComboBox *>(QStringLiteral("gitDoubleClick")), int(GitSettings::DoubleClick::Open));
-        choose(page.findChild<QComboBox *>(QStringLiteral("gitCommitScope")), true);
         page.findChild<QCheckBox *>(QStringLiteral("gitCommitShowsNew"))->setChecked(false);
         page.findChild<QSpinBox *>(QStringLiteral("gitSummaryLength"))->setValue(50);
         page.findChild<QSpinBox *>(QStringLiteral("gitLargeFileSize"))->setValue(0);
-        QCOMPARE(changed.count(), 5);
+        QCOMPARE(changed.count(), 4);
         if (const QString file = qEnvironmentVariable("ORCINUS_GIT_SCREENSHOT"); !file.isEmpty()) {
             QVERIFY(page.grab().save(file));
         }
         QCOMPARE(saved.count(), 0);
         page.apply();
     }
-    QCOMPARE(saved.count(), 5);
+    QCOMPARE(saved.count(), 4);
     QCOMPARE(settings->doubleClick(), GitSettings::DoubleClick::Open);
-    QVERIFY(settings->commitOnlyChosen());
     QVERIFY(!settings->commitShowsNew());
     QCOMPARE(settings->summaryLength(), 50);
     QCOMPARE(settings->largeFileSize(), 0);
@@ -182,7 +180,7 @@ void GitSettingsTest::testPage()
     QCOMPARE(settings->summaryLength(), 72);
     QCOMPARE(settings->largeFileSize(), 50);
     QCOMPARE(settings->doubleClick(), GitSettings::DoubleClick::Compare);
-    QVERIFY(!settings->commitOnlyChosen() && settings->commitShowsNew());
+    QVERIFY(settings->commitShowsNew());
 }
 
 void GitSettingsTest::testApplyWithoutChanges()
@@ -274,38 +272,31 @@ void GitSettingsTest::testDoubleClick()
     QCOMPARE(defaultAction(), QStringLiteral("open"));
 }
 
-void GitSettingsTest::testCommitOnlyChosen()
+void GitSettingsTest::testCommitListsAllChanges()
 {
+    // Opened for one file: all changes are listed, only that one is checked.
     const QStringList all{QStringLiteral("a.txt"), QStringLiteral("b.txt"), QStringLiteral("new.txt")};
-    {
-        CommitDialog dialog(m_repo->root(), nullptr, {QStringLiteral("a.txt")});
-        QCOMPARE(listed(dialog), all);
-        QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("gitCommitHidden"))->isHidden());
-    }
-    GitSettings::instance()->setCommitOnlyChosen(true);
-    {
-        CommitDialog dialog(m_repo->root());
-        QCOMPARE(listed(dialog), all); // not opened for some files
-    }
     CommitDialog dialog(m_repo->root(), nullptr, {QStringLiteral("a.txt")});
-    QCOMPARE(listed(dialog), QStringList{QStringLiteral("a.txt")});
-    auto *hidden = dialog.findChild<QLabel *>(QStringLiteral("gitCommitHidden"));
-    QVERIFY(!hidden->isHidden());
-    QVERIFY(hidden->text().contains(QLatin1Char('2')));
-    Q_EMIT hidden->linkActivated(QString());
     QCOMPARE(listed(dialog), all);
-    QVERIFY(hidden->isHidden());
-    // The files that appear are not part of the commit by themselves.
     QCOMPARE(dialog.draft()->checkedPaths(), QStringList{QStringLiteral("a.txt")});
+    QVERIFY(!dialog.findChild<QLabel *>(QStringLiteral("gitCommitHidden")));
 }
 
-void GitSettingsTest::testCommitKeepsStagedFilesVisible()
+void GitSettingsTest::testCommitToggleUntracked()
 {
-    GitSettings::instance()->setCommitOnlyChosen(true);
-    m_repo->git("add b.txt");
-    CommitDialog dialog(m_repo->root(), nullptr, {QStringLiteral("a.txt")});
-    QCOMPARE(listed(dialog), QStringList({QStringLiteral("a.txt"), QStringLiteral("b.txt")}));
-    QCOMPARE(dialog.draft()->checkedPaths(), QStringList{QStringLiteral("a.txt")});
+    // Showing and hiding untracked files works every time (the old "Show all" link broke it).
+    const QStringList versioned{QStringLiteral("a.txt"), QStringLiteral("b.txt")};
+    const QStringList all = versioned + QStringList{QStringLiteral("new.txt")};
+    CommitDialog dialog(m_repo->root());
+    auto *box = dialog.findChild<QCheckBox *>(QStringLiteral("gitCommitShowNew"));
+    QVERIFY(box->isChecked());
+    QVERIFY(box->text().contains(QLatin1String("(1)")));
+    for (int i = 0; i < 3; ++i) {
+        box->setChecked(false);
+        QCOMPARE(listed(dialog), versioned);
+        box->setChecked(true);
+        QCOMPARE(listed(dialog), all);
+    }
 }
 
 void GitSettingsTest::testCommitWithoutNewFiles()

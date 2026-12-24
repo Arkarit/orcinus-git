@@ -73,7 +73,7 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     const std::pair<const char *, QString> kinds[] = {{"all", i18nc("@action link: check these files", "All")},
                                                       {"none", i18nc("@action link: check these files", "None")},
                                                       {"versioned", i18nc("@action link: check these files", "Versioned")},
-                                                      {"new", i18nc("@action link: check these files", "Not versioned")},
+                                                      {"new", i18nc("@action link: check these files", "Untracked")},
                                                       {"added", i18nc("@action link: check these files", "Added")},
                                                       {"deleted", i18nc("@action link: check these files", "Deleted")},
                                                       {"modified", i18nc("@action link: check these files", "Modified")}};
@@ -92,17 +92,14 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     m_files = new CommitFileList(GitFileList::Form::Full, QStringLiteral("gitCommitFiles"));
     m_files->setColumnShownByDefault(GitFileModel::ExtensionColumn, false); // the list is narrow
     m_files->setShown([this](const GitStatus::Entry &entry) {
-        const QStringList chosen = m_draft->chosen();
-        const bool isChosen = std::any_of(chosen.cbegin(), chosen.cend(), [&entry](const QString &path) {
-            return GitStatus::isBelow(entry.path, path);
-        });
-        // What may matter for this commit is always there: checked and staged files, conflicts, a merge.
-        if (m_showAll || isChosen || entry.staged || entry.version == KVersionControlPlugin::ConflictingVersion
-            || m_draft->checkState(entry.path) != Qt::Unchecked || m_draft->data().pending != GitRepository::Pending::None) {
+        if (!entry.untracked || GitSettings::instance()->commitShowsNew()) {
             return true;
         }
-        const bool onlyChosen = !chosen.isEmpty() && GitSettings::instance()->commitOnlyChosen();
-        return !onlyChosen && (GitSettings::instance()->commitShowsNew() || !entry.untracked);
+        // An untracked file is there anyway when the user chose it or checked it.
+        const QStringList chosen = m_draft->chosen();
+        return m_draft->checkState(entry.path) != Qt::Unchecked || std::any_of(chosen.cbegin(), chosen.cend(), [&entry](const QString &path) {
+                   return GitStatus::isBelow(entry.path, path);
+               });
     });
     changesSplitter->addWidget(m_files);
     m_diff = new CommitDiffView;
@@ -117,14 +114,10 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     layout->addWidget(splitter, 1);
 
     auto *filesRow = new QHBoxLayout;
-    m_showNew = new QCheckBox(i18nc("@option:check", "Show &not versioned files"));
+    m_showNew = new QCheckBox;
     m_showNew->setObjectName(QStringLiteral("gitCommitShowNew"));
     m_showNew->setChecked(GitSettings::instance()->commitShowsNew());
     filesRow->addWidget(m_showNew);
-    m_hidden = new QLabel;
-    m_hidden->setObjectName(QStringLiteral("gitCommitHidden"));
-    m_hidden->setTextInteractionFlags(Qt::TextBrowserInteraction);
-    filesRow->addWidget(m_hidden);
     filesRow->addStretch();
     m_count = new QLabel;
     m_count->setObjectName(QStringLiteral("gitCommitCountLabel"));
@@ -150,10 +143,6 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     connect(GitSettings::instance(), &GitSettings::changed, this, [this]() {
         const QSignalBlocker blocker(m_showNew);
         m_showNew->setChecked(GitSettings::instance()->commitShowsNew());
-        m_files->showFiles();
-    });
-    connect(m_hidden, &QLabel::linkActivated, this, [this]() {
-        m_showAll = true;
         m_files->showFiles();
     });
     connect(m_files, &GitFileList::currentPathChanged, this, [this]() {
@@ -238,10 +227,11 @@ void CommitDialog::updateLabels()
     m_branch->setText(branch.isEmpty() ? i18nc("@label", "Not on a branch (detached HEAD)")
                                        : i18nc("@label %1 is a branch name", "Commit to: <b>%1</b>", branch.toHtmlEscaped()));
     m_count->setText(i18nc("@info:status", "%1 files chosen, %2 in total", int(m_draft->checkedPaths().size()), int(m_draft->entries().size())));
-    const int hidden = m_files->hiddenCount();
-    m_hidden->setVisible(hidden > 0);
-    m_hidden->setText(i18ncp("@info", "%1 more file is not shown.", "%1 more files are not shown.", hidden)
-                      + QStringLiteral(" <a href=\"all\">%1</a>").arg(i18nc("@action link: show the files that are hidden", "Show all")));
+    const QList<GitStatus::Entry> entries = m_draft->entries();
+    const int untracked = int(std::count_if(entries.cbegin(), entries.cend(), [](const GitStatus::Entry &entry) {
+        return entry.untracked;
+    }));
+    m_showNew->setText(i18nc("@option:check %1 is a number of files", "Show &untracked files (%1)", untracked));
 }
 
 void CommitDialog::check(const QString &kind)

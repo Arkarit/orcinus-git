@@ -48,11 +48,7 @@ public:
     bool ownDiffWindow() const;
     void setOwnDiffWindow(bool own);
 
-    /// Opened for some files, the commit dialog shows only these.
-    bool commitOnlyChosen() const;
-    void setCommitOnlyChosen(bool only);
-
-    /// The commit dialog shows files that are not versioned.
+    /// The commit dialog shows untracked files.
     bool commitShowsNew() const;
     void setCommitShowsNew(bool shown);
 

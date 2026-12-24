@@ -59,7 +59,7 @@ WorkingTreeWindow::WorkingTreeWindow(const QString &root, const QStringList &fol
     const KConfigGroup state = stateGroup(QStringLiteral("Working Tree Window"));
     auto *bottom = new QHBoxLayout;
     auto *options = new QVBoxLayout;
-    m_showNew = new QCheckBox(i18nc("@option:check", "Show &not versioned files"));
+    m_showNew = new QCheckBox;
     m_showNew->setObjectName(QStringLiteral("gitShowNew"));
     m_showNew->setChecked(state.readEntry("ShowNotVersioned", true));
     options->addWidget(m_showNew);
@@ -129,6 +129,7 @@ WorkingTreeWindow::WorkingTreeWindow(const QString &root, const QStringList &fol
     connect(&m_monitor, &RepositoryMonitor::updated, this, &WorkingTreeWindow::updated);
     m_monitor.setIgnoredIncluded(m_showIgnored->isChecked());
     setFolders(folders);
+    updateSummary(); // the texts, before the status is read
     m_monitor.setRoot(root);
     m_monitor.setActive(true);
 
@@ -212,14 +213,14 @@ void WorkingTreeWindow::updateSummary()
     int deleted = 0;
     int renamed = 0;
     int conflicts = 0;
-    int notVersioned = 0;
+    int untracked = 0;
     for (const GitStatus::Entry &entry : std::as_const(m_entries)) {
         if (!isInFolders(entry.path)) {
             continue;
         }
         switch (entry.version) {
         case KVersionControlPlugin::UnversionedVersion:
-            ++notVersioned;
+            ++untracked;
             break;
         case KVersionControlPlugin::AddedVersion:
             ++added;
@@ -240,13 +241,14 @@ void WorkingTreeWindow::updateSummary()
     const GitRepository::LineCount lines = m_files->totalLines();
     m_summary->setText(i18nc("@info:status", "Lines: +%1 −%2", qMax(0, lines.added), qMax(0, lines.removed)) + QLatin1Char('\n')
                        + i18nc("@info:status",
-                               "Modified %1, added %2, deleted %3, renamed %4, conflicts %5, not versioned %6",
+                               "Modified %1, added %2, deleted %3, renamed %4, conflicts %5, untracked %6",
                                modified,
                                added,
                                deleted,
                                renamed,
                                conflicts,
-                               notVersioned));
+                               untracked));
+    m_showNew->setText(i18nc("@option:check %1 is a number of files", "Show &untracked files (%1)", untracked));
 }
 
 #include "moc_workingtreewindow.cpp"

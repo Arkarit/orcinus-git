@@ -65,16 +65,6 @@ void GitSettings::setOwnDiffWindow(bool own)
     write("General", "OwnDiffWindow", own, ownDiffWindow());
 }
 
-bool GitSettings::commitOnlyChosen() const
-{
-    return config("Commit").readEntry("OnlyChosenFiles", false);
-}
-
-void GitSettings::setCommitOnlyChosen(bool only)
-{
-    write("Commit", "OnlyChosenFiles", only, commitOnlyChosen());
-}
-
 bool GitSettings::commitShowsNew() const
 {
     return config("Commit").readEntry("ShowNotVersioned", true);

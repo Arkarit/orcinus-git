@@ -39,7 +39,6 @@ private:
     // Only those of the parts shown; the others are nullptr.
     QComboBox *m_diffProgram = nullptr;
     QComboBox *m_doubleClick = nullptr;
-    QComboBox *m_commitFiles = nullptr;
     QCheckBox *m_commitShowsNew = nullptr;
     QSpinBox *m_summaryLength = nullptr;
     QSpinBox *m_largeFileSize = nullptr;

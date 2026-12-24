@@ -34,8 +34,6 @@ public:
     /// Leaves out files for which @p shown returns false. Call showFiles() when its result changes.
     void setShown(const std::function<bool(const GitStatus::Entry &)> &shown);
     void showFiles();
-    /// The number of files that are left out.
-    int hiddenCount() const;
 
 Q_SIGNALS:
     void filesShown();
@@ -43,7 +41,6 @@ Q_SIGNALS:
 private:
     QPointer<CommitDraft> m_draft;
     std::function<bool(const GitStatus::Entry &)> m_shown;
-    int m_hiddenCount = 0;
 };
 
 /// The changes of the current file of a CommitDraft. Reads them only while it is visible.
