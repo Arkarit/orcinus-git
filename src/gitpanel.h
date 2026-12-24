@@ -22,6 +22,7 @@ class CommitDiffView;
 class CommitDraft;
 class CommitFileList;
 class CommitList;
+class KMessageWidget;
 class PanelSection;
 class QAction;
 class QLabel;
@@ -102,6 +103,8 @@ private:
     QToolButton *m_branch = nullptr;
     QLabel *m_upstream = nullptr;
     QLabel *m_pending = nullptr;
+    KMessageWidget *m_done = nullptr; ///< what the last operation did, for a few seconds
+    QTimer m_doneTimer;
     QLabel *m_missing = nullptr; ///< files that Git LFS has not downloaded
     QToolButton *m_link = nullptr;
     CommitFileList *m_changes = nullptr;

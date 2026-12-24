@@ -91,6 +91,9 @@ GitJob *GitOperations::start(GitJob::Operation operation, const QString &root, c
         m_jobs.remove(root);
         Q_EMIT runningChanged(root);
         Q_EMIT repositoryChanged(root, job->error() ? QString() : job->successMessage());
+        if (!job->error()) {
+            Q_EMIT jobSucceeded(root, job->successMessage());
+        }
         if (job->error() && job->error() != KJob::KilledJobError) {
             showError(job, window);
         }

@@ -72,6 +72,7 @@ private Q_SLOTS:
     void testDragging();
     void testBranches();
     void testSwitchBranch();
+    void testSwitchSaysSoInThePanel();
     void testSwitchKeepsLocalChanges();
     void testCreateBranch();
     void testDeleteBranch();
@@ -993,6 +994,25 @@ void GitPanelTest::testSwitchBranch()
     QVERIFY(changed.wait());
     QCOMPARE(m_repo->git("branch --show-current"), QStringLiteral("topic"));
     QVERIFY(changed.at(0).at(1).toString().contains(QLatin1String("topic")));
+}
+
+void GitPanelTest::testSwitchSaysSoInThePanel()
+{
+    // The result of push, pull, switch… appears where it was started, not only in the status bar.
+    m_repo->git("branch topic");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.widget()->resize(330, 800);
+    panel.widget()->show();
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    auto *done = panel.widget()->findChild<KMessageWidget *>(QStringLiteral("gitDone"));
+    QVERIFY(done->isHidden());
+    auto *menu = qobject_cast<BranchMenu *>(panel.widget()->findChild<QToolButton *>(QStringLiteral("gitBranch"))->menu());
+    menu->populate();
+    find(*menu, QStringLiteral("topic"))->trigger();
+    QTRY_VERIFY(done->isVisible());
+    QVERIFY(done->text().contains(QLatin1String("topic")));
 }
 
 void GitPanelTest::testSwitchKeepsLocalChanges()

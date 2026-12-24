@@ -54,6 +54,9 @@ Q_SIGNALS:
      */
     void repositoryChanged(const QString &root, const QString &message);
 
+    /// A job (fetch, pull, push, switch, LFS download) has succeeded; @p message says what it did.
+    void jobSucceeded(const QString &root, const QString &message);
+
     /// A view has read the states of its items again, usually because a file has changed.
     /// Emitted from a worker thread.
     void statusRead(const QString &root);

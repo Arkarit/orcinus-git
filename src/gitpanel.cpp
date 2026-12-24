@@ -39,6 +39,8 @@
 
 namespace
 {
+/// How long the result of an operation stays in the panel.
+constexpr auto DoneShownFor = std::chrono::seconds(6);
 QString pendingText(GitRepository::Pending pending)
 {
     switch (pending) {
@@ -130,6 +132,28 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     toolBar->addActions(actions);
     headLayout->addWidget(toolBar);
+
+    // Push, pull and the like answer here, where they were started.
+    m_done = new KMessageWidget;
+    m_done->setObjectName(QStringLiteral("gitDone"));
+    m_done->setMessageType(KMessageWidget::Positive);
+    m_done->setWordWrap(true);
+    m_done->setCloseButtonVisible(true);
+    m_done->hide();
+    headLayout->addWidget(m_done);
+    m_doneTimer.setSingleShot(true);
+    m_doneTimer.setInterval(DoneShownFor);
+    connect(&m_doneTimer, &QTimer::timeout, m_done, &KMessageWidget::animatedHide);
+    connect(GitOperations::instance(), &GitOperations::jobSucceeded, this, [this](const QString &root, const QString &message) {
+        if (message.isEmpty() || root != this->root()) {
+            return;
+        }
+        m_done->setText(message);
+        if (!m_done->isVisible() || m_done->isHideAnimationRunning()) {
+            m_done->animatedShow();
+        }
+        m_doneTimer.start();
+    });
 
     m_pending = new QLabel;
     m_pending->setObjectName(QStringLiteral("gitPending"));
@@ -497,6 +521,8 @@ void GitPanel::setRepository(const QString &root, const QString &shownRoot)
     m_commits->clear();
     m_branch->setText(QString());
     m_upstream->clear();
+    m_doneTimer.stop();
+    m_done->hide();
     m_pending->hide();
     m_widget->setCurrentIndex(root.isEmpty() ? 0 : 1);
     m_draft = root.isEmpty() ? nullptr : CommitDraft::of(root);
