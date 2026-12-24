@@ -195,6 +195,9 @@ GitFileList::GitFileList(Form form, const QString &name, QWidget *parent)
 
 GitFileList::~GitFileList()
 {
+    if (m_saveTimer.isActive()) {
+        saveHeader();
+    }
     m_lineReader.disconnect(this);
 }
 
@@ -244,9 +247,14 @@ void GitFileList::setUpHeader()
     // What the user changed, but not what the program sets up.
     connect(header, &QHeaderView::sectionMoved, this, &GitFileList::saveHeader);
     connect(header, &QHeaderView::sortIndicatorChanged, this, &GitFileList::saveHeader);
-    connect(header, &QHeaderView::sectionResized, this, [this]() {
-        if (QApplication::mouseButtons() & Qt::LeftButton) {
-            saveHeader();
+    // Only columns the user drags: the path column follows the width of the list, e.g. while a
+    // splitter is dragged. Saving writes the file, so not for each pixel.
+    m_saveTimer.setSingleShot(true);
+    m_saveTimer.setInterval(500);
+    connect(&m_saveTimer, &QTimer::timeout, this, &GitFileList::saveHeader);
+    connect(header, &QHeaderView::sectionResized, this, [this](int column) {
+        if (column != GitFileModel::PathColumn && (QApplication::mouseButtons() & Qt::LeftButton)) {
+            m_saveTimer.start();
         }
     });
 }

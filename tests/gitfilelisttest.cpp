@@ -37,6 +37,7 @@ private Q_SLOTS:
     void testSorting();
     void testCheckBoxes();
     void testColumnsAreKept();
+    void testWidthIsSavedOnlyForColumns();
     void testContextMenu();
     void testCopy();
     void testDiffTool();
@@ -227,6 +228,34 @@ void GitFileListTest::testColumnsAreKept()
     QCOMPARE(list.header()->sortIndicatorSection(), int(GitFileModel::StatusColumn));
     const GitFileList other(GitFileList::Form::Full, QStringLiteral("other"));
     QCOMPARE(other.header()->sortIndicatorSection(), int(GitFileModel::PathColumn));
+}
+
+void GitFileListTest::testWidthIsSavedOnlyForColumns()
+{
+    // Dragging a splitter changes the path column with the mouse button down: that must not write
+    // the state file for each pixel (it made the splitter of the commit window crawl).
+    const auto saved = []() {
+        return stateGroup(QStringLiteral("File Lists")).readEntry("widths", QByteArray());
+    };
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("widths"));
+    fill(&list);
+    list.resize(600, 300);
+    list.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&list));
+    QTest::mousePress(list.viewport(), Qt::LeftButton, {}, QPoint(1, 1));
+    QVERIFY(QApplication::mouseButtons() & Qt::LeftButton);
+    for (int width = 610; width < 700; width += 10) {
+        list.resize(width, 300);
+        QCoreApplication::processEvents();
+    }
+    QTest::qWait(700);
+    QVERIFY(saved().isEmpty());
+    // A column the user drags is saved, once.
+    list.header()->resizeSection(GitFileModel::StatusColumn, 150);
+    list.header()->resizeSection(GitFileModel::StatusColumn, 160);
+    QVERIFY(saved().isEmpty());
+    QTRY_VERIFY(!saved().isEmpty());
+    QTest::mouseRelease(list.viewport(), Qt::LeftButton, {}, QPoint(1, 1));
 }
 
 void GitFileListTest::testContextMenu()

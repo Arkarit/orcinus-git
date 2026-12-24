@@ -11,6 +11,7 @@
 
 #include <QFutureWatcher>
 #include <QPointer>
+#include <QTimer>
 #include <QTreeView>
 
 class LfsActions;
@@ -120,6 +121,7 @@ private:
     bool m_showInViewOffered = false;
     bool m_updating = false; ///< while files are replaced
     int m_restoredColumns = 0; ///< the columns whose state the user has saved
+    QTimer m_saveTimer; ///< saves the header once the user has stopped resizing a column
     QFutureWatcher<QHash<QString, GitRepository::LineCount>> m_lineReader;
     bool m_linesOutdated = false;
 };
