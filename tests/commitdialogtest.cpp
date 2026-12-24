@@ -8,10 +8,13 @@
 #include "commitdraft.h"
 #include "commitwidgets.h"
 #include "gitoperations.h"
+#include "gitrepository.h"
 #include "testrepository.h"
 
 #include <QDateTime>
+#include <QFile>
 #include <QLabel>
+#include <QLocale>
 #include <QMenu>
 #include <QPointer>
 #include <QSignalSpy>
@@ -49,6 +52,7 @@ private Q_SLOTS:
     void testMerge();
     void testRebaseIsRefused();
     void testDiff();
+    void testBinaryDiff();
     void testOpenedForSomeFiles();
     void testFilesAddedMeanwhile();
     void testSharedState();
@@ -427,6 +431,30 @@ void CommitDialogTest::testRebaseIsRefused()
     dialog.draft()->setMessage(QStringLiteral("Message"));
     QVERIFY(!dialog.draft()->canCommit());
     QVERIFY(dialog.draft()->problem().contains(QLatin1String("rebase")));
+}
+
+void CommitDialogTest::testBinaryDiff()
+{
+    // Git only says "Binary files … differ"; the sizes say more.
+    using DiffOf = GitRepository::DiffOf;
+    const GitRepository repository(m_repo->root());
+    const auto size = [](qint64 bytes) {
+        return QLocale().formattedDataSize(bytes);
+    };
+    const auto diff = [&](DiffOf of = DiffOf::WorkingTree) {
+        const QList<GitStatus::Entry> entries = repository.changes().sortedEntries();
+        return entries.isEmpty() ? QString() : repository.diff(entries.constFirst(), of);
+    };
+    const QByteArray data(3000, '\0');
+    m_repo->write(QStringLiteral("data.bin"), data);
+    QCOMPARE(diff(), QStringLiteral("data.bin\nNew binary file, %1\n").arg(size(3000)));
+    m_repo->git("add data.bin");
+    QCOMPARE(diff(DiffOf::Staged), QStringLiteral("data.bin\nNew binary file, %1\n").arg(size(3000)));
+    m_repo->commitAll("data");
+    m_repo->write(QStringLiteral("data.bin"), data + data);
+    QCOMPARE(diff(), QStringLiteral("data.bin\nBinary file, %1 → %2\n").arg(size(3000), size(6000)));
+    QVERIFY(QFile::remove(m_repo->path(QStringLiteral("data.bin"))));
+    QCOMPARE(diff(), QStringLiteral("data.bin\nDeleted binary file, %1\n").arg(size(3000)));
 }
 
 void CommitDialogTest::testDiff()

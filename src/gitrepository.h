@@ -277,6 +277,8 @@ private:
     Version storedVersion(const QString &object) const;
     /// @return What to show instead of a diff; empty if the file has nothing to do with Git LFS.
     QString lfsDiff(const GitStatus::Entry &entry, DiffOf of) const;
+    /// @return The sizes of a binary file, which git can only call "different".
+    QString binaryDiff(const GitStatus::Entry &entry, DiffOf of) const;
     /// The file that git runs before a push; it may not exist.
     QString prePushHook() const;
     enum class Questions {

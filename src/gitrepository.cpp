@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 
@@ -1029,6 +1030,34 @@ QString GitRepository::lfsDiff(const GitStatus::Entry &entry, DiffOf of) const
     return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
 }
 
+QString GitRepository::binaryDiff(const GitStatus::Entry &entry, DiffOf of) const
+{
+    Version before;
+    if (!entry.untracked && hasCommits()) {
+        before = storedVersion(QLatin1String("HEAD:") + (entry.originalPath.isEmpty() ? entry.path : entry.originalPath));
+    }
+    Version after;
+    if (of == DiffOf::Staged) {
+        after = storedVersion(QLatin1Char(':') + entry.path);
+    } else {
+        const QFileInfo file(QDir(m_root).filePath(entry.path));
+        after.exists = file.exists() && !file.isDir();
+        after.size = file.size();
+    }
+    const auto shown = [](qint64 size) {
+        return QLocale().formattedDataSize(size);
+    };
+    QString text;
+    if (!before.exists) {
+        text = i18nc("@info %1 is a size", "New binary file, %1", shown(after.size));
+    } else if (!after.exists) {
+        text = i18nc("@info %1 is a size", "Deleted binary file, %1", shown(before.size));
+    } else {
+        text = i18nc("@info the sizes before and after the change", "Binary file, %1 → %2", shown(before.size), shown(after.size));
+    }
+    return entry.path + QLatin1Char('\n') + text + QLatin1Char('\n');
+}
+
 QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
 {
     const QString lfs = lfsDiff(entry, of);
@@ -1061,6 +1090,11 @@ QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
     const Result result = run(arguments);
     if (!result.ok && result.output.isEmpty() && !entry.untracked) {
         return result.error;
+    }
+    // Git's messages are not translated (LC_ALL=C).
+    static const QRegularExpression binary(QStringLiteral("^Binary files .* differ$"), QRegularExpression::MultilineOption);
+    if (QString::fromUtf8(result.output).contains(binary)) {
+        return binaryDiff(entry, of);
     }
     constexpr qsizetype MaximumSize = 500 * 1000;
     if (result.output.size() > MaximumSize) {
