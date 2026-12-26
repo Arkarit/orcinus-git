@@ -40,7 +40,7 @@
 namespace
 {
 /// How long the result of an operation stays in the panel.
-constexpr auto DoneShownFor = std::chrono::seconds(6);
+constexpr auto DoneShownFor = std::chrono::seconds(4);
 /// How long the view may take to select what the panel asked for, e.g. in folders not listed yet.
 constexpr auto RequestTime = std::chrono::seconds(3);
 QString pendingText(GitRepository::Pending pending)
