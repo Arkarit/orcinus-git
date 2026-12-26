@@ -127,11 +127,13 @@ GitErrorDialog::GitErrorDialog(GitJob::Operation operation, const QString &root,
     top->addLayout(texts, 1);
     layout->addLayout(top);
 
-    // Git's own lines, as git breaks them: in a fixed font, so its hints stay readable.
+    // Git's own lines, as git breaks them: in a fixed font, so its hints stay readable. A line that is too
+    // long, e.g. with an address, is broken at the edge, so that nobody has to scroll for the end of it.
     auto *details = new QPlainTextEdit(m_output);
     details->setObjectName(QStringLiteral("gitErrorOutput"));
     details->setReadOnly(true);
-    details->setLineWrapMode(QPlainTextEdit::NoWrap);
+    details->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    details->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     const QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     details->setFont(fixed);
     const QFontMetrics metrics(fixed);

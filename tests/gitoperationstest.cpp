@@ -295,6 +295,8 @@ void GitOperationsTest::testErrorDialogAsksTheAi()
     GitErrorDialog dialog(GitJob::Operation::Fetch, path(QStringLiteral("b")), output, &window);
     QVERIFY(dialog.findChild<QLabel *>(QStringLiteral("gitErrorExplanation"))->isHidden());
     QVERIFY(!dialog.findChild<QPushButton *>(QStringLiteral("gitErrorPull")));
+    // Long lines are broken at the edge instead of being scrolled.
+    QCOMPARE(dialog.findChild<QPlainTextEdit *>(QStringLiteral("gitErrorOutput"))->lineWrapMode(), QPlainTextEdit::WidgetWidth);
     auto *ask = dialog.findChild<QPushButton *>(QStringLiteral("gitErrorAskAi"));
     QVERIFY(ask);
     ask->click();
