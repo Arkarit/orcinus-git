@@ -17,8 +17,11 @@
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QSignalSpy>
+#include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QStandardPaths>
+#include <QStyle>
+#include <QStyleOptionViewItem>
 #include <QTest>
 #include <QTreeView>
 
@@ -36,6 +39,7 @@ private Q_SLOTS:
     void testSameFilesAreNotReset();
     void testSorting();
     void testCheckBoxes();
+    void testCheckBoxOfSelectedFiles();
     void testColumnsAreKept();
     void testWidthIsSavedOnlyForColumns();
     void testContextMenu();
@@ -210,6 +214,64 @@ void GitFileListTest::testCheckBoxes()
     QCOMPARE(model->checkState(QStringLiteral("b.cpp")), Qt::Checked);
     QCOMPARE(changed.size(), 3);
     QVERIFY(!model->setData(model->indexOf(QStringLiteral("binary.bin")), Qt::Unchecked, Qt::CheckStateRole));
+}
+
+// As in TortoiseGit: the check box of one of several selected files is for all of them.
+void GitFileListTest::testCheckBoxOfSelectedFiles()
+{
+    GitFileList list(GitFileList::Form::Full, QStringLiteral("test"));
+    list.setCheckable(true);
+    fill(&list);
+    list.resize(600, 400);
+    list.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&list));
+    GitFileModel *model = list.files();
+    const QString a = QStringLiteral("a.txt");
+    const QString b = QStringLiteral("b.cpp");
+    const QString bin = QStringLiteral("binary.bin");
+    model->setCheckState(a, Qt::Checked);
+    model->setCheckState(b, Qt::Unchecked);
+    model->setCheckState(bin, Qt::Unchecked);
+    const auto checkBox = [&list, model](const QString &path) {
+        QStyleOptionViewItem option;
+        option.initFrom(&list);
+        option.rect = list.visualRect(qobject_cast<QSortFilterProxyModel *>(list.model())->mapFromSource(model->indexOf(path)));
+        option.features |= QStyleOptionViewItem::HasCheckIndicator;
+        return list.style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &option, &list).center();
+    };
+    const auto selected = [&list]() {
+        QStringList paths = list.selectedPaths();
+        paths.sort();
+        return paths;
+    };
+
+    // The clicked file decides; the others follow, and the selection stays.
+    list.setCurrentPath(b);
+    list.setSelectedPaths({a, b});
+    QTest::mouseClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(a));
+    QCOMPARE(model->checkState(a), Qt::Unchecked);
+    QCOMPARE(model->checkState(b), Qt::Unchecked);
+    QCOMPARE(model->checkState(bin), Qt::Unchecked);
+    QCOMPARE(selected(), QStringList({a, b}));
+    QTest::mouseClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(b));
+    QCOMPARE(model->checkState(a), Qt::Checked);
+    QCOMPARE(model->checkState(b), Qt::Checked);
+    QCOMPARE(selected(), QStringList({a, b}));
+
+    // The check box of a file that is not selected: only that one, as before.
+    QTest::mouseClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(bin));
+    QCOMPARE(model->checkState(bin), Qt::Checked);
+    QTest::mouseClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(bin));
+    QCOMPARE(model->checkState(bin), Qt::Unchecked);
+    QCOMPARE(model->checkState(a), Qt::Checked);
+    QCOMPARE(model->checkState(b), Qt::Checked);
+    QCOMPARE(selected(), QStringList({a, b}));
+
+    // Two quick clicks on the check box of a selected file: twice for all of them.
+    QTest::mouseDClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(a));
+    QCOMPARE(model->checkState(a), Qt::Checked);
+    QCOMPARE(model->checkState(b), Qt::Checked);
+    QCOMPARE(model->checkState(bin), Qt::Unchecked);
 }
 
 void GitFileListTest::testColumnsAreKept()

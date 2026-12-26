@@ -89,6 +89,8 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
     void currentChanged(const QModelIndex &current, const QModelIndex &previous) override;
     void paintEvent(QPaintEvent *event) override;
 
@@ -103,7 +105,12 @@ private:
     void saveHeader() const;
     void readLineCounts();
     void showLocks();
-    void toggleSelected();
+    /// Sets the selected files to the next state of @p reference, or of the current file.
+    void toggleSelected(const QString &reference = QString());
+    /// @return The file whose check box is at @p position.
+    QString checkBoxAt(const QPoint &position) const;
+    /// @return The file whose check box @p event is on, if the click is for all selected files.
+    QString groupCheckBoxAt(const QMouseEvent *event) const;
     void open(const QString &path, bool choose);
 
     const Form m_form;
@@ -120,6 +127,7 @@ private:
     bool m_commitOffered = false;
     bool m_showInViewOffered = false;
     bool m_updating = false; ///< while files are replaced
+    QString m_groupCheck; ///< the file whose check box was pressed for all selected files
     int m_restoredColumns = 0; ///< the columns whose state the user has saved
     QTimer m_saveTimer; ///< saves the header once the user has stopped resizing a column
     QFutureWatcher<QHash<QString, GitRepository::LineCount>> m_lineReader;

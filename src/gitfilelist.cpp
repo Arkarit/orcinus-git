@@ -34,6 +34,8 @@
 #include <QStyledItemDelegate>
 #include <QtConcurrent>
 
+#include <utility>
+
 namespace
 {
 /// Sorts the files within their groups; the groups keep their order.
@@ -470,10 +472,13 @@ void GitFileList::paintEvent(QPaintEvent *event)
     }
 }
 
-void GitFileList::toggleSelected()
+void GitFileList::toggleSelected(const QString &clicked)
 {
     const QStringList paths = selectedPaths();
-    const QString reference = paths.contains(currentPath()) || paths.isEmpty() ? currentPath() : paths.constFirst();
+    QString reference = clicked;
+    if (reference.isEmpty()) {
+        reference = paths.contains(currentPath()) || paths.isEmpty() ? currentPath() : paths.constFirst();
+    }
     const Qt::CheckState state = m_model->nextCheckState(reference);
     for (const QString &path : paths.isEmpty() ? QStringList{reference} : paths) {
         if (!m_model->isLocked(path)) {
@@ -513,17 +518,61 @@ void GitFileList::mouseDoubleClickEvent(QMouseEvent *event)
         QTreeView::mouseDoubleClickEvent(event);
         return;
     }
-    if (m_model->isCheckable() && index.column() == GitFileModel::PathColumn) {
-        QStyleOptionViewItem option;
-        initViewItemOption(&option);
-        option.rect = visualRect(index);
-        option.features |= QStyleOptionViewItem::HasCheckIndicator;
-        if (style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &option, this).contains(event->position().toPoint())) {
-            QTreeView::mouseDoubleClickEvent(event); // two quick clicks on the check box
-            return;
+    if (!checkBoxAt(event->position().toPoint()).isEmpty()) {
+        // Two quick clicks on the check box.
+        m_groupCheck = groupCheckBoxAt(event);
+        if (m_groupCheck.isEmpty()) {
+            QTreeView::mouseDoubleClickEvent(event);
         }
+        return;
     }
     activateFile(path);
+}
+
+QString GitFileList::checkBoxAt(const QPoint &position) const
+{
+    const QModelIndex index = indexAt(position);
+    const QString path = pathOf(index);
+    if (path.isEmpty() || !m_model->isCheckable() || index.column() != GitFileModel::PathColumn) {
+        return QString();
+    }
+    QStyleOptionViewItem option;
+    initViewItemOption(&option);
+    option.rect = visualRect(index);
+    option.features |= QStyleOptionViewItem::HasCheckIndicator;
+    return style()->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &option, this).contains(position) ? path : QString();
+}
+
+QString GitFileList::groupCheckBoxAt(const QMouseEvent *event) const
+{
+    // As in TortoiseGit: the check box of one of several selected files is for all of them.
+    if (event->button() != Qt::LeftButton || event->modifiers() != Qt::NoModifier) {
+        return QString();
+    }
+    const QString path = checkBoxAt(event->position().toPoint());
+    const QStringList selected = selectedPaths();
+    return selected.size() > 1 && selected.contains(path) && !m_model->isLocked(path) ? path : QString();
+}
+
+void GitFileList::mousePressEvent(QMouseEvent *event)
+{
+    // The selection stays.
+    m_groupCheck = groupCheckBoxAt(event);
+    if (m_groupCheck.isEmpty()) {
+        QTreeView::mousePressEvent(event);
+    }
+}
+
+void GitFileList::mouseReleaseEvent(QMouseEvent *event)
+{
+    const QString pressed = std::exchange(m_groupCheck, QString());
+    if (pressed.isEmpty()) {
+        QTreeView::mouseReleaseEvent(event);
+        return;
+    }
+    if (checkBoxAt(event->position().toPoint()) == pressed) {
+        toggleSelected(pressed);
+    }
 }
 
 void GitFileList::activateFile(const QString &path)
