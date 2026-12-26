@@ -362,6 +362,12 @@ void GitPanel::linkToView()
     }
     m_requested = requested;
     if (link != GitSettings::LinkFiles::Folder) {
+        // The view may be in a subfolder, e.g. after "Go to Folder": it goes back to the top of
+        // the repository, so that expanding works there instead of going from folder to folder.
+        const QUrl top = QUrl::fromLocalFile(m_shownRoot);
+        if (!m_context->url().adjusted(QUrl::StripTrailingSlash).isParentOf(urls.constFirst())) {
+            m_context->openUrl(top);
+        }
         m_context->revealItems(urls,
                                link == GitSettings::LinkFiles::Expand ? Orcinus::WindowContext::Reveal::Expand
                                                                       : Orcinus::WindowContext::Reveal::ExpandAndCollapse);

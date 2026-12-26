@@ -312,6 +312,18 @@ void GitPanelTest::testLinkToView()
     QTRY_COMPARE(context.revealed, QList<QUrl>({a}));
     QCOMPARE(context.lastReveal, Orcinus::WindowContext::Reveal::ExpandAndCollapse);
 
+    // The view is in a subfolder, e.g. after "Go to Folder": it goes back to the top first.
+    context.setUrl(url(QStringLiteral("sub")));
+    select({QStringLiteral("a.txt")}, QStringLiteral("a.txt"));
+    QTRY_COMPARE(context.url(), QUrl::fromLocalFile(m_repo->root()));
+    QCOMPARE(context.revealed, QList<QUrl>({a}));
+    // A file below the view: it stays where it is.
+    context.setUrl(url(QStringLiteral("sub")));
+    select({QStringLiteral("sub/b.txt")}, QStringLiteral("sub/b.txt"));
+    QTRY_COMPARE(context.revealed, QList<QUrl>({b}));
+    QCOMPARE(context.url(), url(QStringLiteral("sub")));
+    context.setUrl(QUrl::fromLocalFile(m_repo->root()));
+
     // Nothing to show for a deleted file.
     context.revealed.clear();
     select({QStringLiteral("c.txt")}, QStringLiteral("c.txt"));
