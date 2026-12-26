@@ -392,6 +392,20 @@ void GitPanelTest::testLinkFromView()
     QTest::qWait(250);
     QCOMPARE(context.revealed, QList<QUrl>());
 
+    // While the view goes to what the panel asked for, it may select something else on the way,
+    // e.g. the folder it comes from. That does not come back to the panel, nor does the answer.
+    list->setCurrentPath(QStringLiteral("a.txt"));
+    list->setSelectedPaths({QStringLiteral("a.txt"), QStringLiteral("sub/b.txt")});
+    QTRY_COMPARE(context.revealed.size(), 2);
+    selectInView({url(QStringLiteral("sub"))});
+    selectInView({url(QStringLiteral("c.txt")), url(QStringLiteral("a.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList({QStringLiteral("a.txt"), QStringLiteral("sub/b.txt")}));
+    // The answer has come: what the user selects in the view counts again.
+    selectInView({url(QStringLiteral("a.txt")), url(QStringLiteral("sub/b.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList({QStringLiteral("a.txt"), QStringLiteral("sub/b.txt")}));
+    selectInView({url(QStringLiteral("sub/b.txt"))});
+    QCOMPARE(list->selectedPaths(), QStringList{QStringLiteral("sub/b.txt")});
+
     // The same selection once more, e.g. because a folder was expanded, is no new one.
     selectInView({url(QStringLiteral("a.txt"))});
     list->setSelectedPaths({QStringLiteral("sub/b.txt")});

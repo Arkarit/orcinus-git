@@ -41,6 +41,8 @@ namespace
 {
 /// How long the result of an operation stays in the panel.
 constexpr auto DoneShownFor = std::chrono::seconds(6);
+/// How long the view may take to select what the panel asked for, e.g. in folders not listed yet.
+constexpr auto RequestTime = std::chrono::seconds(3);
 QString pendingText(GitRepository::Pending pending)
 {
     switch (pending) {
@@ -361,6 +363,7 @@ void GitPanel::linkToView()
         return;
     }
     m_requested = requested;
+    m_requestDeadline.setRemainingTime(RequestTime);
     if (link != GitSettings::LinkFiles::Folder) {
         // The view may be in a subfolder, e.g. after "Go to Folder": it goes back to the top of
         // the repository, so that expanding works there instead of going from folder to folder.
@@ -393,9 +396,17 @@ void GitPanel::linkFromView(const QList<QUrl> &selection)
     if (selected == std::exchange(m_viewSelection, selected) || selected.isEmpty()) {
         return;
     }
-    // The answer to linkToView(); it may leave out files, which stay selected here.
-    if (std::exchange(m_requested, {}).contains(selected)) {
-        return;
+    if (!m_requested.isEmpty()) {
+        // The answer to linkToView(); it may leave out files, which stay selected here.
+        if (m_requested.contains(selected)) {
+            m_requested.clear();
+            return;
+        }
+        // On the way to it, e.g. the folder the view comes from, or while folders are expanded.
+        if (!m_requestDeadline.hasExpired()) {
+            return;
+        }
+        m_requested.clear();
     }
     if (GitSettings::instance()->linkFiles() == GitSettings::LinkFiles::No || !m_active || !m_draft) {
         return;

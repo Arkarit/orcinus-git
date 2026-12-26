@@ -11,6 +11,7 @@
 
 #include <Orcinus/Panel>
 
+#include <QDeadlineTimer>
 #include <QPointer>
 #include <QSet>
 #include <QTimer>
@@ -92,6 +93,7 @@ private:
     bool m_linking = false; ///< the selection of the panel comes from the view
     QSet<QUrl> m_viewSelection; ///< the last one that is known
     QSet<QUrl> m_requested; ///< the view was asked to select these and has not done it yet
+    QDeadlineTimer m_requestDeadline; ///< until then, other selections of the view are on the way to it
     bool m_wide = false;
     bool m_arranged = false;
 
