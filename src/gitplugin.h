@@ -13,6 +13,7 @@
 
 #include <atomic>
 
+#include <QHash>
 #include <QMutex>
 #include <QPointer>
 
@@ -47,12 +48,17 @@ private:
     void checkForModifications();
     /// @return The path relative to the root, empty for the root itself; null if it is elsewhere.
     QString relativePath(const KFileItem &item) const;
+    /// @return The status of the folder that @p item is in, as read last.
+    const GitStatus &statusOf(const KFileItem &item) const;
     void repositoryChanged(const QString &root, const QString &message);
 
     mutable QMutex m_mutex; ///< guards the members below between the worker and the GUI thread
     QString m_root; ///< as git reports it, without symbolic links
     QString m_shownRoot; ///< the same folder in the paths of the items, maybe through a link
-    GitStatus m_status;
+    GitStatus m_status; ///< of the folder that is being read
+    /// The status of each folder read, by its path as the view shows it: the view reads every expanded folder
+    /// on its own, and the context menu may be opened for an item in any of them.
+    QHash<QString, GitStatus> m_statusOf;
     mutable QStringList m_chosen; ///< what the context menu was opened for, relative to the root
     QPointer<QAction> m_commitAction;
     QPointer<QAction> m_overviewAction;

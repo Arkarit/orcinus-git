@@ -196,6 +196,10 @@ void GitPluginTest::testActionsForNewFiles()
     QCOMPARE(names(plugin.versionControlActions({item(QStringLiteral("modified.txt")), item(QStringLiteral("build"))})), QStringList());
     QCOMPARE(names(plugin.versionControlActions({item(QStringLiteral("new folder"))})), QStringList({QStringLiteral("gitAdd"), QStringLiteral("gitIgnore")}));
     plugin.endRetrieval();
+    // The view reads each expanded folder after its parent: the menu of a file above still knows that it is new.
+    QVERIFY(plugin.beginRetrieval(m_dir->filePath(QStringLiteral("sub"))));
+    plugin.endRetrieval();
+    QCOMPARE(names(plugin.versionControlActions({item(QStringLiteral("new folder"))})), QStringList({QStringLiteral("gitAdd"), QStringLiteral("gitIgnore")}));
 
     // Also through a symbolic link, and only for the new one of the files.
     QVERIFY(plugin.beginRetrieval(link));

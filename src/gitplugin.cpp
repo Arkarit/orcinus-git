@@ -20,6 +20,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 
 GitPlugin::GitPlugin(QObject *parent)
@@ -62,9 +63,13 @@ bool GitPlugin::beginRetrieval(const QString &directory)
     const GitStatus status = GitRepository(root).status(QDir(directory).canonicalPath());
     const QString shownRoot = GitRepository::findRoot(directory);
     QMutexLocker locker(&m_mutex);
+    if (root != m_root) {
+        m_statusOf.clear();
+    }
     m_root = root;
     m_shownRoot = QDir(shownRoot).canonicalPath() == root ? shownRoot : root;
     m_status = status;
+    m_statusOf.insert(QDir::cleanPath(directory), status);
     locker.unlock();
     GitOperations::instance()->notifyStatusRead(root);
     return true;
@@ -93,6 +98,13 @@ QString GitPlugin::relativePath(const KFileItem &item) const
     return path == QLatin1String(".") ? QStringLiteral("") : path;
 }
 
+const GitStatus &GitPlugin::statusOf(const KFileItem &item) const
+{
+    const QString folder = QFileInfo(QDir::cleanPath(item.localPath())).path();
+    const auto found = m_statusOf.constFind(folder);
+    return found != m_statusOf.cend() ? *found : m_status;
+}
+
 QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) const
 {
     QMutexLocker locker(&m_mutex);
@@ -104,9 +116,10 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
         const QString path = relativePath(item);
         rootChosen = rootChosen || path.isEmpty();
         m_chosen.append(item.isDir() ? path + QLatin1Char('/') : path);
-        if (!path.isEmpty() && m_status.versionOf(path, item.isDir()) == UnversionedVersion) {
+        const GitStatus &status = statusOf(item);
+        if (!path.isEmpty() && status.versionOf(path, item.isDir()) == UnversionedVersion) {
             newFiles.append(item.isDir() ? path + QLatin1Char('/') : path);
-        } else if (!path.isEmpty() && !item.isDir() && m_status.versionOf(path, false) != IgnoredVersion) {
+        } else if (!path.isEmpty() && !item.isDir() && status.versionOf(path, false) != IgnoredVersion) {
             versionedFiles.append(path);
         }
     }
