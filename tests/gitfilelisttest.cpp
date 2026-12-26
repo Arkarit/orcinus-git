@@ -15,6 +15,7 @@
 #include <QDialog>
 #include <QHeaderView>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QSignalSpy>
 #include <QSortFilterProxyModel>
@@ -266,6 +267,29 @@ void GitFileListTest::testCheckBoxOfSelectedFiles()
     QCOMPARE(model->checkState(a), Qt::Checked);
     QCOMPARE(model->checkState(b), Qt::Checked);
     QCOMPARE(selected(), QStringList({a, b}));
+
+    // The mouse moves a little while it is pressed: the selection stays, and nothing is selected
+    // from where the click before was.
+    list.setCurrentPath(bin);
+    list.setSelectedPaths({bin});
+    QTest::mouseClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(bin)); // the click before
+    model->setCheckState(bin, Qt::Unchecked);
+    list.setCurrentPath(a);
+    list.setSelectedPaths({a, b});
+    QTest::mousePress(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(a));
+    QMouseEvent move(QEvent::MouseMove,
+                     checkBox(a) + QPoint(2, 1),
+                     list.viewport()->mapToGlobal(checkBox(a) + QPoint(2, 1)),
+                     Qt::NoButton,
+                     Qt::LeftButton,
+                     Qt::NoModifier);
+    QApplication::sendEvent(list.viewport(), &move);
+    QTest::mouseRelease(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(a) + QPoint(2, 1));
+    QCOMPARE(selected(), QStringList({a, b}));
+    QCOMPARE(model->checkState(a), Qt::Unchecked);
+    QCOMPARE(model->checkState(b), Qt::Unchecked);
+    model->setCheckState(a, Qt::Checked);
+    model->setCheckState(b, Qt::Checked);
 
     // Two quick clicks on the check box of a selected file: twice for all of them.
     QTest::mouseDClick(list.viewport(), Qt::LeftButton, Qt::NoModifier, checkBox(a));

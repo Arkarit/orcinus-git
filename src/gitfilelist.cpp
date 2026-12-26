@@ -563,6 +563,14 @@ void GitFileList::mousePressEvent(QMouseEvent *event)
     }
 }
 
+void GitFileList::mouseMoveEvent(QMouseEvent *event)
+{
+    // Qt would select from where the last click before was, as the press did not reach it.
+    if (m_groupCheck.isEmpty()) {
+        QTreeView::mouseMoveEvent(event);
+    }
+}
+
 void GitFileList::mouseReleaseEvent(QMouseEvent *event)
 {
     const QString pressed = std::exchange(m_groupCheck, QString());
