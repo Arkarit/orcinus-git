@@ -255,6 +255,11 @@ void GitOperationsTest::testErrorExplanations_data()
                               << QStringLiteral("CONFLICT (content): Merge conflict in settings.txt\nAutomatic merge failed; fix conflicts")
                               << QStringLiteral("conflict") << false;
     QTest::newRow("password") << int(Operation::Fetch) << QStringLiteral("fatal: Authentication failed for 'https://x/'") << QStringLiteral("sign in") << false;
+    QTest::newRow("password dialog canceled")
+        << int(Operation::Fetch)
+        << QStringLiteral(
+               "error: unable to read askpass response from '/usr/bin/ksshaskpass'\nfatal: could not read Username for 'http://x': terminal prompts disabled")
+        << QStringLiteral("was canceled") << false;
     QTest::newRow("ssh key") << int(Operation::Fetch) << QStringLiteral("git@x: Permission denied (publickey).\nfatal: Could not read from remote repository.")
                              << QStringLiteral("SSH key") << false;
     QTest::newRow("network") << int(Operation::Fetch) << QStringLiteral("fatal: unable to access 'https://x/': Could not resolve host: x")

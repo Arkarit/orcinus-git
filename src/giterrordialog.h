@@ -28,7 +28,7 @@ public:
         QString text; ///< empty for an unknown case
         bool offerPull = false;
     };
-    /// @param output git's output (LC_ALL=C).
+    /// @param output git's output (LC_ALL=C.UTF-8).
     static Explanation explain(GitJob::Operation operation, const QString &output);
 
     /// @param window The main window, or a widget in it; may be null.

@@ -209,7 +209,7 @@ void LfsLocks::unlock(const QList<GitRepository::LfsLock> &locks, QWidget *windo
         return;
     }
     unlockNow(locks, false, [this, self = QPointer<LfsLocks>(this), locks, unlockNow, showError, confirm](const QString &error) {
-        // Git's and Git LFS' messages are not translated (LC_ALL=C).
+        // Git's and Git LFS' messages are not translated (LC_ALL=C.UTF-8).
         if (!error.contains(QLatin1String("uncommitted changes"))) {
             showError(error);
             return;

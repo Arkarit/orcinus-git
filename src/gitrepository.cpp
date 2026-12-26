@@ -103,8 +103,9 @@ void GitRepository::setUpProcess(QProcess *process, const QString &workingDirect
 {
     process->setWorkingDirectory(workingDirectory);
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    // Messages that are parsed or shown as they are; no pager, no prompts.
-    environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    // Messages that are parsed or shown as they are; no pager, no prompts. UTF-8, because git passes it
+    // on to the password dialog (ksshaskpass), and Qt complains in its output about plain "C".
+    environment.insert(QStringLiteral("LC_ALL"), QStringLiteral("C.UTF-8"));
     environment.insert(QStringLiteral("GIT_TERMINAL_PROMPT"), QStringLiteral("0"));
     environment.insert(QStringLiteral("GIT_OPTIONAL_LOCKS"), QStringLiteral("0"));
     process->setProcessEnvironment(environment);
@@ -1091,7 +1092,7 @@ QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
     if (!result.ok && result.output.isEmpty() && !entry.untracked) {
         return result.error;
     }
-    // Git's messages are not translated (LC_ALL=C).
+    // Git's messages are not translated (LC_ALL=C.UTF-8).
     static const QRegularExpression binary(QStringLiteral("^Binary files .* differ$"), QRegularExpression::MultilineOption);
     if (QString::fromUtf8(result.output).contains(binary)) {
         return binaryDiff(entry, of);

@@ -206,7 +206,7 @@ QString GitJob::successMessage() const
     case Operation::Fetch:
         return i18nc("@info:status %1 is the folder name of a repository", "Fetched the remote changes of %1.", name);
     case Operation::Pull:
-        // Git's messages are not translated (LC_ALL=C).
+        // Git's messages are not translated (LC_ALL=C.UTF-8).
         if (m_output.contains("Already up to date.")) {
             return i18nc("@info:status %1 is the folder name of a repository", "%1 is already up to date.", name);
         }

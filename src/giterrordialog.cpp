@@ -54,7 +54,7 @@ bool containsAny(const QString &output, std::initializer_list<const char *> text
 
 GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation, const QString &output)
 {
-    // Git's messages are not translated (LC_ALL=C).
+    // Git's messages are not translated (LC_ALL=C.UTF-8).
     if (operation == GitJob::Operation::Push && output.contains(QLatin1String("[rejected]")) && containsAny(output, {"(fetch first)", "(non-fast-forward)"})) {
         return {i18nc("@info", "The remote repository has commits that are not here yet. Pull them first, then push again."), true};
     }
@@ -74,6 +74,10 @@ GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation,
         return {i18nc("@info",
                       "Some remote changes conflict with yours. The files with conflicts are marked: resolve them in an editor, check them "
                       "in the commit window and commit, that concludes the merge.")};
+    }
+    // The user closed the password dialog: not a wrong password.
+    if (output.contains(QLatin1String("unable to read askpass response"))) {
+        return {i18nc("@info", "Signing in to the remote repository was canceled.")};
     }
     if (containsAny(output, {"Authentication failed", "could not read Username", "could not read Password", "Permission denied (publickey"})) {
         return {i18nc("@info", "Git could not sign in to the remote repository. Check your user name and password, access token or SSH key.")};
