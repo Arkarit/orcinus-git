@@ -182,7 +182,7 @@ void GitPluginTest::testStatesThroughSymlink()
 void GitPluginTest::testActionsForNewFiles()
 {
     const auto names = [](const QList<QAction *> &actions) {
-        // "Git Commit…", then the submenu "Git" with "Check for Modifications…" first.
+        // "Git Commit…", then the submenu "Git" with "Check for Modifications…" and "Show Log…" first.
         QStringList list;
         const QList<QAction *> inMenu = actions.at(1)->menu()->actions();
         for (const QAction *action : inMenu) {
@@ -190,7 +190,7 @@ void GitPluginTest::testActionsForNewFiles()
                 list.append(action->objectName());
             }
         }
-        return list.mid(1);
+        return list.mid(2);
     };
     write(QStringLiteral("new folder/x.txt"));
     QTemporaryDir elsewhere;

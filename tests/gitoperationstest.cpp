@@ -358,7 +358,7 @@ void GitOperationsTest::testActionsFollowTheView()
     FakeContext context;
     GitWindowExtension extension(&context);
     QList<QAction *> actions = extension.actions();
-    QCOMPARE(actions.size(), 8);
+    QCOMPARE(actions.size(), 9);
     actions.removeIf([](const QAction *action) {
         return action->isSeparator();
     });
@@ -390,9 +390,16 @@ void GitOperationsTest::testActionsFollowTheView()
     QVERIFY(overview != actions.end());
     const QAction *const overviewAction = *overview;
     actions.erase(overview);
+    const auto log = std::find_if(actions.begin(), actions.end(), [](const QAction *action) {
+        return action->objectName() == QLatin1String("log");
+    });
+    QVERIFY(log != actions.end());
+    const QAction *const logAction = *log;
+    actions.erase(log);
     fetch->trigger();
     QVERIFY(disabled());
-    QVERIFY(overviewAction->isEnabled()); // it only looks
+    QVERIFY(overviewAction->isEnabled()); // they only look
+    QVERIFY(logAction->isEnabled());
     QVERIFY(changed.wait(20000));
     QCOMPARE(changed.at(0).at(1).toString(), QStringLiteral("Fetched the remote changes of b."));
     QVERIFY(enabled());

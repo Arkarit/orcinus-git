@@ -62,6 +62,7 @@ private:
     QAction *m_branchAction = nullptr;
     std::unique_ptr<BranchMenu> m_branchMenu;
     QAction *m_stashAction = nullptr;
+    QAction *m_logAction = nullptr;
     std::unique_ptr<StashMenu> m_stashMenu;
     QPointer<GitPanel> m_panel;
 };

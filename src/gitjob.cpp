@@ -105,6 +105,10 @@ void GitJob::start()
         title = i18nc("@title job", "Git Merge");
         arguments << QStringLiteral("merge");
         break;
+    case Operation::RevertCommit:
+        title = i18nc("@title job", "Git Revert Commit");
+        arguments << QStringLiteral("revert") << QStringLiteral("--no-edit");
+        break;
     }
     switch (m_operation) {
     case Operation::Fetch:
@@ -279,6 +283,8 @@ QString GitJob::successMessage() const
         }
         return i18nc("@info:status %1 is a branch, %2 another one", "Merged %1 into %2.", branch, GitRepository(m_root).currentBranch());
     }
+    case Operation::RevertCommit:
+        return i18nc("@info:status %1 is a commit hash", "A new commit undoes the commit %1.", m_extraArguments.value(0).left(10));
     }
     return QString();
 }

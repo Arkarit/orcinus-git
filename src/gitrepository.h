@@ -50,6 +50,7 @@ public:
         QDateTime date;
         QString subject;
         QList<Ref> refs;
+        QStringList parents; ///< hashes; more than one for a merge
     };
 
     struct Branch {
@@ -89,6 +90,26 @@ public:
 
     /// @return The last @p count commits of the current branch, the newest first.
     QList<Commit> log(int count) const;
+
+    struct LogQuery {
+        QStringList paths; ///< only commits that changed these files or folders (relative to the root); all if empty
+        bool allBranches = false; ///< also the commits of other branches, remote branches and tags
+        int skip = 0;
+        int count = 500; ///< -1 for all
+    };
+    /// @return The commits of the current branch (or all), the newest first.
+    QList<Commit> log(const LogQuery &query) const;
+
+    struct CommitDetails {
+        QString message; ///< the whole message
+        QString authorEmail;
+        QString committer;
+        QDateTime committed;
+        QList<GitStatus::Entry> files; ///< changed compared with the first parent; added, deleted, modified, renamed
+    };
+    CommitDetails commitDetails(const QString &hash) const;
+    /// Writes @p path as it is in the commit @p hash to @p target, with the content of Git LFS. @return As add().
+    QString saveFileAt(const QString &hash, const QString &path, const QString &target) const;
 
     /**
      * @return The local and remote branches, the ones with the newest commits first. Remote

@@ -65,6 +65,7 @@ private:
     mutable QStringList m_chosen; ///< what the context menu was opened for, relative to the root
     QPointer<QAction> m_commitAction;
     QPointer<QAction> m_overviewAction;
+    QPointer<QAction> m_logAction;
     NewFileActions *m_newFileActions = nullptr;
     LfsActions *m_lfsActions = nullptr;
     ChangeActions *m_changeActions = nullptr;

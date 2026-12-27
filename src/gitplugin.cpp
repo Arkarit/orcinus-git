@@ -12,6 +12,7 @@
 #include "gitsettings.h"
 #include "gitwindowextension.h"
 #include "lfsactions.h"
+#include "logwindow.h"
 #include "newfileactions.h"
 #include "workingtreewindow.h"
 
@@ -30,6 +31,18 @@ GitPlugin::GitPlugin(QObject *parent)
 {
     m_commitAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-commit")), i18nc("@action:inmenu", "Git Commit…"), this);
     connect(m_commitAction, &QAction::triggered, this, &GitPlugin::commit);
+    m_logAction = new QAction(QIcon::fromTheme(QStringLiteral("view-history")), i18nc("@action:inmenu Git", "Show Log…"), this);
+    m_logAction->setObjectName(QStringLiteral("gitShowLog"));
+    connect(m_logAction, &QAction::triggered, this, [this]() {
+        QString root;
+        QStringList chosen;
+        {
+            QMutexLocker locker(&m_mutex);
+            root = m_root;
+            chosen = m_chosen;
+        }
+        LogWindow::open(root, chosen, QApplication::activeWindow());
+    });
     m_overviewAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@action:inmenu Git", "Check for Modifications…"), this);
     connect(m_overviewAction, &QAction::triggered, this, &GitPlugin::checkForModifications);
     m_newFileActions = new NewFileActions(this);
@@ -152,6 +165,9 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
     // Everything but the commit in a submenu, in groups.
     m_gitMenu->clear();
     m_gitMenu->addAction(m_overviewAction);
+    // The log of the one chosen file or folder, or of all.
+    m_logAction->setEnabled(!m_root.isEmpty() && newFiles.isEmpty() && !ignored && m_chosen.size() <= 1);
+    m_gitMenu->addAction(m_logAction);
     for (const QList<QAction *> &group : {m_changeActions->actionsFor(m_root, known),
                                           m_newFileActions->actionsFor(m_root, newFiles),
                                           m_lfsActions->actionsFor(m_root, newFiles, versionedFiles)}) {

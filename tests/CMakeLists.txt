@@ -11,6 +11,9 @@ set_tests_properties(gitplugintest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 
 ecm_add_test(gitoperationstest.cpp LINK_LIBRARIES orcinusgitcore Qt6::Test)
 
+ecm_add_test(logtest.cpp LINK_LIBRARIES orcinusgitcore Qt6::Test)
+set_tests_properties(logtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LANGUAGE=en_US" TIMEOUT 180)
+
 ecm_add_test(reftest.cpp LINK_LIBRARIES orcinusgitcore Qt6::Test)
 set_tests_properties(reftest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;LANGUAGE=en_US" TIMEOUT 120)
 

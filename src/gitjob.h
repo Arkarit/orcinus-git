@@ -33,6 +33,7 @@ public:
         PutAside, ///< "git stash push"; extraArguments e.g. --include-untracked, --message and the name
         BringBack, ///< "git stash pop"; extraArguments: the commit of GitRepository::Stash
         Merge, ///< extraArguments: options, then the branch as the last one
+        RevertCommit, ///< a new commit that undoes one; extraArguments: its hash
     };
 
     /**

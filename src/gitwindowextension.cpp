@@ -15,6 +15,7 @@
 #include "gitpush.h"
 #include "gitrepository.h"
 #include "gitsettingspages.h"
+#include "logwindow.h"
 #include "stashmenu.h"
 
 #include "workingtreewindow.h"
@@ -73,6 +74,12 @@ GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     m_overviewAction->setToolTip(i18nc("@info:tooltip", "Show the changes of the repository in a window of their own"));
     connect(m_overviewAction, &QAction::triggered, this, [this]() {
         WorkingTreeWindow::open(m_root, {}, this->context());
+    });
+    m_logAction = new QAction(QIcon::fromTheme(QStringLiteral("view-history")), i18nc("@action:inmenu Git", "Show &Log…"), this);
+    m_logAction->setObjectName(QStringLiteral("log"));
+    m_logAction->setToolTip(i18nc("@info:tooltip", "Show the commits of the repository in a window"));
+    connect(m_logAction, &QAction::triggered, this, [this]() {
+        LogWindow::open(m_root, {}, this->context()->window());
     });
     m_branchMenu = std::make_unique<BranchMenu>(context->window());
     m_branchAction = m_branchMenu->menuAction();
@@ -156,7 +163,7 @@ Orcinus::SettingsPage *GitWindowExtension::createPanelSettingsPage(const QString
 
 QList<QAction *> GitWindowExtension::actions() const
 {
-    return m_actions + QList<QAction *>{m_separator, m_overviewAction, m_branchAction, m_stashAction};
+    return m_actions + QList<QAction *>{m_separator, m_overviewAction, m_logAction, m_branchAction, m_stashAction};
 }
 
 QString GitWindowExtension::menuTitle() const
@@ -207,6 +214,7 @@ void GitWindowExtension::updateActions()
         action->setEnabled(enabled);
     }
     m_branchAction->setEnabled(enabled);
+    m_logAction->setEnabled(!m_root.isEmpty());
     m_stashAction->setEnabled(enabled);
     m_overviewAction->setEnabled(!m_root.isEmpty());
 }

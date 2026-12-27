@@ -21,7 +21,7 @@ Q_DECLARE_METATYPE(GitRepository::Ref)
 
 namespace
 {
-constexpr int RefsRole = Qt::UserRole;
+constexpr int RefsRole = CommitList::RefsRole;
 
 /// The labels in front of the subject, colored as in the log of TortoiseGit.
 class SubjectDelegate : public QStyledItemDelegate
@@ -51,9 +51,10 @@ public:
         const QFontMetrics metrics(font);
         const KColorScheme scheme(QPalette::Active, KColorScheme::View);
         for (const GitRepository::Ref &ref : refs) {
-            // The labels leave at least half of the width to the subject.
-            const int width = qMin(metrics.horizontalAdvance(ref.name) + 10, area.width() / 2);
-            if (width < 24) {
+            // The labels leave at least half of the width to the subject; a short name like "v1" fits as it is.
+            const int natural = metrics.horizontalAdvance(ref.name) + 10;
+            const int width = qMin(natural, area.width() / 2);
+            if (width < qMin(natural, 24)) {
                 break;
             }
             QRectF label(area.left() + 0.5, area.center().y() - metrics.height() / 2 - 0.5, width, metrics.height() + 1);
@@ -104,6 +105,16 @@ CommitList::CommitList(QWidget *parent)
     header()->setSectionResizeMode(0, QHeaderView::Stretch);
     header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     setItemDelegateForColumn(0, new SubjectDelegate(this));
+}
+
+QAbstractItemDelegate *CommitList::subjectDelegate(QObject *parent)
+{
+    return new SubjectDelegate(parent);
+}
+
+void CommitList::setRefs(QTreeWidgetItem *item, int column, const QList<GitRepository::Ref> &refs)
+{
+    item->setData(column, RefsRole, QVariant::fromValue(refs));
 }
 
 QString CommitList::age(const QDateTime &date, const QDateTime &now)

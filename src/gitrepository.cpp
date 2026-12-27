@@ -212,13 +212,33 @@ GitStatus GitRepository::changes(NewFolders newFolders, Ignored ignored) const
 
 QList<GitRepository::Commit> GitRepository::log(int count) const
 {
-    const Result result = run({QStringLiteral("log"),
-                               QStringLiteral("-z"),
-                               QStringLiteral("--no-show-signature"),
-                               QStringLiteral("--no-color"),
-                               QStringLiteral("--decorate=full"),
-                               QStringLiteral("--max-count=%1").arg(count),
-                               QStringLiteral("--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%s")});
+    LogQuery query;
+    query.count = count;
+    return log(query);
+}
+
+QList<GitRepository::Commit> GitRepository::log(const LogQuery &query) const
+{
+    QStringList arguments{QStringLiteral("log"),
+                          QStringLiteral("-z"),
+                          QStringLiteral("--no-show-signature"),
+                          QStringLiteral("--no-color"),
+                          QStringLiteral("--decorate=full"),
+                          QStringLiteral("--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%P%x1f%s")};
+    if (query.count >= 0) {
+        arguments.append(QStringLiteral("--max-count=%1").arg(query.count));
+    }
+    if (query.skip > 0) {
+        arguments.append(QStringLiteral("--skip=%1").arg(query.skip));
+    }
+    if (query.allBranches) {
+        arguments += {QStringLiteral("--branches"), QStringLiteral("--remotes"), QStringLiteral("--tags"), QStringLiteral("HEAD")};
+    }
+    arguments.append(QStringLiteral("--"));
+    for (const QString &path : query.paths) {
+        arguments.append(literal(path));
+    }
+    const Result result = run(arguments, QByteArray(), -1);
     QList<Commit> commits;
     if (!result.ok) {
         return commits; // no commit yet
@@ -226,16 +246,85 @@ QList<GitRepository::Commit> GitRepository::log(int count) const
     const QList<QByteArray> records = result.output.split('\0');
     for (const QByteArray &record : records) {
         const QStringList fields = QString::fromUtf8(record).split(QLatin1Char('\x1f'));
-        if (fields.size() >= 6) {
+        if (fields.size() >= 7) {
             commits.append({fields.at(0),
                             fields.at(1),
                             fields.at(2),
                             QDateTime::fromString(fields.at(3), Qt::ISODate),
-                            fields.mid(5).join(QLatin1Char(' ')),
-                            parseRefs(fields.at(4))});
+                            fields.mid(6).join(QLatin1Char(' ')),
+                            parseRefs(fields.at(4)),
+                            fields.at(5).split(QLatin1Char(' '), Qt::SkipEmptyParts)});
         }
     }
     return commits;
+}
+
+GitRepository::CommitDetails GitRepository::commitDetails(const QString &hash) const
+{
+    CommitDetails details;
+    const Result info = run({QStringLiteral("show"),
+                             QStringLiteral("-s"),
+                             QStringLiteral("--no-show-signature"),
+                             QStringLiteral("--format=%ae%x1f%cn%x1f%cI%x1f%B"),
+                             hash,
+                             QStringLiteral("--")});
+    const QStringList fields = QString::fromUtf8(info.output).split(QLatin1Char('\x1f'));
+    if (fields.size() >= 4) {
+        details.authorEmail = fields.at(0);
+        details.committer = fields.at(1);
+        details.committed = QDateTime::fromString(fields.at(2), Qt::ISODate);
+        details.message = fields.mid(3).join(QLatin1Char('\x1f')).trimmed();
+    }
+    // Compared with the first parent; --root for the first commit.
+    const Result files = run({QStringLiteral("diff-tree"),
+                              QStringLiteral("-r"),
+                              QStringLiteral("-z"),
+                              QStringLiteral("-M"),
+                              QStringLiteral("--root"),
+                              QStringLiteral("--no-commit-id"),
+                              QStringLiteral("--name-status"),
+                              QStringLiteral("-m"),
+                              QStringLiteral("--first-parent"),
+                              hash});
+    const QList<QByteArray> parts = files.output.split('\0');
+    for (qsizetype i = 0; i + 1 < parts.size(); ++i) {
+        const QByteArray &status = parts.at(i);
+        if (status.isEmpty()) {
+            continue;
+        }
+        GitStatus::Entry entry;
+        switch (status.at(0)) {
+        case 'A':
+            entry.version = KVersionControlPlugin::AddedVersion;
+            break;
+        case 'D':
+            entry.version = KVersionControlPlugin::RemovedVersion;
+            break;
+        default:
+            entry.version = KVersionControlPlugin::LocallyModifiedVersion;
+            break;
+        }
+        if ((status.at(0) == 'R' || status.at(0) == 'C') && i + 2 < parts.size()) {
+            entry.originalPath = QString::fromUtf8(parts.at(++i));
+        }
+        entry.path = QString::fromUtf8(parts.at(++i));
+        details.files.append(entry);
+    }
+    return details;
+}
+
+QString GitRepository::saveFileAt(const QString &hash, const QString &path, const QString &target) const
+{
+    // --filters: as a checkout would write it, e.g. the content of a file in Git LFS.
+    const Result result = run({QStringLiteral("cat-file"), QStringLiteral("--filters"), hash + QLatin1Char(':') + path}, QByteArray(), -1);
+    if (!result.ok) {
+        return result.error;
+    }
+    QFile file(target);
+    if (!file.open(QIODevice::WriteOnly) || file.write(result.output) != result.output.size()) {
+        return i18nc("@info %1 is a file, %2 an error", "%1 could not be written: %2", target, file.errorString());
+    }
+    return QString();
 }
 
 QList<GitRepository::Branch> GitRepository::branches() const
