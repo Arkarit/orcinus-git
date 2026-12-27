@@ -329,6 +329,46 @@ GitRepository::Pending GitRepository::pending() const
     return Pending::None;
 }
 
+QString GitRepository::abortPending() const
+{
+    QString command;
+    switch (pending()) {
+    case Pending::Merge:
+        command = QStringLiteral("merge");
+        break;
+    case Pending::CherryPick:
+        command = QStringLiteral("cherry-pick");
+        break;
+    case Pending::Revert:
+        command = QStringLiteral("revert");
+        break;
+    case Pending::Rebase:
+        command = QStringLiteral("rebase");
+        break;
+    case Pending::None:
+        return QString();
+    }
+    const Result result = run({command, QStringLiteral("--abort")}, QByteArray(), -1);
+    return result.ok ? QString() : result.error;
+}
+
+QString GitRepository::mergingBranch() const
+{
+    // "Merge branch 'feature/x'", "Merge remote-tracking branch 'origin/main'", "Merge branch 'a' into b"
+    QFile file(gitDirectory() + QStringLiteral("/MERGE_MSG"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QString();
+    }
+    static const QRegularExpression first(QStringLiteral("^Merge (?:remote-tracking )?branch '([^']+)'"));
+    return first.match(QString::fromUtf8(file.readLine())).captured(1);
+}
+
+int GitRepository::commitsToMerge(const QString &branch) const
+{
+    const Result result = run({QStringLiteral("rev-list"), QStringLiteral("--count"), QStringLiteral("HEAD..") + branch, QStringLiteral("--")});
+    return result.ok ? QString::fromUtf8(result.output).trimmed().toInt() : 0;
+}
+
 QString GitRepository::currentBranch() const
 {
     const Result result = run({QStringLiteral("branch"), QStringLiteral("--show-current")});

@@ -523,6 +523,52 @@ def stash(c):
     return s
 
 
+def merge(c):
+    s = Svg(1000, 600, c)
+    s.rect(0, 0, 999, 599, "win", "line", 0)
+    s.text(16, 24, "Branches → Merge…", bold=True)
+    s.rect(16, 36, 470, 250, "win", "line", 6)
+    s.text(30, 64, "Merge into main:")
+    s.combo(150, 48, 320, "feature/jump", 26)
+    s.text(150, 96, "Brings 3 commits into main.", "dim")
+    s.check(30, 116, 0)
+    s.text(52, 128, "Always create a merge commit (no fast forward)")
+    s.check(30, 144, 0)
+    s.text(52, 156, "Squash: take the changes as one, commit them yourself")
+    s.rect(30, 176, 440, 50, "warn", "warnline")
+    s.text(42, 196, "3 files have changes that are not committed.")
+    s.text(42, 215, "Commit them first, so a conflict cannot mix them up.")
+    s.button(270, 242, 110, "Merge", default=True)
+    s.button(390, 242, 80, "Cancel")
+
+    s.text(516, 24, "Panel while a merge is in progress", bold=True)
+    s.rect(516, 36, 468, 110, "view")
+    s.icon(530, 50, "folder")
+    s.text(552, 62, "main", bold=True)
+    s.rect(526, 76, 448, 60, "warn", "warnline")
+    s.text(538, 96, "Merging feature/jump into main. Resolve the conflicts,")
+    s.text(538, 114, "then commit.")
+    s.button(850, 100, 114, "Abort Merge", h=26)
+
+    s.text(16, 320, "Context menu of a file with conflicts", bold=True)
+    s.rect(16, 332, 400, 220, "btn")
+    items = ("Edit Conflicts…", "Use the Version of main", "Use the Version of feature/jump", "Mark as Resolved", "—", "Compare with Base", "Open")
+    yy = 356
+    for name in items:
+        if name == "—":
+            s.hline(24, yy - 12, 384)
+            yy += 8
+            continue
+        s.text(34, yy, name, bold=yy == 356)
+        yy += 30
+    s.text(440, 356, "Edit Conflicts opens the merge program set in git (merge.tool), otherwise KDiff3 or Meld.", "dim", size=12)
+    s.text(440, 380, "\"Use the Version of …\" names the branches: \"mine\" and \"theirs\" are easily mixed up.", "dim", size=12)
+    s.text(440, 404, "Mark as Resolved refuses while the file still has conflict markers.", "dim", size=12)
+    s.text(440, 428, "After a conflicting Bring Back: \"the current version\" and \"the version put aside\".", "dim", size=12)
+    s.text(440, 452, "Checking the file in the commit window resolves it as well (as before).", "dim", size=12)
+    return s
+
+
 for variant, palette in (("light", LIGHT), ("dark", DARK)):
     overview(palette).save(f"overview-{variant}.svg")
     panel_sections(palette).save(f"panel-{variant}.svg")
@@ -534,3 +580,4 @@ for variant, palette in (("light", LIGHT), ("dark", DARK)):
     revert_dialog(palette).save(f"revert-{variant}.svg")
     git_menu(palette).save(f"git-menu-{variant}.svg")
     stash(palette).save(f"stash-{variant}.svg")
+    merge(palette).save(f"merge-{variant}.svg")

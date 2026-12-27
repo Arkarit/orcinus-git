@@ -96,6 +96,11 @@ GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation,
     if (operation == GitJob::Operation::BringBack && output.contains(QLatin1String("already exists, no checkout"))) {
         return {i18nc("@info", "Files of these changes exist already. Move, rename or delete them, then try again.")};
     }
+    if (operation == GitJob::Operation::Merge && containsAny(output, {"CONFLICT (", "Automatic merge failed"})) {
+        return {i18nc("@info",
+                      "Both branches changed the same parts of some files. These files are marked as conflicts: resolve them, check them in "
+                      "the commit window and commit, that concludes the merge. Abort Merge in the Git panel undoes it.")};
+    }
     if (containsAny(output, {"CONFLICT (", "Automatic merge failed"})) {
         return {i18nc("@info",
                       "Some remote changes conflict with yours. The files with conflicts are marked: resolve them in an editor, check them "
@@ -264,6 +269,8 @@ QString GitErrorDialog::headline() const
         return i18nc("@info %1 is the folder name of a repository", "Putting the changes of %1 aside failed.", name);
     case GitJob::Operation::BringBack:
         return i18nc("@info %1 is the folder name of a repository", "Bringing the changes back into %1 failed.", name);
+    case GitJob::Operation::Merge:
+        return i18nc("@info %1 is the folder name of a repository", "Merging in %1 did not finish.", name);
     }
     return QString();
 }

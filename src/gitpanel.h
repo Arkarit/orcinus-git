@@ -104,7 +104,8 @@ private:
     BranchMenu *m_branchMenu = nullptr;
     QToolButton *m_branch = nullptr;
     QLabel *m_upstream = nullptr;
-    QLabel *m_pending = nullptr;
+    KMessageWidget *m_pending = nullptr;
+    QAction *m_abortPending = nullptr;
     KMessageWidget *m_done = nullptr; ///< what the last operation did, for a few seconds
     QTimer m_doneTimer;
     QLabel *m_missing = nullptr; ///< files that Git LFS has not downloaded

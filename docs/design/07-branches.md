@@ -20,7 +20,7 @@ SPDX-License-Identifier: CC0-1.0
 
 ## Orcinus
 
-Done: the *Branches* menu to switch, create and delete; the menu *Put Aside* (2026-12-27).
+Done: the *Branches* menu to switch, create and delete; the menu *Put Aside*, *Merge…* and *Abort Merge* (2026-12-27).
 
 - **New Branch…** gets the base (current commit, branch, tag) and *Switch to the new branch*, on by default.
 - **Merge…**: choose the branch, see how many commits it brings, *No fast forward* and *Squash*. If files are changed
@@ -28,7 +28,13 @@ Done: the *Branches* menu to switch, create and delete; the menu *Put Aside* (20
 - **Conflicts** are the first group in the file list. *Edit Conflicts* starts the merge tool of git (`merge.tool`),
   otherwise KDiff3 or Meld. *Use My Version* and *Use Their Version* are there for binary files above all; the menu names
   the branches, since "mine" and "theirs" are easily mixed up.
-- **Abort Merge** in the panel while a merge is in progress; asks first.
+- **Abort Merge** in the panel while a merge is in progress (and in the menu *Branches* instead of *Merge…*); asks first.
+  The same for a cherry-pick or a revert that stopped; a rebase stays for the terminal.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/merge-dark.svg">
+  <img alt="Mockup of the Merge dialog, Abort Merge in the panel, and the menu of a file with conflicts" src="mockups/merge-light.svg">
+</picture>
 - **Stash**: the menu *Put Aside* in the menu *Git*, next to *Branches*. *Put Changes Aside…* asks for a name (optional) and
   whether untracked files go along (remembered, off at first). Below it the changes put aside, the newest first, with branch
   and date: a click brings them back; if they conflict, they stay in the list. *Delete ›* removes them after a question.

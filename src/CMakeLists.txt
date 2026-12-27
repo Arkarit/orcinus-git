@@ -36,6 +36,7 @@ add_library(orcinusgitcore STATIC
     revertdialog.cpp
     changeactions.cpp
     stashmenu.cpp
+    mergedialog.cpp
 )
 set_target_properties(orcinusgitcore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(orcinusgitcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

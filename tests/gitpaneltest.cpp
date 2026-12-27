@@ -19,6 +19,7 @@
 
 #include <KMessageWidget>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QDialog>
@@ -455,9 +456,29 @@ void GitPanelTest::testPending()
     panel.activate();
     QVERIFY(updated.wait());
     QCOMPARE(changes(&panel), QStringList{QStringLiteral("Conflicts (1): a.txt")});
-    const auto *pending = panel.widget()->findChild<QLabel *>(QStringLiteral("gitPending"));
+    const auto *pending = panel.widget()->findChild<KMessageWidget *>(QStringLiteral("gitPending"));
     QVERIFY(!pending->isHidden());
-    QVERIFY(pending->text().contains(QLatin1String("merge")));
+    QCOMPARE(pending->text(), QStringLiteral("Merging topic into main. Resolve the conflicts, then commit."));
+
+    // Abort Merge, after a question.
+    QAction *abort = pending->findChild<QAction *>(QStringLiteral("gitAbortPending"));
+    QVERIFY(abort && abort->isVisible());
+    QTimer answerer;
+    connect(&answerer, &QTimer::timeout, this, []() {
+        if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            const QList<QAbstractButton *> buttons = box->buttons();
+            for (QAbstractButton *button : buttons) {
+                if (button->text() == QLatin1String("Abort Merge")) {
+                    button->click();
+                }
+            }
+        }
+    });
+    answerer.start(20);
+    abort->trigger();
+    QCOMPARE(GitRepository(m_repo->root()).pending(), GitRepository::Pending::None);
+    QCOMPARE(m_repo->status(), QString());
+    QTRY_VERIFY(pending->isHidden());
 }
 
 void GitPanelTest::testStates()

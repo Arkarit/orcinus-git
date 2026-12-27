@@ -1,0 +1,48 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">
+<rect x="0.5" y="0.5" width="999" height="599" rx="0" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="16" y="24" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Branches → Merge…</text>
+<rect x="16.5" y="36.5" width="470" height="250" rx="6" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="30" y="64" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Merge into main:</text>
+<rect x="150.5" y="48.5" width="320" height="26" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="159" y="65.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">feature/jump</text>
+<path d="M452 59.0l4 4l4-4" fill="none" stroke="#232629" stroke-width="1.4"/>
+<text x="150" y="96" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Brings 3 commits into main.</text>
+<rect x="30.5" y="116.5" width="14" height="14" rx="2" fill="#ffffff" stroke="#707d8a"/>
+<text x="52" y="128" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Always create a merge commit (no fast forward)</text>
+<rect x="30.5" y="144.5" width="14" height="14" rx="2" fill="#ffffff" stroke="#707d8a"/>
+<text x="52" y="156" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Squash: take the changes as one, commit them yourself</text>
+<rect x="30.5" y="176.5" width="440" height="50" rx="3" fill="#fdf0dd" stroke="#f67400"/>
+<text x="42" y="196" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">3 files have changes that are not committed.</text>
+<text x="42" y="215" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Commit them first, so a conflict cannot mix them up.</text>
+<rect x="270.5" y="242.5" width="110" height="28" rx="3" fill="#fcfcfc" stroke="#3daee9"/>
+<text x="325.0" y="260.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Merge</text>
+<rect x="390.5" y="242.5" width="80" height="28" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="430.0" y="260.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+<text x="516" y="24" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Panel while a merge is in progress</text>
+<rect x="516.5" y="36.5" width="468" height="110" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<path d="M530 52h6l2 2h6v9h-14z" fill="#3daee9"/>
+<text x="552" y="62" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">main</text>
+<rect x="526.5" y="76.5" width="448" height="60" rx="3" fill="#fdf0dd" stroke="#f67400"/>
+<text x="538" y="96" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Merging feature/jump into main. Resolve the conflicts,</text>
+<text x="538" y="114" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">then commit.</text>
+<rect x="850.5" y="100.5" width="114" height="26" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="907.0" y="117.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Abort Merge</text>
+<text x="16" y="320" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Context menu of a file with conflicts</text>
+<rect x="16.5" y="332.5" width="400" height="220" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="34" y="356" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Edit Conflicts…</text>
+<text x="34" y="386" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Use the Version of main</text>
+<text x="34" y="416" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Use the Version of feature/jump</text>
+<text x="34" y="446" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Mark as Resolved</text>
+<path d="M24 464.5h384" stroke="#bcbebf"/>
+<text x="34" y="484" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Compare with Base</text>
+<text x="34" y="514" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Open</text>
+<text x="440" y="356" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Edit Conflicts opens the merge program set in git (merge.tool), otherwise KDiff3 or Meld.</text>
+<text x="440" y="380" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">"Use the Version of …" names the branches: "mine" and "theirs" are easily mixed up.</text>
+<text x="440" y="404" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Mark as Resolved refuses while the file still has conflict markers.</text>
+<text x="440" y="428" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">After a conflicting Bring Back: "the current version" and "the version put aside".</text>
+<text x="440" y="452" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Checking the file in the commit window resolves it as well (as before).</text>
+</svg>

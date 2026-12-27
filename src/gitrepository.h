@@ -107,6 +107,12 @@ public:
     QString deleteBranch(const QString &name, Deletion deletion) const;
 
     Pending pending() const;
+    /// Stops the merge (cherry-pick, revert) in progress; the files are as before it. @return As add().
+    QString abortPending() const;
+    /// @return The branch being merged, as git names it in its message; empty if unknown.
+    QString mergingBranch() const;
+    /// @return The number of commits that merging @p branch would bring into the current one.
+    int commitsToMerge(const QString &branch) const;
 
     /// @return The folders with git's data: of this working tree, and the common one (the same
     ///         unless this is an additional worktree).

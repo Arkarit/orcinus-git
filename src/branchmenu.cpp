@@ -8,6 +8,7 @@
 
 #include "gitoperations.h"
 #include "gitrepository.h"
+#include "mergedialog.h"
 
 #include <KLocalizedString>
 
@@ -94,6 +95,26 @@ void BranchMenu::populate()
     createAction->setEnabled(!busy);
     addMenu(remoteMenu)->setEnabled(!busy && !remoteMenu->isEmpty());
     addMenu(deleteMenu)->setEnabled(!busy && !deleteMenu->isEmpty());
+
+    addSeparator();
+    const GitRepository::Pending pending = GitRepository(m_root).pending();
+    if (pending == GitRepository::Pending::Merge || pending == GitRepository::Pending::CherryPick || pending == GitRepository::Pending::Revert) {
+        QAction *abortAction =
+            addAction(QIcon::fromTheme(QStringLiteral("dialog-cancel")),
+                      pending == GitRepository::Pending::Merge ? i18nc("@action:inmenu Git", "&Abort Merge…") : i18nc("@action:inmenu Git", "&Abort…"));
+        abortAction->setObjectName(QStringLiteral("gitAbortPending"));
+        abortAction->setEnabled(!busy);
+        connect(abortAction, &QAction::triggered, this, [this]() {
+            MergeDialog::abortPending(m_root, parentWidget());
+        });
+    } else {
+        QAction *mergeAction = addAction(QIcon::fromTheme(QStringLiteral("vcs-merge")), i18nc("@action:inmenu Git", "&Merge…"));
+        mergeAction->setObjectName(QStringLiteral("gitMerge"));
+        mergeAction->setEnabled(!busy && pending == GitRepository::Pending::None);
+        connect(mergeAction, &QAction::triggered, this, [this]() {
+            MergeDialog::merge(m_root, parentWidget());
+        });
+    }
 }
 
 void BranchMenu::switchTo(const QStringList &arguments)

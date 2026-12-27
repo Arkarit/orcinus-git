@@ -14,6 +14,7 @@
 #include "gitpush.h"
 #include "gitsettings.h"
 #include "gitwindowextension.h"
+#include "mergedialog.h"
 #include "panelsection.h"
 #include "workingtreewindow.h"
 
@@ -157,11 +158,18 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
         m_doneTimer.start();
     });
 
-    m_pending = new QLabel;
+    m_pending = new KMessageWidget;
     m_pending->setObjectName(QStringLiteral("gitPending"));
+    m_pending->setMessageType(KMessageWidget::Warning);
     m_pending->setWordWrap(true);
-    m_pending->setMargin(6);
+    m_pending->setCloseButtonVisible(false);
     m_pending->hide();
+    m_abortPending = new QAction(QIcon::fromTheme(QStringLiteral("dialog-cancel")), i18nc("@action:button", "Abort Merge"), m_pending);
+    m_abortPending->setObjectName(QStringLiteral("gitAbortPending"));
+    connect(m_abortPending, &QAction::triggered, this, [this]() {
+        MergeDialog::abortPending(root(), m_widget->window());
+    });
+    m_pending->addAction(m_abortPending);
     headLayout->addWidget(m_pending);
     m_missing = new QLabel;
     m_missing->setObjectName(QStringLiteral("gitMissingLfs"));
@@ -588,8 +596,17 @@ void GitPanel::show(const RepositoryMonitor::Data &data)
                                      branch.upstream.toHtmlEscaped()));
     }
 
-    m_pending->setText(pendingText(data.pending));
+    QString pending = pendingText(data.pending);
+    if (data.pending == GitRepository::Pending::Merge) {
+        const QString merging = GitRepository(root()).mergingBranch();
+        if (!merging.isEmpty() && !branch.name.isEmpty()) {
+            pending = i18nc("@info %1 and %2 are branches", "Merging %1 into %2. Resolve the conflicts, then commit.", merging, branch.name);
+        }
+    }
+    m_pending->setText(pending);
     m_pending->setVisible(data.pending != GitRepository::Pending::None);
+    m_abortPending->setVisible(data.pending != GitRepository::Pending::None && data.pending != GitRepository::Pending::Rebase);
+    m_abortPending->setText(data.pending == GitRepository::Pending::Merge ? i18nc("@action:button", "Abort Merge") : i18nc("@action:button", "Abort"));
     m_commits->setCommits(data.commits);
 }
 

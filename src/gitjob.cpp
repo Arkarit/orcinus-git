@@ -101,12 +101,17 @@ void GitJob::start()
         title = i18nc("@title job", "Git Bring Changes Back");
         arguments << QStringLiteral("stash") << QStringLiteral("pop");
         break;
+    case Operation::Merge:
+        title = i18nc("@title job", "Git Merge");
+        arguments << QStringLiteral("merge");
+        break;
     }
     switch (m_operation) {
     case Operation::Fetch:
     case Operation::Pull:
     case Operation::Push:
     case Operation::SwitchBranch:
+    case Operation::Merge:
         arguments << QStringLiteral("--progress");
         break;
     default:
@@ -264,6 +269,16 @@ QString GitJob::successMessage() const
         return i18nc("@info:status %1 is the folder name of a repository", "Put the changes of %1 aside.", name);
     case Operation::BringBack:
         return i18nc("@info:status %1 is the folder name of a repository", "Brought the changes back into %1.", name);
+    case Operation::Merge: {
+        const QString branch = m_extraArguments.value(m_extraArguments.size() - 1);
+        if (m_output.contains("Already up to date.")) {
+            return i18nc("@info:status %1 is a branch", "Nothing to merge: %1 brings no new commits.", branch);
+        }
+        if (m_extraArguments.contains(QLatin1String("--squash"))) {
+            return i18nc("@info:status %1 is a branch", "The changes of %1 are in the files now. Commit them as one commit.", branch);
+        }
+        return i18nc("@info:status %1 is a branch, %2 another one", "Merged %1 into %2.", branch, GitRepository(m_root).currentBranch());
+    }
     }
     return QString();
 }
