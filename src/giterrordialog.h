@@ -27,16 +27,20 @@ public:
     struct Explanation {
         QString text; ///< empty for an unknown case
         bool offerPull = false;
+        /// Local changes are in the way of switching the branch: put them aside, then switch.
+        bool offerPutAside = false;
+        bool untrackedInTheWay = false; ///< then the untracked files are put aside as well
     };
     /// @param output git's output (LC_ALL=C.UTF-8).
     static Explanation explain(GitJob::Operation operation, const QString &output);
 
     /// @param window The main window, or a widget in it; may be null.
-    GitErrorDialog(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window);
+    /// @param arguments The extra arguments of the job, to run it again.
+    GitErrorDialog(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window, const QStringList &arguments = {});
     ~GitErrorDialog() override;
 
     /// Shows it without blocking, deleted when it is closed.
-    static GitErrorDialog *show(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window);
+    static GitErrorDialog *show(GitJob::Operation operation, const QString &root, const QString &output, QWidget *window, const QStringList &arguments = {});
 
 private:
     QString headline() const;
@@ -44,6 +48,7 @@ private:
     const GitJob::Operation m_operation;
     const QString m_root;
     const QString m_output;
+    const QStringList m_arguments;
 };
 
 #endif

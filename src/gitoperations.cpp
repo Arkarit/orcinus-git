@@ -56,7 +56,7 @@ GitJob *GitOperations::start(GitJob::Operation operation, const QString &root, c
             Q_EMIT jobSucceeded(root, job->successMessage());
         }
         if (job->error() && job->error() != KJob::KilledJobError) {
-            GitErrorDialog::show(job->operation(), root, job->errorText(), window);
+            GitErrorDialog::show(job->operation(), root, job->errorText(), window, job->extraArguments());
         }
     });
     KIO::getJobTracker()->registerJob(job);

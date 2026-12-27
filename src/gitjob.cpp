@@ -63,6 +63,11 @@ QString GitJob::root() const
     return m_root;
 }
 
+QStringList GitJob::extraArguments() const
+{
+    return m_extraArguments;
+}
+
 void GitJob::start()
 {
     QStringList arguments;
@@ -88,11 +93,40 @@ void GitJob::start()
         title = i18nc("@title job", "Git LFS Download");
         arguments << QStringLiteral("lfs") << QStringLiteral("pull");
         break;
+    case Operation::PutAside:
+        title = i18nc("@title job", "Git Put Changes Aside");
+        arguments << QStringLiteral("stash") << QStringLiteral("push");
+        break;
+    case Operation::BringBack:
+        title = i18nc("@title job", "Git Bring Changes Back");
+        arguments << QStringLiteral("stash") << QStringLiteral("pop");
+        break;
     }
-    if (m_operation != Operation::DownloadLfs) {
+    switch (m_operation) {
+    case Operation::Fetch:
+    case Operation::Pull:
+    case Operation::Push:
+    case Operation::SwitchBranch:
         arguments << QStringLiteral("--progress");
+        break;
+    default:
+        break;
     }
-    arguments << m_extraArguments;
+    if (m_operation == Operation::BringBack) {
+        // Git numbers them anew with each one put aside.
+        const QString ref = GitRepository(m_root).stashRef(m_extraArguments.value(0));
+        if (ref.isEmpty()) {
+            QTimer::singleShot(0, this, [this]() {
+                setError(UserDefinedError);
+                setErrorText(i18nc("@info", "These changes are no longer put aside."));
+                emitResult();
+            });
+            return;
+        }
+        arguments << ref;
+    } else {
+        arguments << m_extraArguments;
+    }
 
     // Not from start() itself: a job tracker may be registered after it.
     QTimer::singleShot(0, this, [this, title, arguments]() {
@@ -223,6 +257,13 @@ QString GitJob::successMessage() const
                      GitRepository(m_root).currentBranch());
     case Operation::DownloadLfs:
         return i18nc("@info:status %1 is the folder name of a repository", "Downloaded the Git LFS files of %1.", name);
+    case Operation::PutAside:
+        if (m_output.contains("No local changes to save")) {
+            return i18nc("@info:status %1 is the folder name of a repository", "%1 has no changes to put aside.", name);
+        }
+        return i18nc("@info:status %1 is the folder name of a repository", "Put the changes of %1 aside.", name);
+    case Operation::BringBack:
+        return i18nc("@info:status %1 is the folder name of a repository", "Brought the changes back into %1.", name);
     }
     return QString();
 }

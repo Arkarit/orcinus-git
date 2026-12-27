@@ -15,6 +15,7 @@
 #include "gitpush.h"
 #include "gitrepository.h"
 #include "gitsettingspages.h"
+#include "stashmenu.h"
 
 #include "workingtreewindow.h"
 
@@ -76,6 +77,9 @@ GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     m_branchMenu = std::make_unique<BranchMenu>(context->window());
     m_branchAction = m_branchMenu->menuAction();
     m_branchAction->setObjectName(QStringLiteral("branches"));
+    m_stashMenu = std::make_unique<StashMenu>(context->window());
+    m_stashAction = m_stashMenu->menuAction();
+    m_stashAction->setObjectName(QStringLiteral("putAside"));
     connect(context, &Orcinus::WindowContext::urlChanged, this, &GitWindowExtension::updateRepository);
     connect(GitOperations::instance(), &GitOperations::runningChanged, this, &GitWindowExtension::updateActions);
     updateRepository();
@@ -152,7 +156,7 @@ Orcinus::SettingsPage *GitWindowExtension::createPanelSettingsPage(const QString
 
 QList<QAction *> GitWindowExtension::actions() const
 {
-    return m_actions + QList<QAction *>{m_separator, m_overviewAction, m_branchAction};
+    return m_actions + QList<QAction *>{m_separator, m_overviewAction, m_branchAction, m_stashAction};
 }
 
 QString GitWindowExtension::menuTitle() const
@@ -189,6 +193,7 @@ void GitWindowExtension::updateRepository()
     // Without symbolic links, like git: the same repository has the same path in every window.
     m_root = m_shownRoot.isEmpty() ? QString() : QDir(m_shownRoot).canonicalPath();
     m_branchMenu->setRoot(m_root);
+    m_stashMenu->setRoot(m_root);
     if (m_panel) {
         m_panel->setRepository(m_root, m_shownRoot);
     }
@@ -202,6 +207,7 @@ void GitWindowExtension::updateActions()
         action->setEnabled(enabled);
     }
     m_branchAction->setEnabled(enabled);
+    m_stashAction->setEnabled(enabled);
     m_overviewAction->setEnabled(!m_root.isEmpty());
 }
 

@@ -911,27 +911,6 @@ QList<GitRepository::Stash> GitRepository::stashes() const
     return list;
 }
 
-QString GitRepository::putAside(const QString &message, bool untracked) const
-{
-    QStringList arguments{QStringLiteral("stash"), QStringLiteral("push"), QStringLiteral("--quiet")};
-    if (untracked) {
-        arguments.append(QStringLiteral("--include-untracked"));
-    }
-    if (!message.trimmed().isEmpty()) {
-        arguments += {QStringLiteral("--message"), message.trimmed()};
-    }
-    const int before = int(stashes().size());
-    // Git LFS may hash large files: no time limit.
-    const Result result = run(arguments, QByteArray(), -1);
-    if (!result.ok) {
-        return result.error;
-    }
-    if (int(stashes().size()) == before) {
-        return i18nc("@info", "There are no changes to put aside.");
-    }
-    return QString();
-}
-
 QString GitRepository::stashRef(const QString &commit) const
 {
     const QList<Stash> list = stashes();
@@ -939,20 +918,6 @@ QString GitRepository::stashRef(const QString &commit) const
         if (list.at(i).commit == commit) {
             return QStringLiteral("stash@{%1}").arg(i);
         }
-    }
-    return QString();
-}
-
-QString GitRepository::bringBack(const QString &commit) const
-{
-    const QString ref = stashRef(commit);
-    if (ref.isEmpty()) {
-        return i18nc("@info", "These changes are no longer put aside.");
-    }
-    const Result result = run({QStringLiteral("stash"), QStringLiteral("pop"), ref}, QByteArray(), -1); // not --quiet: it hides the conflicts
-    if (!result.ok) {
-        // Conflicts are reported on the standard output.
-        return QString(QString::fromUtf8(result.output).trimmed() + QLatin1Char('\n') + result.error).trimmed();
     }
     return QString();
 }

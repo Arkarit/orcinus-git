@@ -14,6 +14,7 @@
 #include <QPointer>
 
 class BranchMenu;
+class StashMenu;
 class GitPanel;
 
 /**
@@ -60,6 +61,8 @@ private:
     QAction *m_overviewAction = nullptr;
     QAction *m_branchAction = nullptr;
     std::unique_ptr<BranchMenu> m_branchMenu;
+    QAction *m_stashAction = nullptr;
+    std::unique_ptr<StashMenu> m_stashMenu;
     QPointer<GitPanel> m_panel;
 };
 

@@ -30,6 +30,8 @@ public:
         Push,
         SwitchBranch, ///< also creates one, with --create
         DownloadLfs, ///< the content of files that are only pointers; Git LFS has to be set up
+        PutAside, ///< "git stash push"; extraArguments e.g. --include-untracked, --message and the name
+        BringBack, ///< "git stash pop"; extraArguments: the commit of GitRepository::Stash
     };
 
     /**
@@ -44,6 +46,7 @@ public:
 
     Operation operation() const;
     QString root() const;
+    QStringList extraArguments() const;
 
     /// @return A sentence about what was done, once the job has succeeded.
     QString successMessage() const;

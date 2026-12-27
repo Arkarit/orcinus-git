@@ -28,7 +28,9 @@ for every Orcinus version.
     list; if one fails, a dialog shows git's output. *Push* offers to publish a branch that is not on
     the remote repository yet and never forces. *Pull* merges or rebases as set in git
     (`pull.rebase`, `pull.ff`).
-  - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost.
+  - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost; the error then offers
+    *Put Aside and Switch*.
+  - *Put Aside* ("git stash"): put the changes aside, bring them back, delete them.
 - The context menu of the view has *Git Commit…* and a submenu *Git* with what fits the chosen items; the file list of the
   panel has the same entries:
   - *Revert…*: a window with the changed files and their diff; the checked ones get the state of the last commit back.

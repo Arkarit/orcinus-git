@@ -237,7 +237,7 @@ public:
     /// @return As add().
     QString revert(const RevertPlan &plan) const;
 
-    /// Changes put aside ("git stash"), the newest first.
+    /// Changes put aside ("git stash"), the newest first. GitJob puts them aside and brings them back.
     struct Stash {
         QString commit; ///< identifies it, also when newer ones are added
         QString branch; ///< where it was put aside; empty when detached
@@ -245,12 +245,8 @@ public:
         QDateTime date;
     };
     QList<Stash> stashes() const;
-    /// Puts the changes of the working tree aside, so it is like the last commit.
-    /// @param untracked Also the untracked files (never the ignored ones). @return As add().
-    QString putAside(const QString &message, bool untracked) const;
-    /// Brings changes put aside back and removes them from the list; if they conflict, they stay in it.
-    /// @return As add().
-    QString bringBack(const QString &commit) const;
+    /// @return The name git knows changes put aside by, e.g. "stash@{1}"; empty if they are gone.
+    QString stashRef(const QString &commit) const;
     /// Removes changes put aside for good. @return As add().
     QString dropStash(const QString &commit) const;
 
@@ -314,8 +310,6 @@ private:
     QString lfsDiff(const GitStatus::Entry &entry, DiffOf of) const;
     /// @return The sizes of a binary file, which git can only call "different".
     QString binaryDiff(const GitStatus::Entry &entry, DiffOf of) const;
-    /// @return The name git knows changes put aside by, e.g. "stash@{1}"; empty if they are gone.
-    QString stashRef(const QString &commit) const;
     /// The file that git runs before a push; it may not exist.
     QString prePushHook() const;
     enum class Questions {

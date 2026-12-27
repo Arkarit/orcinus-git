@@ -288,6 +288,10 @@ void GitOperationsTest::testErrorExplanations()
         QVERIFY2(explanation.text.contains(expected), qPrintable(explanation.text));
     }
     QCOMPARE(explanation.offerPull, pull);
+    // Only a switch can put the changes aside and try again.
+    QCOMPARE(explanation.offerPutAside,
+             operation == int(GitJob::Operation::SwitchBranch)
+                 && (output.contains(QLatin1String("would be overwritten")) || output.contains(QLatin1String("untracked working tree files"))));
 }
 
 void GitOperationsTest::testErrorDialogAsksTheAi()
@@ -354,7 +358,7 @@ void GitOperationsTest::testActionsFollowTheView()
     FakeContext context;
     GitWindowExtension extension(&context);
     QList<QAction *> actions = extension.actions();
-    QCOMPARE(actions.size(), 7);
+    QCOMPARE(actions.size(), 8);
     actions.removeIf([](const QAction *action) {
         return action->isSeparator();
     });
