@@ -9,6 +9,7 @@
 #include "gitoperations.h"
 #include "gitrepository.h"
 #include "mergedialog.h"
+#include "refdialogs.h"
 
 #include <KLocalizedString>
 
@@ -90,9 +91,15 @@ void BranchMenu::populate()
     }
 
     addSeparator();
-    QAction *createAction =
-        addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu Git", "&New Branch…"), this, &BranchMenu::createBranch);
+    QAction *createAction = addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu Git", "&New Branch…"), this, [this]() {
+        NewBranchDialog::createBranch(m_root, parentWidget());
+    });
     createAction->setEnabled(!busy);
+    QAction *tagAction = addAction(QIcon::fromTheme(QStringLiteral("tag")), i18nc("@action:inmenu Git", "New &Tag…"), this, [this]() {
+        NewTagDialog::createTag(m_root, parentWidget());
+    });
+    tagAction->setObjectName(QStringLiteral("gitNewTag"));
+    tagAction->setEnabled(!busy && GitRepository(m_root).hasCommits());
     addMenu(remoteMenu)->setEnabled(!busy && !remoteMenu->isEmpty());
     addMenu(deleteMenu)->setEnabled(!busy && !deleteMenu->isEmpty());
 
@@ -120,40 +127,6 @@ void BranchMenu::populate()
 void BranchMenu::switchTo(const QStringList &arguments)
 {
     GitOperations::instance()->start(GitJob::Operation::SwitchBranch, m_root, arguments, parentWidget());
-}
-
-void BranchMenu::createBranch()
-{
-    const QString root = m_root;
-    const GitRepository repository(root);
-    const QString current = repository.currentBranch();
-
-    QDialog dialog(parentWidget());
-    dialog.setObjectName(QStringLiteral("gitNewBranchDialog"));
-    dialog.setWindowTitle(i18nc("@title:window", "New Git Branch"));
-    auto *layout = new QFormLayout(&dialog);
-    auto *label = new QLabel(
-        current.isEmpty() ? i18nc("@info", "The new branch starts at the current commit.")
-                          : i18nc("@info %1 is a branch", "The new branch starts at the current commit of “%1”. Your changes stay as they are.", current));
-    label->setTextFormat(Qt::PlainText);
-    label->setWordWrap(true);
-    layout->addRow(label);
-    auto *name = new QLineEdit;
-    layout->addRow(i18nc("@label:textbox", "Name:"), name);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    QPushButton *create = buttons->button(QDialogButtonBox::Ok);
-    create->setText(i18nc("@action:button", "Create and Switch"));
-    create->setEnabled(false);
-    layout->addRow(buttons);
-    connect(name, &QLineEdit::textChanged, create, [&repository, create](const QString &text) {
-        create->setEnabled(!text.isEmpty() && repository.isValidBranchName(text));
-    });
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    GitOperations::instance()->start(GitJob::Operation::SwitchBranch, root, {QStringLiteral("--create"), name->text()}, parentWidget());
 }
 
 void BranchMenu::deleteBranch(const QString &name)

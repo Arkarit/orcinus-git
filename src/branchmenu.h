@@ -28,7 +28,6 @@ public:
 
 private:
     void switchTo(const QStringList &arguments);
-    void createBranch();
     void deleteBranch(const QString &name);
 
     QString m_root;

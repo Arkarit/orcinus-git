@@ -284,6 +284,47 @@ QList<GitRepository::Branch> GitRepository::branches() const
     return local;
 }
 
+bool GitRepository::isValidTagName(const QString &name) const
+{
+    if (name.isEmpty() || name.startsWith(QLatin1Char('-'))) {
+        return false;
+    }
+    const QString ref = QStringLiteral("refs/tags/") + name;
+    return run({QStringLiteral("check-ref-format"), ref}).ok
+        && !run({QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("--quiet"), ref}).ok;
+}
+
+QStringList GitRepository::tags() const
+{
+    const Result result =
+        run({QStringLiteral("for-each-ref"), QStringLiteral("--sort=-creatordate"), QStringLiteral("--format=%(refname:short)"), QStringLiteral("refs/tags")});
+    return QString::fromUtf8(result.output).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+}
+
+QString GitRepository::createBranch(const QString &name, const QString &base) const
+{
+    QStringList arguments{QStringLiteral("branch"), QStringLiteral("--"), name};
+    if (!base.isEmpty()) {
+        arguments.append(base);
+    }
+    const Result result = run(arguments);
+    return result.ok ? QString() : result.error;
+}
+
+QString GitRepository::createTag(const QString &name, const QString &message, const QString &commit) const
+{
+    QStringList arguments{QStringLiteral("tag")};
+    if (!message.trimmed().isEmpty()) {
+        arguments += {QStringLiteral("--annotate"), QStringLiteral("--message"), message.trimmed()};
+    }
+    arguments += {QStringLiteral("--"), name};
+    if (!commit.isEmpty()) {
+        arguments.append(commit);
+    }
+    const Result result = run(arguments);
+    return result.ok ? QString() : result.error;
+}
+
 bool GitRepository::isValidBranchName(const QString &name) const
 {
     // "@{-1}" and the like are valid for git, but mean another branch.

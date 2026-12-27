@@ -1,0 +1,41 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300">
+<rect x="0.5" y="0.5" width="999" height="299" rx="0" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="16" y="24" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Branches → New Branch…</text>
+<rect x="16.5" y="36.5" width="470" height="200" rx="6" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="30" y="64" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Name:</text>
+<rect x="110.5" y="48.5" width="360" height="26" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<text x="120" y="66" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">feature/jump</text>
+<text x="30" y="100" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Start at:</text>
+<rect x="110.5" y="84.5" width="360" height="26" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="119" y="101.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">The current commit (main)</text>
+<path d="M452 95.0l4 4l4-4" fill="none" stroke="#232629" stroke-width="1.4"/>
+<text x="110" y="130" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">or a branch, a remote branch, a tag</text>
+<rect x="110.5" y="146.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M113.5 153.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="132" y="158" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Switch to the new branch</text>
+<rect x="250.5" y="194.5" width="130" height="28" rx="3" fill="#fcfcfc" stroke="#3daee9"/>
+<text x="315.0" y="212.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Create</text>
+<rect x="390.5" y="194.5" width="80" height="28" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="430.0" y="212.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+<text x="516" y="24" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Branches → New Tag…</text>
+<rect x="516.5" y="36.5" width="468" height="200" rx="6" fill="#eff0f1" stroke="#bcbebf"/>
+<text x="530" y="64" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Name:</text>
+<rect x="610.5" y="48.5" width="360" height="26" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<text x="620" y="66" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">v1.0</text>
+<text x="530" y="100" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Message:</text>
+<rect x="610.5" y="84.5" width="360" height="50" rx="3" fill="#ffffff" stroke="#bcbebf"/>
+<text x="620" y="102" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">First release (optional)</text>
+<text x="610" y="152" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Tags the current commit of main.</text>
+<rect x="610.5" y="162.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M613.5 169.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<text x="632" y="174" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Push the tag to origin</text>
+<rect x="750.5" y="194.5" width="130" height="28" rx="3" fill="#fcfcfc" stroke="#3daee9"/>
+<text x="815.0" y="212.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Create Tag</text>
+<rect x="890.5" y="194.5" width="80" height="28" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
+<text x="930.0" y="212.5" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+<text x="16" y="270" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">The log gets "Create Branch Here…" and "Create Tag Here…" with the same dialogs.</text>
+</svg>

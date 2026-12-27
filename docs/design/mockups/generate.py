@@ -569,6 +569,39 @@ def merge(c):
     return s
 
 
+def tags(c):
+    s = Svg(1000, 300, c)
+    s.rect(0, 0, 999, 299, "win", "line", 0)
+    s.text(16, 24, "Branches → New Branch…", bold=True)
+    s.rect(16, 36, 470, 200, "win", "line", 6)
+    s.text(30, 64, "Name:")
+    s.rect(110, 48, 360, 26)
+    s.text(120, 66, "feature/jump")
+    s.text(30, 100, "Start at:")
+    s.combo(110, 84, 360, "The current commit (main)", 26)
+    s.text(110, 130, "or a branch, a remote branch, a tag", "dim", size=12)
+    s.check(110, 146, 2)
+    s.text(132, 158, "Switch to the new branch")
+    s.button(250, 194, 130, "Create", default=True)
+    s.button(390, 194, 80, "Cancel")
+
+    s.text(516, 24, "Branches → New Tag…", bold=True)
+    s.rect(516, 36, 468, 200, "win", "line", 6)
+    s.text(530, 64, "Name:")
+    s.rect(610, 48, 360, 26)
+    s.text(620, 66, "v1.0")
+    s.text(530, 100, "Message:")
+    s.rect(610, 84, 360, 50)
+    s.text(620, 102, "First release (optional)", "dim")
+    s.text(610, 152, "Tags the current commit of main.", "dim", size=12)
+    s.check(610, 162, 2)
+    s.text(632, 174, "Push the tag to origin")
+    s.button(750, 194, 130, "Create Tag", default=True)
+    s.button(890, 194, 80, "Cancel")
+    s.text(16, 270, "The log gets \"Create Branch Here…\" and \"Create Tag Here…\" with the same dialogs.", "dim", size=12)
+    return s
+
+
 for variant, palette in (("light", LIGHT), ("dark", DARK)):
     overview(palette).save(f"overview-{variant}.svg")
     panel_sections(palette).save(f"panel-{variant}.svg")
@@ -581,3 +614,4 @@ for variant, palette in (("light", LIGHT), ("dark", DARK)):
     git_menu(palette).save(f"git-menu-{variant}.svg")
     stash(palette).save(f"stash-{variant}.svg")
     merge(palette).save(f"merge-{variant}.svg")
+    tags(palette).save(f"tags-{variant}.svg")

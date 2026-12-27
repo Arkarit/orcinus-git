@@ -28,7 +28,7 @@ for every Orcinus version.
     list; if one fails, a dialog shows git's output. *Push* offers to publish a branch that is not on
     the remote repository yet and never forces. *Pull* merges or rebases as set in git
     (`pull.rebase`, `pull.ff`).
-  - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost; the error then offers
+  - *Branches*: switch, create (at the current commit, a branch or a tag), delete; *New Tag…*, optionally pushed. Git refuses to switch if local changes would be lost; the error then offers
     *Put Aside and Switch*.
   - *Put Aside* ("git stash"): put the changes aside, bring them back, delete them.
   - *Branches → Merge…*: choose a branch, see how many commits it brings, optionally without fast forward or as one

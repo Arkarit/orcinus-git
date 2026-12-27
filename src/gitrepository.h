@@ -98,6 +98,15 @@ public:
 
     /// @return Whether git accepts @p name for a branch.
     bool isValidBranchName(const QString &name) const;
+    /// @return Whether git accepts @p name for a tag, and no tag has it yet.
+    bool isValidTagName(const QString &name) const;
+    /// @return The tags, the newest first.
+    QStringList tags() const;
+    /// Creates a branch at @p base (a commit, branch or tag; the current commit if empty), without switching to it.
+    /// @return As add().
+    QString createBranch(const QString &name, const QString &base) const;
+    /// Tags @p commit (the current one if empty); with a message as an annotated tag. @return As add().
+    QString createTag(const QString &name, const QString &message, const QString &commit) const;
 
     enum class Deletion {
         OnlyMerged, ///< git refuses if commits would be lost

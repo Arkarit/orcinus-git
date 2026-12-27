@@ -21,7 +21,8 @@ SPDX-License-Identifier: CC0-1.0
 ## Orcinus
 
 Done: the *Branches* menu to switch, create and delete; the menu *Put Aside*, *Merge…*, *Abort Merge* and the
-conflict entries of the context menu (2026-12-27).
+conflict entries of the context menu, *New Branch…* with a start and
+*New Tag…* (2026-12-27).
 
 - **New Branch…** gets the base (current commit, branch, tag) and *Switch to the new branch*, on by default.
 - **Merge…**: choose the branch, see how many commits it brings, *No fast forward* and *Squash*. If files are changed
@@ -51,6 +52,11 @@ conflict entries of the context menu (2026-12-27).
   <img alt="Mockup of the menu Put Aside, its dialog, and Put Aside and Switch" src="mockups/stash-light.svg">
 </picture>
 
-## Open
+Decided (2026-12-27): tags can be created at any time: *Branches → New Tag…* (name, optional message for an annotated
+tag, *Push the tag to origin*, remembered), later also in the log. *New Branch…* starts at the current commit, a branch,
+a remote branch or a tag, and *Switch to the new branch* can be turned off.
 
-- Tags: only to choose as a base, or also to create? Proposal: create as well, the dialog is the same.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="mockups/tags-dark.svg">
+  <img alt="Mockup of New Branch with a start and New Tag" src="mockups/tags-light.svg">
+</picture>
