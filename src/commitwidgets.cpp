@@ -31,6 +31,8 @@
 #include <QToolButton>
 #include <QtConcurrent>
 
+#include <algorithm>
+
 CommitFileList::CommitFileList(Form form, const QString &name, QWidget *parent)
     : GitFileList(form, name, parent)
 {
@@ -184,6 +186,13 @@ void CommitDiffView::setDraft(CommitDraft *draft)
     }
 }
 
+void CommitDiffView::setEntries(const QString &root, const QList<GitStatus::Entry> &entries)
+{
+    m_root = root;
+    m_entries = entries;
+    update();
+}
+
 void CommitDiffView::setPath(const QString &path)
 {
     if (path != m_path) {
@@ -212,14 +221,22 @@ void CommitDiffView::update()
     if (m_outdated) {
         return; // again when the reader is done
     }
-    const GitStatus::Entry *entry = m_draft ? m_draft->entry(m_path) : nullptr;
+    const GitStatus::Entry *entry = nullptr;
+    if (m_draft) {
+        entry = m_draft->entry(m_path);
+    } else {
+        const auto found = std::find_if(m_entries.cbegin(), m_entries.cend(), [this](const GitStatus::Entry &candidate) {
+            return candidate.path == m_path;
+        });
+        entry = found != m_entries.cend() ? &*found : nullptr;
+    }
     if (!entry) {
         clear();
         m_shownPath.clear();
         return;
     }
-    const auto of = m_draft->checkState(m_path) == Qt::PartiallyChecked ? GitRepository::DiffOf::Staged : GitRepository::DiffOf::WorkingTree;
-    m_reader.setFuture(QtConcurrent::run([root = m_draft->root(), entry = *entry, of]() {
+    const auto of = m_draft && m_draft->checkState(m_path) == Qt::PartiallyChecked ? GitRepository::DiffOf::Staged : GitRepository::DiffOf::WorkingTree;
+    m_reader.setFuture(QtConcurrent::run([root = m_draft ? m_draft->root() : m_root, entry = *entry, of]() {
         return GitRepository(root).diff(entry, of);
     }));
 }

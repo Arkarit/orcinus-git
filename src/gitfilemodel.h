@@ -53,6 +53,10 @@ public:
     /// Files get check boxes. Set it before the first files.
     void setCheckable(bool checkable);
     bool isCheckable() const;
+    /// Partly staged files can be partially checked (only the staged part); on by default.
+    void setPartialCheckOffered(bool offered);
+    /// @return Whether the file at @p path can be partially checked.
+    bool offersPartialCheck(const QString &path) const;
 
     void setFiles(const QString &root, const QList<GitStatus::Entry> &files);
     void setLineCounts(const QHash<QString, GitRepository::LineCount> &counts);
@@ -123,6 +127,7 @@ private:
     QList<GroupFiles> m_groups; ///< only those with files
     QHash<QString, std::pair<int, int>> m_positions; ///< of each path: group row, file row
     bool m_checkable = false;
+    bool m_partialCheckOffered = true;
 };
 
 #endif

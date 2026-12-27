@@ -4,11 +4,21 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "gitfilelist.h"
 #include "gitrepository.h"
+#include "revertdialog.h"
 #include "testrepository.h"
 
+#include <QApplication>
+#include <QCheckBox>
 #include <QFile>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTest>
+#include <QTimer>
 
 #include <memory>
 
@@ -30,18 +40,34 @@ private Q_SLOTS:
     void testOnlyTheChosenFiles();
     void testConflictsAndUntrackedAreLeftOut();
 
+    void testDialogListsTheChosenFolder();
+    void testDialogRevertsCheckedFiles();
+    void testDialogDeletesAddedFiles();
+    void testDialogHasNoPartialCheck();
+    void testDialogCheckLinks();
+    void testDialogKeepsAllWhenTrashFails();
+
 private:
     /// Plans the revert of @p paths (all changes if empty), removes what would go to the trash, and reverts.
     QString revert(const QStringList &paths = {}, bool deleteAdded = false);
     QList<GitStatus::Entry> entries(const QStringList &paths = {}) const;
 
+    /// Clicks Revert and waits. @return The error.
+    QString revert(RevertDialog *dialog);
+    QByteArray trashed(const QString &name) const;
+
     std::unique_ptr<TestRepository> m_repo;
+    QTemporaryDir m_data;
     GitRepository::RevertPlan m_plan;
 };
 
 void RevertTest::initTestCase()
 {
     isolateGit();
+    // The trash of the tests. KIO uses the one in the home folder only for files on the same disk.
+    QVERIFY(m_data.isValid());
+    qputenv("HOME", m_data.path().toUtf8());
+    qputenv("XDG_DATA_HOME", m_data.path().toUtf8());
 }
 
 void RevertTest::init()
@@ -181,6 +207,133 @@ void RevertTest::testConflictsAndUntrackedAreLeftOut()
     QVERIFY(plan.toTrash.isEmpty());
 }
 
-QTEST_GUILESS_MAIN(RevertTest)
+QString RevertTest::revert(RevertDialog *dialog)
+{
+    QSignalSpy finished(dialog, &RevertDialog::finished);
+    dialog->findChild<QPushButton *>(QStringLiteral("gitRevertButton"))->click();
+    if (!finished.wait(10000)) {
+        return QStringLiteral("no answer");
+    }
+    return finished.constFirst().constFirst().toString();
+}
+
+QByteArray RevertTest::trashed(const QString &name) const
+{
+    QFile file(m_data.path() + QStringLiteral("/Trash/files/") + name);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+void RevertTest::testDialogListsTheChosenFolder()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("dir/c.txt"), "changed\n");
+    m_repo->write(QStringLiteral("dir/new.txt"), "untracked\n");
+    RevertDialog dialog(m_repo->root(), nullptr, {QStringLiteral("dir/")});
+    QCOMPARE(dialog.files()->files()->paths(), QStringList(QStringLiteral("dir/c.txt")));
+    QCOMPARE(dialog.files()->files()->checkState(QStringLiteral("dir/c.txt")), Qt::Checked);
+    QCOMPARE(dialog.files()->currentPath(), QStringLiteral("dir/c.txt"));
+}
+
+void RevertTest::testDialogRevertsCheckedFiles()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed a\n");
+    m_repo->write(QStringLiteral("b.txt"), "changed b\n");
+    RevertDialog dialog(m_repo->root());
+    dialog.show();
+    QTRY_VERIFY(dialog.diffText().contains(QLatin1String("+changed a")));
+    dialog.files()->files()->setCheckState(QStringLiteral("b.txt"), Qt::Unchecked);
+    QCOMPARE(dialog.findChild<QLabel *>(QStringLiteral("gitRevertCount"))->text(), QStringLiteral("1 of 2 files checked"));
+    QCOMPARE(revert(&dialog), QString());
+    QCOMPARE(m_repo->status(), QStringLiteral(" M b.txt\n"));
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("a\n"));
+    QCOMPARE(trashed(QStringLiteral("a.txt")), QByteArray("changed a\n"));
+    QVERIFY(!dialog.isVisible());
+}
+
+void RevertTest::testDialogDeletesAddedFiles()
+{
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+    m_repo->git("add new.txt");
+    RevertDialog dialog(m_repo->root());
+    dialog.setDeleteAdded(true);
+    QCOMPARE(revert(&dialog), QString());
+    QCOMPARE(m_repo->status(), QString());
+    QVERIFY(!QFile::exists(m_repo->path(QStringLiteral("new.txt"))));
+    QCOMPARE(trashed(QStringLiteral("new.txt")), QByteArray("new\n"));
+}
+
+void RevertTest::testDialogHasNoPartialCheck()
+{
+    m_repo->write(QStringLiteral("a.txt"), "a\nstaged\n");
+    m_repo->git("add a.txt");
+    m_repo->write(QStringLiteral("a.txt"), "a\nstaged\nunstaged\n");
+    RevertDialog dialog(m_repo->root());
+    GitFileModel *model = dialog.files()->files();
+    const QModelIndex index = model->indexOf(QStringLiteral("a.txt"));
+    QVERIFY(!(model->flags(index) & Qt::ItemIsUserTristate));
+    model->setCheckState(QStringLiteral("a.txt"), Qt::Unchecked);
+    QCOMPARE(model->nextCheckState(QStringLiteral("a.txt")), Qt::Checked);
+    QVERIFY(model->setData(index, int(Qt::PartiallyChecked), Qt::CheckStateRole));
+    QCOMPARE(model->checkState(QStringLiteral("a.txt")), Qt::Checked);
+}
+
+void RevertTest::testDialogCheckLinks()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    QVERIFY(QFile::remove(m_repo->path(QStringLiteral("b.txt"))));
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+    m_repo->git("add new.txt");
+    RevertDialog dialog(m_repo->root());
+    auto *links = dialog.findChild<QLabel *>(QStringLiteral("gitRevertCheck"));
+    GitFileModel *model = dialog.files()->files();
+    const auto checked = [model]() {
+        QStringList paths;
+        const QStringList all = model->paths();
+        for (const QString &path : all) {
+            if (model->checkState(path) == Qt::Checked) {
+                paths.append(path);
+            }
+        }
+        return paths;
+    };
+    Q_EMIT links->linkActivated(QStringLiteral("none"));
+    QCOMPARE(checked(), QStringList());
+    QVERIFY(!dialog.findChild<QPushButton *>(QStringLiteral("gitRevertButton"))->isEnabled());
+    Q_EMIT links->linkActivated(QStringLiteral("added"));
+    QCOMPARE(checked(), QStringList(QStringLiteral("new.txt")));
+    Q_EMIT links->linkActivated(QStringLiteral("deleted"));
+    QCOMPARE(checked(), QStringList(QStringLiteral("b.txt")));
+    Q_EMIT links->linkActivated(QStringLiteral("modified"));
+    QCOMPARE(checked(), QStringList(QStringLiteral("a.txt")));
+}
+
+void RevertTest::testDialogKeepsAllWhenTrashFails()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed a\n");
+    m_repo->write(QStringLiteral("dir/c.txt"), "changed c\n");
+    // A file in a folder without write permission cannot be moved.
+    QVERIFY(QFile::setPermissions(m_repo->path(QStringLiteral("dir")), QFile::ReadOwner | QFile::ExeOwner));
+    RevertDialog dialog(m_repo->root());
+    // The error is shown in a message box; close it once it is there.
+    QTimer closer;
+    bool shown = false;
+    connect(&closer, &QTimer::timeout, this, [&shown]() {
+        if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            shown = true;
+            box->close();
+        }
+    });
+    closer.start(20);
+    const QString error = revert(&dialog);
+    QTRY_VERIFY(shown);
+    QFile::setPermissions(m_repo->path(QStringLiteral("dir")), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    QVERIFY(error.startsWith(QLatin1String("The files could not be moved to the trash")));
+    QCOMPARE(m_repo->read(QStringLiteral("dir/c.txt")), QByteArray("changed c\n"));
+    // a.txt may be in the trash already, but git has not restored it.
+    QVERIFY(m_repo->status().contains(QLatin1String("a.txt")));
+    QVERIFY(m_repo->status().contains(QLatin1String("dir/c.txt")));
+}
+
+QTEST_MAIN(RevertTest)
 
 #include "reverttest.moc"

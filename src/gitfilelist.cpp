@@ -482,8 +482,7 @@ void GitFileList::toggleSelected(const QString &clicked)
     const Qt::CheckState state = m_model->nextCheckState(reference);
     for (const QString &path : paths.isEmpty() ? QStringList{reference} : paths) {
         if (!m_model->isLocked(path)) {
-            const GitStatus::Entry *entry = m_model->entry(m_model->indexOf(path));
-            m_model->setCheckState(path, state == Qt::PartiallyChecked && entry && !entry->isPartlyStaged() ? Qt::Checked : state);
+            m_model->setCheckState(path, state == Qt::PartiallyChecked && !m_model->offersPartialCheck(path) ? Qt::Checked : state);
         }
     }
 }

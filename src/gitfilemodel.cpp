@@ -94,6 +94,17 @@ bool GitFileModel::isCheckable() const
     return m_checkable;
 }
 
+void GitFileModel::setPartialCheckOffered(bool offered)
+{
+    m_partialCheckOffered = offered;
+}
+
+bool GitFileModel::offersPartialCheck(const QString &path) const
+{
+    const File *found = file(path);
+    return m_partialCheckOffered && found && found->entry.isPartlyStaged();
+}
+
 void GitFileModel::setFiles(const QString &root, const QList<GitStatus::Entry> &files)
 {
     QList<File> groups[GroupCount];
@@ -236,7 +247,7 @@ Qt::CheckState GitFileModel::nextCheckState(const QString &path) const
     case Qt::Checked:
         return Qt::Unchecked;
     case Qt::Unchecked:
-        return found->entry.isPartlyStaged() ? Qt::PartiallyChecked : Qt::Checked;
+        return offersPartialCheck(path) ? Qt::PartiallyChecked : Qt::Checked;
     }
     return Qt::Unchecked;
 }
@@ -439,7 +450,7 @@ bool GitFileModel::setData(const QModelIndex &index, const QVariant &value, int 
     }
     // Partially checked (only the staged part) exists only for partly staged files.
     const auto state = Qt::CheckState(value.toInt());
-    setCheckState(found->entry.path, state == Qt::PartiallyChecked && !found->entry.isPartlyStaged() ? Qt::Checked : state);
+    setCheckState(found->entry.path, state == Qt::PartiallyChecked && !offersPartialCheck(found->entry.path) ? Qt::Checked : state);
     return true;
 }
 
@@ -485,7 +496,7 @@ Qt::ItemFlags GitFileModel::flags(const QModelIndex &index) const
     Qt::ItemFlags flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemNeverHasChildren;
     if (m_checkable && !found->locked && index.column() == PathColumn) {
         flags |= Qt::ItemIsUserCheckable;
-        if (found->entry.isPartlyStaged()) {
+        if (offersPartialCheck(found->entry.path)) {
             flags |= Qt::ItemIsUserTristate; // Qt's order is the one of nextCheckState()
         }
     }

@@ -47,7 +47,7 @@ private:
     std::function<bool(const GitStatus::Entry &)> m_shown;
 };
 
-/// The changes of the current file of a CommitDraft. Reads them only while it is visible.
+/// The changes of the current file of a CommitDraft, or of a list of files. Reads them only while it is visible.
 class CommitDiffView : public QPlainTextEdit
 {
     Q_OBJECT
@@ -57,6 +57,8 @@ public:
     ~CommitDiffView() override;
 
     void setDraft(CommitDraft *draft);
+    /// Without a draft: shows all changes of these files since the last commit.
+    void setEntries(const QString &root, const QList<GitStatus::Entry> &entries);
     void setPath(const QString &path);
     QString path() const;
 
@@ -67,6 +69,8 @@ private:
     void update();
 
     QPointer<CommitDraft> m_draft;
+    QString m_root; ///< of m_entries
+    QList<GitStatus::Entry> m_entries;
     QString m_path;
     QString m_shownPath;
     QFutureWatcher<QString> m_reader;
