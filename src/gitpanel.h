@@ -115,6 +115,7 @@ private:
     PanelSection *m_commitSection = nullptr;
     CommitControls *m_controls = nullptr;
     PanelSection *m_commitsSection = nullptr;
+    QWidget *m_filesPart = nullptr;
     CommitList *m_commits = nullptr;
 };
 

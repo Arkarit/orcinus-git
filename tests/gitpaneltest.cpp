@@ -7,6 +7,7 @@
 #include "gitpanel.h"
 #include "branchmenu.h"
 #include "commitdialog.h"
+#include "commitdraft.h"
 #include "gitfilelist.h"
 #include "gitoperations.h"
 #include "gitplugin.h"
@@ -61,6 +62,7 @@ private Q_SLOTS:
     void testIgnore();
     void testIgnoreFolder();
     void testCommit();
+    void testCheckLinks();
     void testPushedCommit();
     void testReadsAgainWhenFocused();
     void testSuggestMessage();
@@ -612,6 +614,26 @@ void GitPanelTest::testCommit()
     QVERIFY(!panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitDone"))->isHidden());
 }
 
+void GitPanelTest::testCheckLinks()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+    FakeContext context;
+    GitPanel panel(&context, {});
+    panel.setRepository(m_repo->root(), m_repo->root());
+    panel.activate();
+    QTRY_COMPARE(changes(&panel).size(), 2);
+
+    CommitDialog dialog(m_repo->root());
+    auto *links = panel.widget()->findChild<QLabel *>(QStringLiteral("gitCommitCheck"));
+    QVERIFY(links);
+    Q_EMIT links->linkActivated(QStringLiteral("new"));
+    QCOMPARE(dialog.draft()->checkedPaths(), QStringList{QStringLiteral("new.txt")});
+    QCOMPARE(files(&panel)->files()->checkState(QStringLiteral("new.txt")), Qt::Checked);
+    Q_EMIT links->linkActivated(QStringLiteral("none"));
+    QVERIFY(dialog.draft()->checkedPaths().isEmpty());
+}
+
 void GitPanelTest::testPushedCommit()
 {
     m_repo->git("remote add origin /nowhere");
@@ -871,8 +893,8 @@ void GitPanelTest::testWide()
     files(&panel)->setCurrentPath(QStringLiteral("a.txt"));
     for (int i = 0; i < 2; ++i) {
         panel.widget()->resize(1100, 330);
-        QTRY_VERIFY(rect(message).right() < rect(files(&panel)).left());
         QTRY_VERIFY(rect(files(&panel)).right() < rect(diff).left());
+        QTRY_VERIFY(rect(diff).right() < rect(message).left());
         QVERIFY(diff->isVisible() && message->isVisible());
         QCOMPARE(files(&panel)->currentPath(), QStringLiteral("a.txt"));
         if (const QString file = qEnvironmentVariable("ORCINUS_GIT_PANEL_SCREENSHOT"); !file.isEmpty()) {
@@ -911,7 +933,7 @@ void GitPanelTest::testCollapsedSectionsGiveRoom()
             buttons.at(i)->setChecked(open & (1 << i));
         }
         QTest::qWait(30);
-        int bottom = files(&panel)->geometry().bottom();
+        int bottom = files(&panel)->parentWidget()->geometry().bottom();
         for (int i = 0; i < 3; ++i) {
             const QString state = QStringLiteral("open %1, section %2: %3 after %4").arg(open).arg(i).arg(section(i)->y()).arg(bottom);
             QVERIFY2(section(i)->y() - bottom <= splitter->handleWidth() + 1, qPrintable(state));

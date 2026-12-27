@@ -39,53 +39,16 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     auto *layout = new QVBoxLayout(this);
     m_controls = new CommitControls(this, true);
     m_controls->setMainWindow(mainWindow);
-    auto *top = new QHBoxLayout;
     m_branch = new QLabel;
     m_branch->setObjectName(QStringLiteral("gitCommitBranch"));
-    top->addWidget(m_branch, 1);
-    m_controls->recent->setText(i18nc("@action:button", "Recent Messages"));
-    m_controls->recent->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    m_controls->suggest->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    top->addWidget(m_controls->suggest);
-    top->addWidget(m_controls->recent);
-    layout->addLayout(top);
+    layout->addWidget(m_branch);
 
     auto *splitter = new QSplitter(Qt::Vertical);
     splitter->setChildrenCollapsible(false);
-    auto *messagePart = new QWidget;
-    auto *messageLayout = new QVBoxLayout(messagePart);
-    messageLayout->setContentsMargins(0, 0, 0, 0);
-    messageLayout->addWidget(m_controls->message, 1);
-    auto *messageRow = new QHBoxLayout;
-    m_controls->amend->setText(i18nc("@option:check", "&Amend last commit"));
-    messageRow->addWidget(m_controls->amend);
-    messageRow->addWidget(m_controls->hint, 1);
-    messageRow->addStretch();
-    messageRow->addWidget(m_controls->length);
-    messageLayout->addLayout(messageRow);
-    splitter->addWidget(messagePart);
-
     auto *filesPart = new QWidget;
     auto *filesLayout = new QVBoxLayout(filesPart);
     filesLayout->setContentsMargins(0, 0, 0, 0);
     filesLayout->addWidget(m_controls->lfs);
-    // The groups of TortoiseGit, as links.
-    const std::pair<const char *, QString> kinds[] = {{"all", i18nc("@action link: check these files", "All")},
-                                                      {"none", i18nc("@action link: check these files", "None")},
-                                                      {"versioned", i18nc("@action link: check these files", "Versioned")},
-                                                      {"new", i18nc("@action link: check these files", "Untracked")},
-                                                      {"added", i18nc("@action link: check these files", "Added")},
-                                                      {"deleted", i18nc("@action link: check these files", "Deleted")},
-                                                      {"modified", i18nc("@action link: check these files", "Modified")}};
-    QString links;
-    for (const auto &[kind, text] : kinds) {
-        links += QStringLiteral("&nbsp;&nbsp; <a href=\"%1\">%2</a>").arg(QLatin1String(kind), text);
-    }
-    auto *checkLinks = new QLabel(i18nc("@label followed by links: All, None…", "Check:") + links);
-    checkLinks->setObjectName(QStringLiteral("gitCommitCheck"));
-    checkLinks->setTextInteractionFlags(Qt::TextBrowserInteraction);
-    connect(checkLinks, &QLabel::linkActivated, this, &CommitDialog::check);
-    filesLayout->addWidget(checkLinks);
 
     auto *changesSplitter = new QSplitter(Qt::Horizontal);
     changesSplitter->setChildrenCollapsible(false);
@@ -101,6 +64,7 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
                    return GitStatus::isBelow(entry.path, path);
                });
     });
+    filesLayout->addWidget(m_files->createCheckLinks(filesPart));
     changesSplitter->addWidget(m_files);
     m_diff = new CommitDiffView;
     m_diff->setObjectName(QStringLiteral("gitCommitDiff"));
@@ -108,10 +72,6 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     changesSplitter->setStretchFactor(0, 1);
     changesSplitter->setStretchFactor(1, 1);
     filesLayout->addWidget(changesSplitter, 1);
-    splitter->addWidget(filesPart);
-    splitter->setStretchFactor(0, 1);
-    splitter->setStretchFactor(1, 4);
-    layout->addWidget(splitter, 1);
 
     auto *filesRow = new QHBoxLayout;
     m_showNew = new QCheckBox;
@@ -122,8 +82,25 @@ CommitDialog::CommitDialog(const QString &root, QWidget *mainWindow, const QStri
     m_count = new QLabel;
     m_count->setObjectName(QStringLiteral("gitCommitCountLabel"));
     filesRow->addWidget(m_count);
-    layout->addLayout(filesRow);
-    layout->addWidget(m_controls->news);
+    filesLayout->addLayout(filesRow);
+    splitter->addWidget(filesPart);
+
+    auto *messagePart = new QWidget;
+    auto *messageLayout = new QVBoxLayout(messagePart);
+    messageLayout->setContentsMargins(0, 0, 0, 0);
+    messageLayout->addWidget(m_controls->news);
+    messageLayout->addLayout(m_controls->messageActions());
+    messageLayout->addWidget(m_controls->message, 1);
+    auto *messageRow = new QHBoxLayout;
+    messageRow->addWidget(m_controls->amend);
+    messageRow->addWidget(m_controls->hint, 1);
+    messageRow->addStretch();
+    messageRow->addWidget(m_controls->length);
+    messageLayout->addLayout(messageRow);
+    splitter->addWidget(messagePart);
+    splitter->setStretchFactor(0, 4);
+    splitter->setStretchFactor(1, 1);
+    layout->addWidget(splitter, 1);
     layout->addWidget(m_controls->problem);
 
     auto *buttons = new QHBoxLayout;
@@ -232,24 +209,6 @@ void CommitDialog::updateLabels()
         return entry.untracked;
     }));
     m_showNew->setText(i18nc("@option:check %1 is a number of files", "Show &untracked files (%1)", untracked));
-}
-
-void CommitDialog::check(const QString &kind)
-{
-    const QList<GitStatus::Entry> entries = m_draft->entries();
-    for (const GitStatus::Entry &entry : entries) {
-        const bool conflict = entry.version == KVersionControlPlugin::ConflictingVersion;
-        const bool added = entry.version == KVersionControlPlugin::AddedVersion;
-        const bool deleted = entry.version == KVersionControlPlugin::RemovedVersion;
-        // Not those the user does not see, and no conflicts: checking them says that they are resolved.
-        if (!m_files->files()->indexOf(entry.path).isValid() || (conflict && kind != QLatin1String("none"))) {
-            continue;
-        }
-        const bool checked = kind == QLatin1String("all") || (kind == QLatin1String("versioned") && !entry.untracked)
-            || (kind == QLatin1String("new") && entry.untracked) || (kind == QLatin1String("added") && added) || (kind == QLatin1String("deleted") && deleted)
-            || (kind == QLatin1String("modified") && !entry.untracked && !added && !deleted);
-        m_draft->setCheckState(entry.path, checked ? Qt::Checked : Qt::Unchecked);
-    }
 }
 
 void CommitDialog::accept()

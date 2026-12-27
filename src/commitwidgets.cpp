@@ -22,6 +22,7 @@
 #include <QCheckBox>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
@@ -89,6 +90,50 @@ void CommitFileList::showFiles()
     }
     viewport()->update();
     Q_EMIT filesShown();
+}
+
+QLabel *CommitFileList::createCheckLinks(QWidget *parent)
+{
+    // The groups of TortoiseGit, as links.
+    const std::pair<const char *, QString> kinds[] = {{"all", i18nc("@action link: check these files", "All")},
+                                                      {"none", i18nc("@action link: check these files", "None")},
+                                                      {"versioned", i18nc("@action link: check these files", "Versioned")},
+                                                      {"new", i18nc("@action link: check these files", "Untracked")},
+                                                      {"added", i18nc("@action link: check these files", "Added")},
+                                                      {"deleted", i18nc("@action link: check these files", "Deleted")},
+                                                      {"modified", i18nc("@action link: check these files", "Modified")}};
+    QString links;
+    for (const auto &[kind, text] : kinds) {
+        links += QStringLiteral(" &nbsp;<a href=\"%1\">%2</a>").arg(QLatin1String(kind), text.toHtmlEscaped());
+    }
+    auto *checkLinks = new QLabel(i18nc("@label followed by links: All, None…", "Check:").toHtmlEscaped() + links, parent);
+    checkLinks->setObjectName(QStringLiteral("gitCommitCheck"));
+    checkLinks->setTextInteractionFlags(Qt::TextBrowserInteraction);
+    checkLinks->setWordWrap(true);
+    connect(checkLinks, &QLabel::linkActivated, this, &CommitFileList::check);
+    return checkLinks;
+}
+
+void CommitFileList::check(const QString &kind)
+{
+    if (!m_draft) {
+        return;
+    }
+    const QList<GitStatus::Entry> entries = m_draft->entries();
+    for (const GitStatus::Entry &entry : entries) {
+        const bool conflict = entry.version == KVersionControlPlugin::ConflictingVersion;
+        const bool added = entry.version == KVersionControlPlugin::AddedVersion;
+        const bool deleted = entry.version == KVersionControlPlugin::RemovedVersion;
+        // Not those the user does not see, and no conflicts: checking them says
+        // that they are resolved.
+        if (!files()->indexOf(entry.path).isValid() || (conflict && kind != QLatin1String("none"))) {
+            continue;
+        }
+        const bool checked = kind == QLatin1String("all") || (kind == QLatin1String("versioned") && !entry.untracked)
+            || (kind == QLatin1String("new") && entry.untracked) || (kind == QLatin1String("added") && added) || (kind == QLatin1String("deleted") && deleted)
+            || (kind == QLatin1String("modified") && !entry.untracked && !added && !deleted);
+        m_draft->setCheckState(entry.path, checked ? Qt::Checked : Qt::Unchecked);
+    }
 }
 
 CommitDiffView::CommitDiffView(QWidget *parent)
@@ -255,8 +300,10 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
     });
 
     amend->setObjectName(QStringLiteral("gitCommitAmend"));
-    amend->setText(i18nc("@option:check", "&Amend"));
-    amend->setToolTip(i18nc("@info:tooltip", "Replace the last commit by one with its changes, the chosen files and this message"));
+    amend->setText(i18nc("@option:check", "&Amend last commit"));
+    amend->setToolTip(i18nc("@info:tooltip",
+                            "Replace the last commit by one with its changes, "
+                            "the chosen files and this message"));
     connect(amend, &QCheckBox::toggled, this, [this](bool checked) {
         if (m_draft) {
             m_draft->setAmend(checked);
@@ -266,13 +313,18 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
     suggest->setObjectName(QStringLiteral("gitCommitSuggest"));
     suggest->setIcon(QIcon::fromTheme(QStringLiteral("dialog-messages")));
     suggest->setText(i18nc("@action:button", "Suggest Message"));
-    suggest->setToolTip(i18nc("@info:tooltip", "Asks the AI assistant for a message: the request is put into its input field, and you send it."));
+    suggest->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    suggest->setToolTip(i18nc("@info:tooltip",
+                              "Asks the AI assistant for a message: the request "
+                              "is put into its input field, and you send it."));
     suggest->setVisible(false);
     connect(suggest, &QToolButton::clicked, this, &CommitControls::askForMessage);
     recent->setObjectName(QStringLiteral("gitCommitRecent"));
     recent->setIcon(QIcon::fromTheme(QStringLiteral("view-history")));
     recent->setToolTip(i18nc("@info:tooltip", "Recent messages"));
     recent->setPopupMode(QToolButton::InstantPopup);
+    recent->setText(i18nc("@action:button", "Recent Messages"));
+    recent->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     recent->setMenu(new QMenu(recent));
     connect(recent->menu(), &QMenu::aboutToShow, this, &CommitControls::fillRecentMenu);
 
@@ -304,6 +356,15 @@ CommitControls::CommitControls(QWidget *parent, bool stayOffered)
 }
 
 CommitControls::~CommitControls() = default;
+
+QHBoxLayout *CommitControls::messageActions()
+{
+    auto *row = new QHBoxLayout;
+    row->addWidget(suggest);
+    row->addWidget(recent);
+    row->addStretch();
+    return row;
+}
 
 void CommitControls::setMainWindow(QWidget *window)
 {

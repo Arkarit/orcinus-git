@@ -185,6 +185,15 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     m_changes->setLinesCounted(true);
     m_changes->setMinimumHeight(90);
 
+    m_filesPart = new QWidget;
+    auto *filesLayout = new QVBoxLayout(m_filesPart);
+    filesLayout->setContentsMargins(0, 0, 0, 0);
+    filesLayout->setSpacing(0);
+    auto *checkLinks = m_changes->createCheckLinks(m_filesPart);
+    checkLinks->setContentsMargins(6, 2, 6, 2);
+    filesLayout->addWidget(checkLinks);
+    filesLayout->addWidget(m_changes, 1);
+
     // ---- diff
     m_diff = new CommitDiffView;
     m_diff->setObjectName(QStringLiteral("gitPanelDiff"));
@@ -200,14 +209,13 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     auto *commitLayout = new QVBoxLayout(commitPart);
     commitLayout->setContentsMargins(6, 6, 6, 6);
     commitLayout->addWidget(m_controls->news);
+    commitLayout->addLayout(m_controls->messageActions());
     commitLayout->addWidget(m_controls->message, 1);
     commitLayout->addWidget(m_controls->hint);
     commitLayout->addWidget(m_controls->lfs);
     commitLayout->addWidget(m_controls->problem);
     auto *commitRow = new QHBoxLayout;
     commitRow->addWidget(m_controls->amend);
-    commitRow->addWidget(m_controls->recent);
-    commitRow->addWidget(m_controls->suggest);
     commitRow->addStretch();
     commitRow->addWidget(m_controls->length);
     commitRow->addWidget(m_controls->commit);
@@ -228,11 +236,8 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     m_parts = new QSplitter(Qt::Vertical);
     m_parts->setChildrenCollapsible(false);
     m_filler = new QWidget;
-    for (QWidget *part : {static_cast<QWidget *>(m_changes),
-                          static_cast<QWidget *>(m_diffSection),
-                          static_cast<QWidget *>(m_commitSection),
-                          static_cast<QWidget *>(m_commitsSection),
-                          m_filler}) {
+    for (QWidget *part :
+         {m_filesPart, static_cast<QWidget *>(m_diffSection), static_cast<QWidget *>(m_commitSection), static_cast<QWidget *>(m_commitsSection), m_filler}) {
         m_parts->addWidget(part);
     }
     m_parts->setStretchFactor(0, 1); // the files get the room that is left
@@ -247,16 +252,16 @@ GitPanel::GitPanel(Orcinus::WindowContext *context, const QList<QAction *> &acti
     scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     scrollArea->setWidgetResizable(true);
     scrollArea->setWidget(m_parts);
-    auto *firstColumn = new QWidget;
-    auto *firstLayout = new QVBoxLayout(firstColumn);
-    firstLayout->setContentsMargins(0, 0, 0, 0);
-    firstLayout->setSpacing(0);
-    firstLayout->addWidget(head);
-    firstLayout->addWidget(scrollArea, 1);
     m_columns = new QSplitter(Qt::Horizontal);
     m_columns->setChildrenCollapsible(false);
-    m_columns->addWidget(firstColumn);
-    m_widget->addWidget(m_columns);
+    m_columns->addWidget(scrollArea);
+    auto *repository = new QWidget;
+    auto *repositoryLayout = new QVBoxLayout(repository);
+    repositoryLayout->setContentsMargins(0, 0, 0, 0);
+    repositoryLayout->setSpacing(0);
+    repositoryLayout->addWidget(head);
+    repositoryLayout->addWidget(m_columns, 1);
+    m_widget->addWidget(repository);
     m_columns->installEventFilter(this);
     // Files that change while Orcinus stays active, e.g. by its AI agent or in a folder the view
     // does not show, are noticed by nothing else: read the state again when the user turns here.
@@ -466,14 +471,14 @@ void GitPanel::arrange()
     const bool first = !std::exchange(m_arranged, true);
     m_wide = wide;
     if (wide) {
-        m_columns->addWidget(m_changes);
-        m_columns->addWidget(m_diffSection);
-        m_columns->setSizes({330, (width - 330) * 2 / 5, (width - 330) * 3 / 5});
-        m_columns->setStretchFactor(0, 0);
-        m_columns->setStretchFactor(1, 2);
-        m_columns->setStretchFactor(2, 3);
+        m_columns->insertWidget(0, m_filesPart);
+        m_columns->insertWidget(1, m_diffSection);
+        m_columns->setSizes({(width - 330) * 2 / 5, (width - 330) * 3 / 5, 330});
+        m_columns->setStretchFactor(0, 2);
+        m_columns->setStretchFactor(1, 3);
+        m_columns->setStretchFactor(2, 0);
     } else if (!first) {
-        m_parts->insertWidget(0, m_changes);
+        m_parts->insertWidget(0, m_filesPart);
         m_parts->insertWidget(1, m_diffSection);
         m_parts->setStretchFactor(0, 1);
     }
@@ -485,7 +490,7 @@ void GitPanel::arrange()
 
 void GitPanel::updateFiller()
 {
-    // Something has to take the height when all sections in the first column are collapsed.
+    // Something has to take the height when both sections in the commit column are collapsed.
     m_filler->setVisible(m_wide && !m_commitSection->isOpen() && !m_commitsSection->isOpen());
     // A border can only be dragged if an open section is below it.
     bool openBelow = false;

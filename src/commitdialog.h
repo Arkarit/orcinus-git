@@ -18,11 +18,11 @@ class QCheckBox;
 class QLabel;
 
 /**
- * The window "Commit": the CommitDraft of a working tree with the message on top, as in
- * TortoiseGit, and the diff next to the files.
+ * The window "Commit": the CommitDraft of a working tree with the diff next to
+ * the files and the message below.
  *
- * Not modal, one for each working tree. It closes after a commit that was started in it; an error
- * keeps it open.
+ * Not modal, one for each working tree. It closes after a commit that was
+ * started in it; an error keeps it open.
  */
 class CommitDialog : public QDialog
 {
@@ -48,7 +48,6 @@ public:
 
 private:
     void updateLabels();
-    void check(const QString &kind);
 
     CommitDraft *const m_draft;
     QPointer<QWidget> m_mainWindow;

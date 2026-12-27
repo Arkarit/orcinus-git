@@ -17,6 +17,7 @@ class CommitDraft;
 class KMessageWidget;
 class QAction;
 class QCheckBox;
+class QHBoxLayout;
 class QLabel;
 class QToolButton;
 
@@ -34,11 +35,14 @@ public:
     /// Leaves out files for which @p shown returns false. Call showFiles() when its result changes.
     void setShown(const std::function<bool(const GitStatus::Entry &)> &shown);
     void showFiles();
+    QLabel *createCheckLinks(QWidget *parent);
 
 Q_SIGNALS:
     void filesShown();
 
 private:
+    void check(const QString &kind);
+
     QPointer<CommitDraft> m_draft;
     std::function<bool(const GitStatus::Entry &)> m_shown;
 };
@@ -86,6 +90,7 @@ public:
     void setDraft(CommitDraft *draft);
     /// The window for the questions of "Commit and Push".
     void setMainWindow(QWidget *window);
+    QHBoxLayout *messageActions();
 
     QPlainTextEdit *const message;
     QLabel *const hint; ///< about the form of the message
