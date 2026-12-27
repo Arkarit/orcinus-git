@@ -104,6 +104,8 @@ def file_list(s, x, y, w, h, columns, checks, selected, lfs=False):
             s.vline(x + offset - 8, y, 24)
     line = y + 24
     for name, rows in (("Modified Files (5)", MODIFIED), ("Not Versioned Files (2)", NEW)):
+        if not rows:
+            continue
         s.text(x + 8, line + 17, name, "modified", size=12, bold=True)
         s.hline(x + 160, line + 12, w - 170)
         line += 24
@@ -163,6 +165,8 @@ def compact_list(s, x, y, w, h, selected="src/player.cpp"):
     s.rect(x, y, w, h, "view", "line", 0)
     y += 2
     for name, rows in (("Modified Files (5)", MODIFIED), ("Not Versioned Files (2)", NEW)):
+        if not rows:
+            continue
         s.arrow(x + 13, y + 12)
         s.text(x + 24, y + 17, name, bold=True, size=12)
         y += 24
@@ -179,12 +183,13 @@ def compact_list(s, x, y, w, h, selected="src/player.cpp"):
         y += 6
 
 
-def diff(s, x, y, w, h, hint=True):
+def diff(s, x, y, w, h, hint=True, checks=True):
     """The changes of src/player.cpp with a check box each; the second one is not chosen."""
     s.rect(x, y, w, h)
     s.rect(x, y, w, 24, "win")
     s.text(x + 10, y + 17, "src/player.cpp", bold=True, size=12)
-    s.text(x + w - 10, y + 17, "1 of 2 changes chosen", "dim", anchor="end", size=12)
+    if checks:
+        s.text(x + w - 10, y + 17, "1 of 2 changes chosen", "dim", anchor="end", size=12)
     bottom = y + h
     y += 26
     hunks = ((2, "@@ -12,4 +12,4 @@ void Player::jump()", [(" ", "{"), ("-", "    const float height = 2.0f;"), ("+", "    const float height = 2.6f;"),
@@ -192,11 +197,13 @@ def diff(s, x, y, w, h, hint=True):
              (0, "@@ -40,2 +40,4 @@ void Player::update(float delta)", [(" ", "    move(delta);"), ("+", "    qDebug() << \"position\" << m_position;"),
                                                                        ("+", "    qDebug() << \"velocity\" << m_velocity;"), (" ", "    animate(delta);")]))
     for state, title, lines in hunks:
+        state = state if checks else 2
         if y + 24 > bottom:
             return
         s.rect(x + 1, y, w - 2, 24, "hunk", None, 0)
-        s.check(x + 10, y + 5, state)
-        s.text(x + 34, y + 17, title, "text" if state else "dim", mono=True, size=12)
+        if checks:
+            s.check(x + 10, y + 5, state)
+        s.text(x + (34 if checks else 10), y + 17, title, "text" if state else "dim", mono=True, size=12)
         y += 24
         for kind, line in lines:
             if y + 20 > bottom:
@@ -419,6 +426,60 @@ def lfs_menu(c):
     return s
 
 
+def revert_dialog(c):
+    s = Svg(1100, 620, c)
+    s.window("mygame – Revert")
+    s.text(16, 58, "The changes of the checked files are undone. The files go to the trash first, so nothing is lost.")
+    s.text(16, 84, "Check:")
+    x = 66
+    for name in ("All", "None", "Added", "Deleted", "Modified"):
+        s.text(x, 84, name, "modified", bold=True)
+        x += len(name) * 8 + 16
+    global NEW, MODIFIED
+    saved = NEW, MODIFIED
+    NEW = []
+    MODIFIED = [row[:6] + (0 if row[0] == "src/player.cpp" else 2,) + row[7:] for row in MODIFIED]
+    columns = [("Path", 10, False), ("Status", 258, False), ("Added", 390, True), ("Removed", 458, True)]
+    file_list(s, 16, 96, 526, 440, columns, True, "src/player.cpp")
+    NEW, MODIFIED = saved
+    s.rect(552, 96, 532, 440)
+    diff(s, 552, 96, 532, 440, hint=False, checks=False)
+    s.check(16, 548, 0)
+    s.text(38, 560, "Delete added files (otherwise they stay as untracked files)")
+    s.text(542, 560, "4 of 5 files checked", "dim", anchor="end", size=12)
+    s.button(850, 578, 130, "Revert", default=True)
+    s.button(990, 578, 94, "Cancel")
+    return s
+
+
+def git_menu(c):
+    s = Svg(820, 400, c)
+    s.rect(0, 0, 819, 399, "win", "line", 0)
+    s.text(16, 24, "Context menu of the view", bold=True)
+    s.rect(16, 36, 250, 160, "btn")
+    for i, name in enumerate(("Open", "…", "Git Commit…", "Git                         ›", "…")):
+        s.text(34, 60 + i * 30, name, "dim" if name in ("Open", "…") else "text", bold=i == 3)
+    s.rect(250, 116, 300, 270, "btn")
+    items = ("Check for Modifications…", "Revert…", "Undo Add", "Stop Versioning (Keep File)", "—",
+             "Add", "Ignore", "Ignore All *.log", "—", "LFS                               ›")
+    yy = 140
+    for name in items:
+        if name == "—":
+            s.hline(258, yy - 12, 284)
+            yy += 8
+            continue
+        s.text(268, yy, name, bold=name in ("Revert…", "Undo Add", "Stop Versioning (Keep File)"))
+        yy += 28
+    s.text(580, 140, "Only what fits the chosen files:", "dim", size=12)
+    s.text(580, 160, "Revert… for changed ones,", "dim", size=12)
+    s.text(580, 180, "Undo Add for added ones,", "dim", size=12)
+    s.text(580, 200, "Stop Versioning for versioned ones,", "dim", size=12)
+    s.text(580, 220, "Add / Ignore for untracked ones.", "dim", size=12)
+    s.text(580, 250, "The panel's file list has the", "dim", size=12)
+    s.text(580, 270, "same entries.", "dim", size=12)
+    return s
+
+
 for variant, palette in (("light", LIGHT), ("dark", DARK)):
     overview(palette).save(f"overview-{variant}.svg")
     panel_sections(palette).save(f"panel-{variant}.svg")
@@ -427,3 +488,5 @@ for variant, palette in (("light", LIGHT), ("dark", DARK)):
     commit_dialog(palette).save(f"commit-{variant}.svg")
     commit_dialog(palette, lfs=True).save(f"commit-lfs-{variant}.svg")
     lfs_menu(palette).save(f"lfs-menu-{variant}.svg")
+    revert_dialog(palette).save(f"revert-{variant}.svg")
+    git_menu(palette).save(f"git-menu-{variant}.svg")

@@ -219,6 +219,21 @@ public:
     /// Appends lines to the .gitignore of the root, unless they are there. @return As add().
     QString ignore(const QStringList &patterns) const;
 
+    /// What revert() does. The files in @c toTrash go to the trash first, so nothing is lost.
+    struct RevertPlan {
+        QStringList restored; ///< get their state of the last commit back, in the index and on the disk
+        QStringList unadded; ///< added files that git forgets; they stay on the disk unless in @c toTrash
+        QStringList toTrash; ///< files on the disk that revert() overwrites or removes, or that are deleted
+    };
+    /**
+     * @param entries Changed files; conflicts and files git does not know are left out.
+     * @param deleteAdded Added files go to the trash as well, instead of staying as untracked files.
+     */
+    RevertPlan revertPlan(const QList<GitStatus::Entry> &entries, bool deleteAdded) const;
+    /// Undoes the changes since the last commit. Call it once the files of @c plan.toTrash are in the trash.
+    /// @return As add().
+    QString revert(const RevertPlan &plan) const;
+
     struct CommitRequest {
         QString message;
         QStringList paths; ///< relative to the root; of a renamed file both names

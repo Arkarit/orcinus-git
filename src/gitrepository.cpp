@@ -803,6 +803,77 @@ QString GitRepository::add(const QStringList &paths) const
     return result.ok ? QString() : result.error;
 }
 
+GitRepository::RevertPlan GitRepository::revertPlan(const QList<GitStatus::Entry> &entries, bool deleteAdded) const
+{
+    RevertPlan plan;
+    const auto onDisk = [this](const QString &path) {
+        const QFileInfo info(m_root + QLatin1Char('/') + path);
+        return info.exists() || info.isSymLink();
+    };
+    for (const GitStatus::Entry &entry : entries) {
+        switch (entry.version) {
+        case KVersionControlPlugin::UnversionedVersion:
+        case KVersionControlPlugin::IgnoredVersion:
+        case KVersionControlPlugin::ConflictingVersion:
+        case KVersionControlPlugin::NormalVersion:
+            continue;
+        case KVersionControlPlugin::AddedVersion:
+            plan.unadded.append(entry.path);
+            if (deleteAdded && onDisk(entry.path)) {
+                plan.toTrash.append(entry.path);
+            }
+            continue;
+        default:
+            break;
+        }
+        // Modified, deleted, renamed: git writes the old state, also over a new file of the same name.
+        for (const QString &path : {entry.path, entry.originalPath}) {
+            if (path.isEmpty()) {
+                continue;
+            }
+            plan.restored.append(path);
+            if (onDisk(path)) {
+                plan.toTrash.append(path);
+            }
+        }
+    }
+    return plan;
+}
+
+QString GitRepository::revert(const RevertPlan &plan) const
+{
+    // Git LFS may download the old content: no time limit.
+    if (!plan.restored.isEmpty()) {
+        const Result result = run({QStringLiteral("restore"),
+                                   QStringLiteral("--source=HEAD"),
+                                   QStringLiteral("--staged"),
+                                   QStringLiteral("--worktree"),
+                                   QStringLiteral("--pathspec-from-file=-"),
+                                   QStringLiteral("--pathspec-file-nul")},
+                                  pathList(plan.restored),
+                                  -1);
+        if (!result.ok) {
+            return result.error;
+        }
+    }
+    if (!plan.unadded.isEmpty()) {
+        // Not "restore --staged": it needs a commit. "-f" for added files that were changed afterwards;
+        // with --cached it never touches the disk.
+        const Result result = run({QStringLiteral("rm"),
+                                   QStringLiteral("--cached"),
+                                   QStringLiteral("-f"),
+                                   QStringLiteral("-q"),
+                                   QStringLiteral("--ignore-unmatch"),
+                                   QStringLiteral("--pathspec-from-file=-"),
+                                   QStringLiteral("--pathspec-file-nul")},
+                                  pathList(plan.unadded));
+        if (!result.ok) {
+            return result.error;
+        }
+    }
+    return QString();
+}
+
 QString GitRepository::ignorePattern(const QString &path)
 {
     QString pattern = QStringLiteral("/"); // only in the root, not in every folder

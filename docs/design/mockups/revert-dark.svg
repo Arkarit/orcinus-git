@@ -1,0 +1,91 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="620" viewBox="0 0 1100 620">
+<rect x="0.5" y="0.5" width="1099" height="619" rx="6" fill="#2a2e32" stroke="#5a6066"/>
+<rect x="0.5" y="0.5" width="1099" height="30" rx="6" fill="#31363b" stroke="#5a6066"/>
+<text x="550.0" y="20" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">mygame – Revert</text>
+<g transform="translate(1030,10)"><path d="M0 3l4 4l4-4" fill="none" stroke="#fcfcfc"/></g>
+<g transform="translate(1052,10)"><path d="M0 7l4-4l4 4" fill="none" stroke="#fcfcfc"/></g>
+<g transform="translate(1074,10)"><path d="M0 1l8 8M8 1l-8 8" fill="none" stroke="#fcfcfc"/></g>
+<text x="16" y="58" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">The changes of the checked files are undone. The files go to the trash first, so nothing is lost.</text>
+<text x="16" y="84" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Check:</text>
+<text x="66" y="84" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">All</text>
+<text x="106" y="84" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">None</text>
+<text x="154" y="84" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Added</text>
+<text x="210" y="84" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Deleted</text>
+<text x="282" y="84" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Modified</text>
+<rect x="16.5" y="96.5" width="526" height="440" rx="3" fill="#1b1e20" stroke="#5a6066"/>
+<rect x="16.5" y="96.5" width="526" height="24" rx="3" fill="#2a2e32" stroke="#5a6066"/>
+<text x="26" y="113" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Path</text>
+<text x="274" y="113" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Status</text>
+<path d="M266.5 96v24" stroke="#5a6066"/>
+<text x="406" y="113" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Added</text>
+<text x="474" y="113" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">Removed</text>
+<text x="24" y="137" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">Modified Files (5)</text>
+<path d="M176 132.5h356" stroke="#5a6066"/>
+<rect x="26.5" y="148.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 155.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 148h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="68" y="160" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">config/game.ini</text>
+<text x="274" y="160" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Modified</text>
+<text x="406" y="160" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">3</text>
+<text x="474" y="160" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">1</text>
+<rect x="26.5" y="170.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 177.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 170h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="68" y="182" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">docs/intro.md</text>
+<text x="274" y="182" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Renamed</text>
+<text x="406" y="182" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<text x="474" y="182" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<rect x="26.5" y="192.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 199.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 192h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="68" y="204" fill="#e8727a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" text-decoration="line-through">docs/old.txt</text>
+<text x="274" y="204" fill="#e8727a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Deleted</text>
+<text x="406" y="204" fill="#e8727a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<text x="474" y="204" fill="#e8727a" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">12</text>
+<rect x="26.5" y="214.5" width="14" height="14" rx="2" fill="#3daee9" stroke="#3daee9"/>
+<path d="M29.5 221.5l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/>
+<path d="M50 214h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="68" y="226" fill="#d08be6" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">src/enemy.cpp</text>
+<text x="274" y="226" fill="#d08be6" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Added</text>
+<text x="406" y="226" fill="#d08be6" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">84</text>
+<text x="474" y="226" fill="#d08be6" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">0</text>
+<rect x="17.5" y="232.5" width="524" height="22" rx="0" fill="#1f4a63" />
+<rect x="26.5" y="236.5" width="14" height="14" rx="2" fill="#1b1e20" stroke="#a1a9b1"/>
+<path d="M50 236h7l3 3v10h-10z" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="68" y="248" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">src/player.cpp</text>
+<text x="274" y="248" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Modified</text>
+<text x="406" y="248" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">3</text>
+<text x="474" y="248" fill="#6cb2f5" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="end" xml:space="preserve">1</text>
+<rect x="552.5" y="96.5" width="532" height="440" rx="3" fill="#1b1e20" stroke="#5a6066"/>
+<rect x="552.5" y="96.5" width="532" height="440" rx="3" fill="#1b1e20" stroke="#5a6066"/>
+<rect x="552.5" y="96.5" width="532" height="24" rx="3" fill="#2a2e32" stroke="#5a6066"/>
+<text x="562" y="113" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve" font-weight="bold">src/player.cpp</text>
+<rect x="553.5" y="122.5" width="530" height="24" rx="0" fill="#26323d" />
+<text x="562" y="139" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">@@ -12,4 +12,4 @@ void Player::jump()</text>
+<text x="586" y="161" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve"> {</text>
+<rect x="553.5" y="166.5" width="530" height="20" rx="0" fill="#3d1f22" />
+<text x="586" y="181" fill="#f08a91" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">-    const float height = 2.0f;</text>
+<rect x="553.5" y="186.5" width="530" height="20" rx="0" fill="#173526" />
+<text x="586" y="201" fill="#6fdc9a" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">+    const float height = 2.6f;</text>
+<text x="586" y="221" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">     m_velocity.y = speedFor(height);</text>
+<text x="586" y="241" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve"> }</text>
+<rect x="553.5" y="256.5" width="530" height="24" rx="0" fill="#26323d" />
+<text x="562" y="273" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">@@ -40,2 +40,4 @@ void Player::update(float delta)</text>
+<text x="586" y="295" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">     move(delta);</text>
+<rect x="553.5" y="300.5" width="530" height="20" rx="0" fill="#173526" />
+<text x="586" y="315" fill="#6fdc9a" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">+    qDebug() &lt;&lt; "position" &lt;&lt; m_position;</text>
+<rect x="553.5" y="320.5" width="530" height="20" rx="0" fill="#173526" />
+<text x="586" y="335" fill="#6fdc9a" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">+    qDebug() &lt;&lt; "velocity" &lt;&lt; m_velocity;</text>
+<text x="586" y="355" fill="#fcfcfc" font-family="Hack, monospace" font-size="12" text-anchor="start" xml:space="preserve">     animate(delta);</text>
+<rect x="16.5" y="548.5" width="14" height="14" rx="2" fill="#1b1e20" stroke="#a1a9b1"/>
+<text x="38" y="560" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Delete added files (otherwise they stay as untracked files)</text>
+<text x="542" y="560" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">4 of 5 files checked</text>
+<rect x="850.5" y="578.5" width="130" height="28" rx="3" fill="#31363b" stroke="#3daee9"/>
+<text x="915.0" y="596.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Revert</text>
+<rect x="990.5" y="578.5" width="94" height="28" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="1037.0" y="596.5" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="middle" xml:space="preserve">Cancel</text>
+</svg>

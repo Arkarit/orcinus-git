@@ -1,0 +1,32 @@
+<!--
+SPDX-FileCopyrightText: 2026 Orcinus contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="400" viewBox="0 0 820 400">
+<rect x="0.5" y="0.5" width="819" height="399" rx="0" fill="#2a2e32" stroke="#5a6066"/>
+<text x="16" y="24" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Context menu of the view</text>
+<rect x="16.5" y="36.5" width="250" height="160" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="34" y="60" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Open</text>
+<text x="34" y="90" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">…</text>
+<text x="34" y="120" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Git Commit…</text>
+<text x="34" y="150" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Git                         ›</text>
+<text x="34" y="180" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">…</text>
+<rect x="250.5" y="116.5" width="300" height="270" rx="3" fill="#31363b" stroke="#5a6066"/>
+<text x="268" y="140" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Check for Modifications…</text>
+<text x="268" y="168" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Revert…</text>
+<text x="268" y="196" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Undo Add</text>
+<text x="268" y="224" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Stop Versioning (Keep File)</text>
+<path d="M258 240.5h284" stroke="#5a6066"/>
+<text x="268" y="260" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Add</text>
+<text x="268" y="288" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Ignore</text>
+<text x="268" y="316" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Ignore All *.log</text>
+<path d="M258 332.5h284" stroke="#5a6066"/>
+<text x="268" y="352" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">LFS                               ›</text>
+<text x="580" y="140" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Only what fits the chosen files:</text>
+<text x="580" y="160" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Revert… for changed ones,</text>
+<text x="580" y="180" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Undo Add for added ones,</text>
+<text x="580" y="200" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Stop Versioning for versioned ones,</text>
+<text x="580" y="220" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Add / Ignore for untracked ones.</text>
+<text x="580" y="250" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">The panel's file list has the</text>
+<text x="580" y="270" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">same entries.</text>
+</svg>
