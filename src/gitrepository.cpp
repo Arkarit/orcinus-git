@@ -887,6 +887,86 @@ QString GitRepository::stopVersioning(const QStringList &paths) const
     return result.ok ? QString() : result.error;
 }
 
+QList<GitRepository::Stash> GitRepository::stashes() const
+{
+    const Result result = run({QStringLiteral("stash"), QStringLiteral("list"), QStringLiteral("-z"), QStringLiteral("--format=%H%x1f%cI%x1f%gs")});
+    QList<Stash> list;
+    // "On main: the name" when the user gave one, "WIP on main: abc1234 last commit" otherwise.
+    static const QRegularExpression subject(QStringLiteral("^(WIP on|On) (.*?): (.*)$"), QRegularExpression::DotMatchesEverythingOption);
+    const QList<QByteArray> records = result.output.split('\0');
+    for (const QByteArray &record : records) {
+        const QStringList fields = QString::fromUtf8(record).split(QLatin1Char('\x1f'));
+        if (fields.size() < 3) {
+            continue;
+        }
+        Stash stash{fields.at(0), QString(), QString(), QDateTime::fromString(fields.at(1), Qt::ISODate)};
+        const QRegularExpressionMatch match = subject.match(fields.mid(2).join(QLatin1Char('\x1f')));
+        if (match.hasMatch()) {
+            const QString branch = match.captured(2);
+            stash.branch = branch == QLatin1String("(no branch)") ? QString() : branch;
+            stash.message = match.captured(1) == QLatin1String("On") ? match.captured(3) : QString();
+        }
+        list.append(stash);
+    }
+    return list;
+}
+
+QString GitRepository::putAside(const QString &message, bool untracked) const
+{
+    QStringList arguments{QStringLiteral("stash"), QStringLiteral("push"), QStringLiteral("--quiet")};
+    if (untracked) {
+        arguments.append(QStringLiteral("--include-untracked"));
+    }
+    if (!message.trimmed().isEmpty()) {
+        arguments += {QStringLiteral("--message"), message.trimmed()};
+    }
+    const int before = int(stashes().size());
+    // Git LFS may hash large files: no time limit.
+    const Result result = run(arguments, QByteArray(), -1);
+    if (!result.ok) {
+        return result.error;
+    }
+    if (int(stashes().size()) == before) {
+        return i18nc("@info", "There are no changes to put aside.");
+    }
+    return QString();
+}
+
+QString GitRepository::stashRef(const QString &commit) const
+{
+    const QList<Stash> list = stashes();
+    for (int i = 0; i < list.size(); ++i) {
+        if (list.at(i).commit == commit) {
+            return QStringLiteral("stash@{%1}").arg(i);
+        }
+    }
+    return QString();
+}
+
+QString GitRepository::bringBack(const QString &commit) const
+{
+    const QString ref = stashRef(commit);
+    if (ref.isEmpty()) {
+        return i18nc("@info", "These changes are no longer put aside.");
+    }
+    const Result result = run({QStringLiteral("stash"), QStringLiteral("pop"), ref}, QByteArray(), -1); // not --quiet: it hides the conflicts
+    if (!result.ok) {
+        // Conflicts are reported on the standard output.
+        return QString(QString::fromUtf8(result.output).trimmed() + QLatin1Char('\n') + result.error).trimmed();
+    }
+    return QString();
+}
+
+QString GitRepository::dropStash(const QString &commit) const
+{
+    const QString ref = stashRef(commit);
+    if (ref.isEmpty()) {
+        return QString(); // gone already
+    }
+    const Result result = run({QStringLiteral("stash"), QStringLiteral("drop"), QStringLiteral("--quiet"), ref});
+    return result.ok ? QString() : result.error;
+}
+
 QString GitRepository::ignorePattern(const QString &path)
 {
     QString pattern = QStringLiteral("/"); // only in the root, not in every folder

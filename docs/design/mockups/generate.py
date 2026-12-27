@@ -480,6 +480,49 @@ def git_menu(c):
     return s
 
 
+def stash(c):
+    s = Svg(1000, 560, c)
+    s.rect(0, 0, 999, 559, "win", "line", 0)
+    s.text(16, 24, "Menu Git", bold=True)
+    s.rect(16, 36, 220, 220, "btn")
+    for i, name in enumerate(("Commit…", "Check for Modifications…", "—", "Fetch", "Pull", "Push", "Branches          ›", "Put Aside         ›")):
+        if name == "—":
+            continue
+        s.text(34, 60 + i * 26, name, bold=i == 7)
+    s.rect(220, 222, 360, 150, "btn")
+    s.text(238, 246, "Put Changes Aside…")
+    s.hline(228, 256, 344)
+    s.text(238, 278, "Try the new jump", bold=True)
+    s.text(566, 278, "main, 2 hours ago", "dim", anchor="end", size=12)
+    s.text(238, 304, "New menu layout", bold=True)
+    s.text(566, 304, "feature/menu, yesterday", "dim", anchor="end", size=12)
+    s.hline(228, 316, 344)
+    s.text(238, 340, "Delete                                       ›")
+    s.text(600, 270, "A click brings the changes back", "dim", size=12)
+    s.text(600, 288, "(and removes them from this list).", "dim", size=12)
+    s.text(600, 306, "If they conflict, they stay here.", "dim", size=12)
+
+    s.text(16, 410, "Put Changes Aside…", bold=True)
+    s.rect(16, 422, 470, 126, "win", "line", 6)
+    s.text(30, 450, "Name:")
+    s.rect(80, 434, 390, 26)
+    s.text(90, 452, "Changes on main, 27 Dec 14:05", "dim")
+    s.check(30, 472, 0)
+    s.text(52, 484, "Also untracked files")
+    s.button(260, 508, 120, "Put Aside", default=True)
+    s.button(390, 508, 80, "Cancel")
+
+    s.text(516, 410, "Switching the branch fails", bold=True)
+    s.rect(516, 422, 468, 126, "win", "line", 6)
+    s.text(530, 446, "Switching the branch of mygame failed", bold=True)
+    s.text(530, 468, "Your changes to these files are not committed yet")
+    s.text(530, 486, "and would be overwritten: src/app.py.")
+    s.button(530, 508, 180, "Put Aside and Switch", default=True)
+    s.button(720, 508, 160, "Ask the AI Assistant")
+    s.button(890, 508, 80, "Close")
+    return s
+
+
 for variant, palette in (("light", LIGHT), ("dark", DARK)):
     overview(palette).save(f"overview-{variant}.svg")
     panel_sections(palette).save(f"panel-{variant}.svg")
@@ -490,3 +533,4 @@ for variant, palette in (("light", LIGHT), ("dark", DARK)):
     lfs_menu(palette).save(f"lfs-menu-{variant}.svg")
     revert_dialog(palette).save(f"revert-{variant}.svg")
     git_menu(palette).save(f"git-menu-{variant}.svg")
+    stash(palette).save(f"stash-{variant}.svg")
