@@ -32,21 +32,6 @@ bool isConflict(const GitStatus::Entry &entry)
     return entry.version == KVersionControlPlugin::ConflictingVersion;
 }
 
-bool hasConflictMarkers(const QString &path)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        return false; // deleted: resolved by removing it
-    }
-    while (!file.atEnd()) {
-        const QByteArray line = file.readLine(4096);
-        if (line.startsWith("<<<<<<< ") || line.startsWith(">>>>>>> ")) {
-            return true;
-        }
-    }
-    return false;
-}
-
 KConfigGroup messages()
 {
     return stateGroup(QStringLiteral("Commit Messages"));
@@ -615,7 +600,7 @@ void CommitDraft::commit()
         if (checkState(entry.path) != Qt::Checked) {
             continue;
         }
-        if (isConflict(entry) && hasConflictMarkers(QDir(m_root).filePath(entry.path))) {
+        if (isConflict(entry) && GitRepository::hasConflictMarkers(QDir(m_root).filePath(entry.path))) {
             m_error = i18nc("@info", "The file “%1” still contains conflict markers (<<<<<<<).", entry.path);
             Q_EMIT changed();
             return;

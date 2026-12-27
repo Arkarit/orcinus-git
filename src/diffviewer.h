@@ -31,6 +31,10 @@ QString userTool();
 /// @return An error, or an empty string.
 QString setUserTool(const QString &name);
 
+/// @return The program to resolve conflicts with: the one set in git (merge.tool), otherwise the first one
+///         installed of KDiff3 and Meld; empty if there is none.
+QString mergeTool(const QString &root);
+
 /// Compares one file in tool(), or shows it as showUnified() if there is none.
 void compareWithBase(const QString &root, const GitStatus::Entry &entry, QWidget *window);
 

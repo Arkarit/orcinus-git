@@ -4,17 +4,22 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "changeactions.h"
 #include "giterrordialog.h"
 #include "gitjob.h"
+#include "gitoperations.h"
 #include "gitrepository.h"
 #include "mergedialog.h"
 #include "testrepository.h"
 
 #include <KMessageWidget>
 
+#include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QFile>
 #include <QLabel>
+#include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTest>
@@ -34,6 +39,11 @@ private Q_SLOTS:
     void testMerge();
     void testSquash();
     void testConflictAndAbort();
+    void testResolveWithOneVersion();
+    void testMarkResolved();
+    void testDeletedOnOneSide();
+    void testConflictActionNames();
+    void testEditConflicts();
 
 private:
     QString merge(const QStringList &arguments, QString *message = nullptr) const
@@ -49,6 +59,18 @@ private:
             *message = job.successMessage();
         }
         return job.error() ? job.errorText() : QString();
+    }
+
+    /// Merges topic into main with a conflict in a.txt.
+    void conflict()
+    {
+        m_repo->git("switch -q topic");
+        m_repo->write(QStringLiteral("a.txt"), "topic\n");
+        m_repo->commitAll("Topic3");
+        m_repo->git("switch -q main");
+        m_repo->write(QStringLiteral("a.txt"), "main\n");
+        m_repo->commitAll("Main");
+        m_repo->git("merge -q topic", true);
     }
 
     std::unique_ptr<TestRepository> m_repo;
@@ -140,6 +162,99 @@ void MergeTest::testConflictAndAbort()
     QCOMPARE(repository.pending(), GitRepository::Pending::None);
     QCOMPARE(m_repo->status(), QString());
     QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("main\n"));
+}
+
+void MergeTest::testResolveWithOneVersion()
+{
+    conflict();
+    const GitRepository repository(m_repo->root());
+    QCOMPARE(repository.resolveWith({QStringLiteral("a.txt")}, GitRepository::Side::Theirs), QString());
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("topic\n"));
+    QVERIFY(!m_repo->status().contains(QLatin1String("UU")));
+    QCOMPARE(repository.abortPending(), QString());
+    m_repo->git("merge -q topic", true);
+    QCOMPARE(repository.resolveWith({QStringLiteral("a.txt")}, GitRepository::Side::Mine), QString());
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("main\n"));
+    QVERIFY(!m_repo->status().contains(QLatin1String("UU")));
+}
+
+void MergeTest::testMarkResolved()
+{
+    conflict();
+    const GitRepository repository(m_repo->root());
+    QVERIFY(GitRepository::hasConflictMarkers(m_repo->path(QStringLiteral("a.txt"))));
+    QVERIFY(repository.markResolved({QStringLiteral("a.txt")}).contains(QLatin1String("still has conflict markers")));
+    QVERIFY(m_repo->status().startsWith(QLatin1String("UU a.txt")));
+    m_repo->write(QStringLiteral("a.txt"), "both\n");
+    QCOMPARE(repository.markResolved({QStringLiteral("a.txt")}), QString());
+    QCOMPARE(m_repo->status(), QStringLiteral("M  a.txt\nA  b.txt\nA  c.txt\n"));
+}
+
+void MergeTest::testDeletedOnOneSide()
+{
+    m_repo->git("switch -q topic");
+    m_repo->git("rm -q a.txt");
+    m_repo->commitAll("Deleted");
+    m_repo->git("switch -q main");
+    m_repo->write(QStringLiteral("a.txt"), "main\n");
+    m_repo->commitAll("Main");
+    m_repo->git("merge -q topic", true);
+    QVERIFY(m_repo->status().startsWith(QLatin1String("UD a.txt")));
+    // Their version is the deletion.
+    QCOMPARE(GitRepository(m_repo->root()).resolveWith({QStringLiteral("a.txt")}, GitRepository::Side::Theirs), QString());
+    QVERIFY(!QFile::exists(m_repo->path(QStringLiteral("a.txt"))));
+    QVERIFY(m_repo->status().startsWith(QLatin1String("D  a.txt")));
+}
+
+void MergeTest::testConflictActionNames()
+{
+    ChangeActions changeActions;
+    const auto texts = [&]() {
+        QStringList result;
+        const QList<QAction *> actions = changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), KVersionControlPlugin::ConflictingVersion}});
+        for (const QAction *action : actions) {
+            result.append(action->text());
+        }
+        return result;
+    };
+    conflict();
+    QCOMPARE(texts(),
+             QStringList({QStringLiteral("Edit Conflicts…"),
+                          QStringLiteral("Use the Version of main"),
+                          QStringLiteral("Use the Version of topic"),
+                          QStringLiteral("Mark as Resolved")}));
+    // Changes put aside that conflict: no merge in progress.
+    QCOMPARE(GitRepository(m_repo->root()).abortPending(), QString());
+    m_repo->write(QStringLiteral("a.txt"), "mine\n");
+    m_repo->git("stash -q");
+    m_repo->write(QStringLiteral("a.txt"), "meanwhile\n");
+    m_repo->commitAll("Meanwhile");
+    m_repo->git("stash pop -q", true);
+    QCOMPARE(texts(),
+             QStringList({QStringLiteral("Edit Conflicts…"),
+                          QStringLiteral("Use the Current Version"),
+                          QStringLiteral("Use the Incoming Version"),
+                          QStringLiteral("Mark as Resolved")}));
+}
+
+void MergeTest::testEditConflicts()
+{
+    // A merge program that takes their version, instead of a window.
+    conflict();
+    m_repo->git("config merge.tool fake");
+    m_repo->git("config mergetool.fake.trustExitCode true");
+    QProcess config;
+    config.setWorkingDirectory(m_repo->root());
+    config.start(QStringLiteral("git"), {QStringLiteral("config"), QStringLiteral("mergetool.fake.cmd"), QStringLiteral("cp \"$REMOTE\" \"$MERGED\"")});
+    QVERIFY(config.waitForFinished());
+    ChangeActions changeActions;
+    const QList<QAction *> actions = changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), KVersionControlPlugin::ConflictingVersion}});
+    QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
+    actions.constFirst()->trigger();
+    QVERIFY(changed.wait(20000));
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("topic\n"));
+    QVERIFY(!m_repo->status().contains(QLatin1String("UU")));
+    QVERIFY(!QFile::exists(m_repo->path(QStringLiteral("a.txt.orig"))));
 }
 
 QTEST_MAIN(MergeTest)

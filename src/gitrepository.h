@@ -213,6 +213,17 @@ public:
     /// relative to the root. @return An error message, or an empty string on success.
     QString add(const QStringList &paths) const;
 
+    /// @return Whether @p file still has the markers git writes into a file with conflicts.
+    static bool hasConflictMarkers(const QString &file);
+    enum class Side {
+        Mine, ///< the version of the current branch ("ours")
+        Theirs, ///< the version that was merged in, or the changes put aside ("theirs")
+    };
+    /// Resolves conflicts by taking one version of the whole files. @return As add().
+    QString resolveWith(const QStringList &paths, Side side) const;
+    /// Marks conflicts as resolved; refuses files that still have conflict markers. @return As add().
+    QString markResolved(const QStringList &paths) const;
+
     /// @return The line for .gitignore that matches just @p path (relative to the root; a folder
     ///         ends with '/').
     static QString ignorePattern(const QString &path);

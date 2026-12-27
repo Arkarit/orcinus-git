@@ -107,6 +107,20 @@ QString DiffViewer::tool(const QString &root)
     return installedTools().value(0);
 }
 
+QString DiffViewer::mergeTool(const QString &root)
+{
+    const QString configured = GitRepository(root).config(QStringLiteral("merge.tool"));
+    if (!configured.isEmpty()) {
+        return configured;
+    }
+    for (const QString &name : {QStringLiteral("kdiff3"), QStringLiteral("meld")}) {
+        if (!QStandardPaths::findExecutable(name).isEmpty()) {
+            return name;
+        }
+    }
+    return QString();
+}
+
 void DiffViewer::compareWithBase(const QString &root, const GitStatus::Entry &entry, QWidget *window)
 {
     const QString name = tool(root);

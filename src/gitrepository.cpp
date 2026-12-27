@@ -972,6 +972,66 @@ QString GitRepository::dropStash(const QString &commit) const
     return result.ok ? QString() : result.error;
 }
 
+bool GitRepository::hasConflictMarkers(const QString &file)
+{
+    QFile content(file);
+    if (!content.open(QIODevice::ReadOnly)) {
+        return false; // deleted: resolved by removing it
+    }
+    while (!content.atEnd()) {
+        const QByteArray line = content.readLine(4096);
+        if (line.startsWith("<<<<<<< ") || line.startsWith(">>>>>>> ")) {
+            return true;
+        }
+    }
+    return false;
+}
+
+QString GitRepository::resolveWith(const QStringList &paths, Side side) const
+{
+    const QString which = side == Side::Mine ? QStringLiteral("--ours") : QStringLiteral("--theirs");
+    for (const QString &path : paths) {
+        const Result result = run({QStringLiteral("checkout"), which, QStringLiteral("--"), literal(path)});
+        if (!result.ok) {
+            // That side deleted the file: taking it means deleting it.
+            if (!result.error.contains(QLatin1String("does not have"))) {
+                return result.error;
+            }
+            const Result removed = run({QStringLiteral("rm"), QStringLiteral("-q"), QStringLiteral("-f"), QStringLiteral("--"), literal(path)});
+            if (!removed.ok) {
+                return removed.error;
+            }
+            continue;
+        }
+        const Result added = run({QStringLiteral("add"), QStringLiteral("--"), literal(path)});
+        if (!added.ok) {
+            return added.error;
+        }
+    }
+    return QString();
+}
+
+QString GitRepository::markResolved(const QStringList &paths) const
+{
+    QStringList unresolved;
+    for (const QString &path : paths) {
+        if (hasConflictMarkers(m_root + QLatin1Char('/') + path)) {
+            unresolved.append(path);
+        }
+    }
+    if (!unresolved.isEmpty()) {
+        return i18ncp("@info %2 is a list of files",
+                      "This file still has conflict markers (<<<<<<< and >>>>>>>): %2. Resolve the conflicts first.",
+                      "These files still have conflict markers (<<<<<<< and >>>>>>>): %2. Resolve the conflicts first.",
+                      int(unresolved.size()),
+                      unresolved.join(QLatin1String(", ")));
+    }
+    // -A: also a file that was resolved by deleting it.
+    const Result result =
+        run({QStringLiteral("add"), QStringLiteral("-A"), QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")}, pathList(paths));
+    return result.ok ? QString() : result.error;
+}
+
 QString GitRepository::ignorePattern(const QString &path)
 {
     QString pattern = QStringLiteral("/"); // only in the root, not in every folder

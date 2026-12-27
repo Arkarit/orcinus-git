@@ -33,6 +33,8 @@ for every Orcinus version.
   - *Put Aside* ("git stash"): put the changes aside, bring them back, delete them.
   - *Branches → Merge…*: choose a branch, see how many commits it brings, optionally without fast forward or as one
     squashed change. While a merge with conflicts is in progress, the panel says so and offers *Abort Merge*.
+  - Conflicts: *Edit Conflicts…* (the merge program set in git, otherwise KDiff3 or Meld), *Use the Version of …* for
+    either side, *Mark as Resolved*; in the context menu of the view and of the panel.
 - The context menu of the view has *Git Commit…* and a submenu *Git* with what fits the chosen items; the file list of the
   panel has the same entries:
   - *Revert…*: a window with the changed files and their diff; the checked ones get the state of the last commit back.

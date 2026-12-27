@@ -384,7 +384,9 @@ void RevertTest::testActionsOffered()
     QCOMPARE(names({{QStringLiteral("b.txt"), KVersionControlPlugin::RemovedVersion}}), QStringLiteral("gitRevert"));
     QCOMPARE(names({{QStringLiteral("a.txt"), KVersionControlPlugin::NormalVersion}, {QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}}),
              QStringLiteral("gitRevert"));
-    QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}}), QString());
+    QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}}),
+             QStringLiteral("gitEditConflicts gitUseMine gitUseTheirs gitMarkResolved"));
+    QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}, {QStringLiteral("a.txt"), modified}}), QStringLiteral("gitRevert"));
     // A folder shows the most important change below it.
     QCOMPARE(names({{QStringLiteral("dir/"), modified}}), QStringLiteral("gitRevert gitStopVersioning"));
     QCOMPARE(changeActions.actionsFor(m_repo->root(), {{QStringLiteral("dir/"), modified}}).constLast()->text(),
