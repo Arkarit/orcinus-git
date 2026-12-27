@@ -6,6 +6,7 @@
 
 #include "gitplugin.h"
 
+#include "changeactions.h"
 #include "gitoperations.h"
 #include "gitrepository.h"
 #include "gitsettings.h"
@@ -22,16 +23,21 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QIcon>
+#include <QMenu>
 
 GitPlugin::GitPlugin(QObject *parent)
     : KVersionControlPlugin(parent)
 {
     m_commitAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-commit")), i18nc("@action:inmenu", "Git Commit…"), this);
     connect(m_commitAction, &QAction::triggered, this, &GitPlugin::commit);
-    m_overviewAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@action:inmenu", "Git Check for Modifications…"), this);
+    m_overviewAction = new QAction(QIcon::fromTheme(QStringLiteral("vcs-diff")), i18nc("@action:inmenu Git", "Check for Modifications…"), this);
     connect(m_overviewAction, &QAction::triggered, this, &GitPlugin::checkForModifications);
     m_newFileActions = new NewFileActions(this);
     m_lfsActions = new LfsActions(this);
+    m_changeActions = new ChangeActions(this);
+    m_gitMenu = std::make_unique<QMenu>(i18nc("@title:menu", "Git"));
+    m_gitMenu->setIcon(QIcon::fromTheme(QStringLiteral("vcs-branch")));
+    m_gitMenu->menuAction()->setObjectName(QStringLiteral("gitMenu"));
     connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, &GitPlugin::repositoryChanged);
     m_untrackedMarksFolders = GitSettings::instance()->untrackedMarksFolders();
     connect(GitSettings::instance(), &GitSettings::changed, this, [this]() {
@@ -110,26 +116,51 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
     QMutexLocker locker(&m_mutex);
     QStringList newFiles;
     QStringList versionedFiles;
+    QList<ChangeActions::Item> known;
     m_chosen.clear();
     bool rootChosen = false;
+    bool ignored = false;
     for (const KFileItem &item : items) {
         const QString path = relativePath(item);
         rootChosen = rootChosen || path.isEmpty();
-        m_chosen.append(item.isDir() ? path + QLatin1Char('/') : path);
-        const GitStatus &status = statusOf(item);
-        if (!path.isEmpty() && status.versionOf(path, item.isDir()) == UnversionedVersion) {
-            newFiles.append(item.isDir() ? path + QLatin1Char('/') : path);
-        } else if (!path.isEmpty() && !item.isDir() && status.versionOf(path, false) != IgnoredVersion) {
-            versionedFiles.append(path);
+        const QString chosen = item.isDir() ? path + QLatin1Char('/') : path;
+        m_chosen.append(chosen);
+        if (path.isEmpty()) {
+            continue;
+        }
+        const ItemVersion version = statusOf(item).versionOf(path, item.isDir());
+        if (version == UnversionedVersion) {
+            newFiles.append(chosen);
+        } else if (version == IgnoredVersion) {
+            ignored = true;
+        } else {
+            known.append({chosen, version});
+            if (!item.isDir()) {
+                versionedFiles.append(path);
+            }
         }
     }
     if (rootChosen) {
         m_chosen.clear(); // all of it
     }
+    if (rootChosen || ignored || !newFiles.isEmpty()) {
+        known.clear(); // only for files that git knows, all of them
+    }
     m_overviewAction->setEnabled(!m_root.isEmpty());
     m_commitAction->setEnabled(!m_root.isEmpty() && !GitOperations::instance()->isRunning(m_root));
-    return QList<QAction *>{m_commitAction, m_overviewAction} + m_newFileActions->actionsFor(m_root, newFiles)
-        + m_lfsActions->actionsFor(m_root, newFiles, versionedFiles);
+
+    // Everything but the commit in a submenu, in groups.
+    m_gitMenu->clear();
+    m_gitMenu->addAction(m_overviewAction);
+    for (const QList<QAction *> &group : {m_changeActions->actionsFor(m_root, known),
+                                          m_newFileActions->actionsFor(m_root, newFiles),
+                                          m_lfsActions->actionsFor(m_root, newFiles, versionedFiles)}) {
+        if (!group.isEmpty()) {
+            m_gitMenu->addSeparator();
+            m_gitMenu->addActions(group);
+        }
+    }
+    return QList<QAction *>{m_commitAction, m_gitMenu->menuAction()};
 }
 
 QList<QAction *> GitPlugin::outOfVersionControlActions(const KFileItemList &items) const

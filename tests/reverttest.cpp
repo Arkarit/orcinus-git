@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include "changeactions.h"
 #include "gitfilelist.h"
 #include "gitrepository.h"
 #include "revertdialog.h"
@@ -47,6 +48,11 @@ private Q_SLOTS:
     void testDialogCheckLinks();
     void testDialogKeepsAllWhenTrashFails();
 
+    void testActionsOffered();
+    void testUndoAdd();
+    void testStopVersioning();
+    void testStopVersioningAndIgnore();
+
 private:
     /// Plans the revert of @p paths (all changes if empty), removes what would go to the trash, and reverts.
     QString revert(const QStringList &paths = {}, bool deleteAdded = false);
@@ -54,6 +60,8 @@ private:
 
     /// Clicks Revert and waits. @return The error.
     QString revert(RevertDialog *dialog);
+    /// Triggers @p action of @p actions and clicks the button @p button of the question.
+    void triggerAndAnswer(const QList<QAction *> &actions, const QString &action, const QString &button);
     QByteArray trashed(const QString &name) const;
 
     std::unique_ptr<TestRepository> m_repo;
@@ -332,6 +340,95 @@ void RevertTest::testDialogKeepsAllWhenTrashFails()
     // a.txt may be in the trash already, but git has not restored it.
     QVERIFY(m_repo->status().contains(QLatin1String("a.txt")));
     QVERIFY(m_repo->status().contains(QLatin1String("dir/c.txt")));
+}
+
+void RevertTest::triggerAndAnswer(const QList<QAction *> &actions, const QString &action, const QString &button)
+{
+    QTimer answerer;
+    connect(&answerer, &QTimer::timeout, this, [&button]() {
+        if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            const QList<QAbstractButton *> buttons = box->buttons();
+            for (QAbstractButton *candidate : buttons) {
+                if (candidate->text() == button) {
+                    candidate->click();
+                }
+            }
+        }
+    });
+    answerer.start(20);
+    for (QAction *candidate : actions) {
+        if (candidate->objectName() == action) {
+            candidate->trigger();
+            return;
+        }
+    }
+    QFAIL("no such action");
+}
+
+void RevertTest::testActionsOffered()
+{
+    ChangeActions changeActions;
+    const auto names = [&](const QList<ChangeActions::Item> &items) {
+        QStringList result;
+        const QList<QAction *> actions = changeActions.actionsFor(m_repo->root(), items);
+        for (const QAction *action : actions) {
+            result.append(action->objectName());
+        }
+        return result.join(QLatin1Char(' '));
+    };
+    const auto modified = KVersionControlPlugin::LocallyModifiedUnstagedVersion;
+    QCOMPARE(names({}), QString());
+    QCOMPARE(names({{QStringLiteral("a.txt"), modified}}), QStringLiteral("gitRevert gitStopVersioning"));
+    QCOMPARE(names({{QStringLiteral("a.txt"), KVersionControlPlugin::NormalVersion}}), QStringLiteral("gitStopVersioning"));
+    QCOMPARE(names({{QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}}), QStringLiteral("gitRevert gitUndoAdd"));
+    QCOMPARE(names({{QStringLiteral("b.txt"), KVersionControlPlugin::RemovedVersion}}), QStringLiteral("gitRevert"));
+    QCOMPARE(names({{QStringLiteral("a.txt"), KVersionControlPlugin::NormalVersion}, {QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}}),
+             QStringLiteral("gitRevert"));
+    QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}}), QString());
+    // A folder shows the most important change below it.
+    QCOMPARE(names({{QStringLiteral("dir/"), modified}}), QStringLiteral("gitRevert gitStopVersioning"));
+    QCOMPARE(changeActions.actionsFor(m_repo->root(), {{QStringLiteral("dir/"), modified}}).constLast()->text(),
+             QStringLiteral("Stop Versioning (Keep Files)"));
+    QCOMPARE(changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), modified}}).constLast()->text(),
+             QStringLiteral("Stop Versioning (Keep File)"));
+}
+
+void RevertTest::testUndoAdd()
+{
+    m_repo->write(QStringLiteral("n.txt"), "new\n");
+    m_repo->write(QStringLiteral("dir/m.txt"), "new\n");
+    m_repo->git("add n.txt dir/m.txt");
+    ChangeActions changeActions;
+    const QList<QAction *> actions = changeActions.actionsFor(
+        m_repo->root(),
+        {{QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}, {QStringLiteral("dir/m.txt"), KVersionControlPlugin::AddedVersion}});
+    triggerAndAnswer(actions, QStringLiteral("gitUndoAdd"), QString());
+    QCOMPARE(m_repo->status(), QStringLiteral("?? dir/m.txt\n?? n.txt\n"));
+}
+
+void RevertTest::testStopVersioning()
+{
+    m_repo->write(QStringLiteral("a.txt"), "changed\n");
+    ChangeActions changeActions;
+    const QList<QAction *> actions =
+        changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), KVersionControlPlugin::LocallyModifiedUnstagedVersion}});
+    triggerAndAnswer(actions, QStringLiteral("gitStopVersioning"), QStringLiteral("Cancel"));
+    QCOMPARE(m_repo->status(), QStringLiteral(" M a.txt\n"));
+    triggerAndAnswer(actions, QStringLiteral("gitStopVersioning"), QStringLiteral("Stop Versioning"));
+    QCOMPARE(m_repo->status(), QStringLiteral("D  a.txt\n?? a.txt\n"));
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("changed\n"));
+}
+
+void RevertTest::testStopVersioningAndIgnore()
+{
+    m_repo->write(QStringLiteral("dir/d.txt"), "d\n");
+    m_repo->commitAll("Second");
+    ChangeActions changeActions;
+    const QList<QAction *> actions = changeActions.actionsFor(m_repo->root(), {{QStringLiteral("dir/"), KVersionControlPlugin::NormalVersion}});
+    triggerAndAnswer(actions, QStringLiteral("gitStopVersioning"), QStringLiteral("Stop Versioning and Ignore"));
+    QCOMPARE(m_repo->status(), QStringLiteral("D  dir/c.txt\nD  dir/d.txt\n?? .gitignore\n"));
+    QCOMPARE(m_repo->read(QStringLiteral(".gitignore")), QByteArray("/dir/\n"));
+    QVERIFY(QFile::exists(m_repo->path(QStringLiteral("dir/d.txt"))));
 }
 
 QTEST_MAIN(RevertTest)

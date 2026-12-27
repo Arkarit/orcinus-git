@@ -26,10 +26,10 @@
 NewFileActions::NewFileActions(QObject *parent)
     : QObject(parent)
 {
-    m_add = new QAction(QIcon::fromTheme(QStringLiteral("vcs-added"), QIcon::fromTheme(QStringLiteral("list-add"))), i18nc("@action:inmenu", "Git Add"), this);
+    m_add = new QAction(QIcon::fromTheme(QStringLiteral("vcs-added"), QIcon::fromTheme(QStringLiteral("list-add"))), i18nc("@action:inmenu Git", "Add"), this);
     m_add->setObjectName(QStringLiteral("gitAdd"));
     connect(m_add, &QAction::triggered, this, &NewFileActions::add);
-    m_ignore = new QAction(QIcon::fromTheme(QStringLiteral("view-hidden")), i18nc("@action:inmenu add to .gitignore", "Git Ignore"), this);
+    m_ignore = new QAction(QIcon::fromTheme(QStringLiteral("view-hidden")), i18nc("@action:inmenu Git: add to .gitignore", "Ignore"), this);
     m_ignore->setObjectName(QStringLiteral("gitIgnore"));
     connect(m_ignore, &QAction::triggered, this, [this]() {
         QStringList patterns;
@@ -74,7 +74,7 @@ QList<QAction *> NewFileActions::actionsFor(const QString &root, const QStringLi
     if (oneFolder) {
         QString shownFolder = m_folder;
         m_ignoreFolder->setText(
-            i18nc("@action:inmenu add to .gitignore, %1 is a folder", "Git Ignore Folder %1", shownFolder.replace(QLatin1Char('&'), QLatin1String("&&"))));
+            i18nc("@action:inmenu Git: add to .gitignore, %1 is a folder", "Ignore Folder %1", shownFolder.replace(QLatin1Char('&'), QLatin1String("&&"))));
         actions.append(m_ignoreFolder);
     }
 
@@ -89,7 +89,7 @@ QList<QAction *> NewFileActions::actionsFor(const QString &root, const QStringLi
     m_typePattern = pattern;
     QString shown = QLatin1String("*.") + QFileInfo(paths.constFirst()).suffix();
     m_ignoreType->setText(
-        i18nc("@action:inmenu add to .gitignore, %1 is a pattern like *.log", "Git Ignore All %1", shown.replace(QLatin1Char('&'), QLatin1String("&&"))));
+        i18nc("@action:inmenu Git: add to .gitignore, %1 is a pattern like *.log", "Ignore All %1", shown.replace(QLatin1Char('&'), QLatin1String("&&"))));
     actions.append(m_ignoreType);
     return actions;
 }

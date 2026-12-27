@@ -874,6 +874,19 @@ QString GitRepository::revert(const RevertPlan &plan) const
     return QString();
 }
 
+QString GitRepository::stopVersioning(const QStringList &paths) const
+{
+    const Result result = run({QStringLiteral("rm"),
+                               QStringLiteral("-r"),
+                               QStringLiteral("--cached"),
+                               QStringLiteral("-f"),
+                               QStringLiteral("-q"),
+                               QStringLiteral("--pathspec-from-file=-"),
+                               QStringLiteral("--pathspec-file-nul")},
+                              pathList(paths));
+    return result.ok ? QString() : result.error;
+}
+
 QString GitRepository::ignorePattern(const QString &path)
 {
     QString pattern = QStringLiteral("/"); // only in the root, not in every folder

@@ -45,8 +45,8 @@ style and colors. `mockups/generate.py` draws them.
 - **The overlays are those of Orcinus** (orange for changed files), not the red exclamation mark. They
   are the same for all version control plugins.
 - **A panel next to the view.** The Windows Explorer has no room for one, Orcinus does.
-- **Text in the context menu** starts with "Git" instead of being in a submenu *TortoiseGit*, as long as
-  there are only a few entries. With section 5 they move to a submenu *Git*.
+- **The context menu** has *Git Commit…* and a submenu *Git* (since section 5) instead of the submenu *TortoiseGit*, and only
+  what fits the chosen items.
 
 ## Not in scope
 

@@ -18,7 +18,8 @@ SPDX-License-Identifier: CC0-1.0
 
 ## Orcinus
 
-Done: *Git Add*, *Git Ignore*, *Git Ignore All \*.type*.
+Done: *Add*, *Ignore*, *Ignore All \*.type* (2026-12-19); *Revert…*, *Undo Add*, *Stop Versioning*, the submenu *Git*
+(2026-12-27).
 
 - **Revert…** with the dialog of TortoiseGit, always, also for one file: its diff shows what is lost. On a folder it
   lists the changed files below it. The changed files go to the trash first (`KIO::trash`); if that fails, nothing is

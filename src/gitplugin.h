@@ -12,14 +12,17 @@
 #include <Dolphin/KVersionControlPlugin>
 
 #include <atomic>
+#include <memory>
 
 #include <QHash>
 #include <QMutex>
 #include <QPointer>
 
+class ChangeActions;
 class LfsActions;
 class NewFileActions;
 class QAction;
+class QMenu;
 
 /**
  * Git for Orcinus: the state of each item as an overlay, and the actions of the context menu.
@@ -64,6 +67,8 @@ private:
     QPointer<QAction> m_overviewAction;
     NewFileActions *m_newFileActions = nullptr;
     LfsActions *m_lfsActions = nullptr;
+    ChangeActions *m_changeActions = nullptr;
+    std::unique_ptr<QMenu> m_gitMenu; ///< everything but "Git Commit…"
     std::atomic<bool> m_untrackedMarksFolders = false; ///< the setting, read in the GUI thread
 };
 

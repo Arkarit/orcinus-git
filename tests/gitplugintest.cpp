@@ -16,11 +16,14 @@
 #include <QAction>
 #include <QDir>
 #include <QFile>
+#include <QMenu>
 #include <QProcess>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <algorithm>
 
 // The plugin against a real working tree made with the git command.
 class GitPluginTest : public QObject
@@ -179,11 +182,15 @@ void GitPluginTest::testStatesThroughSymlink()
 void GitPluginTest::testActionsForNewFiles()
 {
     const auto names = [](const QList<QAction *> &actions) {
+        // "Git Commit…", then the submenu "Git" with "Check for Modifications…" first.
         QStringList list;
-        for (const QAction *action : actions) {
-            list.append(action->objectName());
+        const QList<QAction *> inMenu = actions.at(1)->menu()->actions();
+        for (const QAction *action : inMenu) {
+            if (!action->isSeparator()) {
+                list.append(action->objectName());
+            }
         }
-        return list.mid(2); // the first ones are "Git Commit…" and "Git Check for Modifications…"
+        return list.mid(1);
     };
     write(QStringLiteral("new folder/x.txt"));
     QTemporaryDir elsewhere;
@@ -206,7 +213,12 @@ void GitPluginTest::testActionsForNewFiles()
     const QList<QAction *> actions = plugin.versionControlActions({linked, KFileItem(QUrl::fromLocalFile(link + QStringLiteral("/modified.txt")))});
     QCOMPARE(names(actions), QStringList({QStringLiteral("gitAdd"), QStringLiteral("gitIgnore"), QStringLiteral("gitIgnoreType")}));
     QSignalSpy changed(&plugin, &KVersionControlPlugin::itemVersionsChanged);
-    actions.at(2)->trigger();
+    const QList<QAction *> inMenu = actions.at(1)->menu()->actions();
+    const auto add = std::find_if(inMenu.cbegin(), inMenu.cend(), [](const QAction *action) {
+        return action->objectName() == QLatin1String("gitAdd");
+    });
+    QVERIFY(add != inMenu.cend());
+    (*add)->trigger();
     QVERIFY(changed.wait());
     QVERIFY(plugin.beginRetrieval(link));
     QCOMPARE(plugin.itemVersion(linked), KVersionControlPlugin::AddedVersion);

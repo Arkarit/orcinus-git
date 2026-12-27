@@ -42,7 +42,7 @@ LfsActions::LfsActions(QObject *parent)
     m_storeType->setObjectName(QStringLiteral("gitLfsStoreType"));
     connect(m_storeType, &QAction::triggered, this, &LfsActions::storeType);
 
-    m_menu = std::make_unique<QMenu>(i18nc("@title:menu Git Large File Storage", "Git LFS"));
+    m_menu = std::make_unique<QMenu>(i18nc("@title:menu in the menu Git: Git Large File Storage", "LFS"));
     m_menu->menuAction()->setObjectName(QStringLiteral("gitLfs"));
     m_lock = m_menu->addAction(QIcon::fromTheme(QStringLiteral("object-locked")), i18nc("@action:inmenu Git LFS: nobody else can change the file", "Lock"));
     m_lock->setObjectName(QStringLiteral("gitLfsLock"));

@@ -503,12 +503,12 @@ void GitPanelTest::testAdd()
     QMenu mixed;
     files(&panel)->setSelectedPaths(newFiles + QStringList{QStringLiteral("a.txt")});
     files(&panel)->fillContextMenu(&mixed);
-    QVERIFY(!find(mixed, QStringLiteral("Git Add")));
+    QVERIFY(!find(mixed, QStringLiteral("Add")));
     QMenu menu;
     files(&panel)->setSelectedPaths(newFiles);
     files(&panel)->fillContextMenu(&menu);
-    QVERIFY(!find(menu, QStringLiteral("Git Ignore All *.txt"))); // not of one type
-    find(menu, QStringLiteral("Git Add"))->trigger();
+    QVERIFY(!find(menu, QStringLiteral("Ignore All *.txt"))); // not of one type
+    find(menu, QStringLiteral("Add"))->trigger();
     QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Modified Files (3): :[y]*.txt, a.txt, new/x.md")});
     QVERIFY(m_repo->status().contains(QLatin1String(" M a.txt")));
 }
@@ -537,7 +537,7 @@ void GitPanelTest::testIgnore()
     QCOMPARE(files(&panel)->selectedPaths().size(), names.size());
     QMenu menu;
     files(&panel)->fillContextMenu(&menu);
-    find(menu, QStringLiteral("Git Ignore"))->trigger();
+    find(menu, QStringLiteral("Ignore"))->trigger();
     QTRY_COMPARE(changes(&panel),
                  QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Untracked Files (2): #1 xx.txt, sub/folder/file")}));
     QVERIFY(m_repo->read(QStringLiteral(".gitignore")).startsWith("*.o\n/"));
@@ -546,7 +546,7 @@ void GitPanelTest::testIgnore()
     files(&panel)->setSelectedPaths({QStringLiteral("#1 xx.txt")});
     QMenu typeMenu;
     files(&panel)->fillContextMenu(&typeMenu);
-    QAction *ignoreType = find(typeMenu, QStringLiteral("Git Ignore All *.txt"));
+    QAction *ignoreType = find(typeMenu, QStringLiteral("Ignore All *.txt"));
     QVERIFY(ignoreType);
     ignoreType->trigger();
     QTRY_COMPARE(changes(&panel), QStringList({QStringLiteral("Modified Files (1): .gitignore"), QStringLiteral("Untracked Files (1): sub/folder/file")}));
@@ -575,11 +575,11 @@ void GitPanelTest::testIgnoreFolder()
     files(&panel)->setSelectedPaths({QStringLiteral("sub/build/b.o"), QStringLiteral("new.txt")});
     QMenu mixed;
     files(&panel)->fillContextMenu(&mixed);
-    QVERIFY(!find(mixed, QStringLiteral("Git Ignore Folder sub/build/")));
+    QVERIFY(!find(mixed, QStringLiteral("Ignore Folder sub/build/")));
     files(&panel)->setSelectedPaths({QStringLiteral("sub/build/b.o")});
     QMenu menu;
     files(&panel)->fillContextMenu(&menu);
-    QAction *ignore = find(menu, QStringLiteral("Git Ignore Folder sub/build/"));
+    QAction *ignore = find(menu, QStringLiteral("Ignore Folder sub/build/"));
     QVERIFY(ignore);
     ignore->trigger();
     QTRY_COMPARE(changes(&panel), QStringList{QStringLiteral("Untracked Files (3): .gitignore, new.txt, sub/c.txt")});

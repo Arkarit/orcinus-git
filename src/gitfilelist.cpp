@@ -6,6 +6,7 @@
 
 #include "gitfilelist.h"
 
+#include "changeactions.h"
 #include "diffviewer.h"
 #include "gitsettings.h"
 #include "lfsactions.h"
@@ -153,6 +154,7 @@ GitFileList::GitFileList(Form form, const QString &name, QWidget *parent)
     , m_proxy(new SortModel(this))
     , m_lfsActions(new LfsActions(this))
     , m_newFileActions(new NewFileActions(this))
+    , m_changeActions(new ChangeActions(this))
 {
     setObjectName(name);
     m_proxy->setSourceModel(m_model);
@@ -698,6 +700,17 @@ void GitFileList::fillContextMenu(QMenu *menu)
         connect(add("commit", QStringLiteral("vcs-commit"), i18nc("@action:inmenu Git", "Commit…")), &QAction::triggered, this, [this, paths]() {
             Q_EMIT commitRequested(paths);
         });
+    }
+    if (newFiles.isEmpty() && !ignored) {
+        QList<ChangeActions::Item> items;
+        for (const GitStatus::Entry &entry : std::as_const(versioned)) {
+            items.append({entry.path, entry.version});
+        }
+        const QList<QAction *> actions = m_changeActions->actionsFor(m_root, items);
+        if (!actions.isEmpty()) {
+            menu->addSeparator();
+            menu->addActions(actions);
+        }
     }
     if (versioned.isEmpty() && !ignored) {
         menu->addActions(m_newFileActions->actionsFor(m_root, newFiles));

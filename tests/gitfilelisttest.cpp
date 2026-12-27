@@ -362,14 +362,14 @@ void GitFileListTest::testContextMenu()
         return result.join(QLatin1Char(' '));
     };
     QCOMPARE(names({}), QString());
-    QCOMPARE(names({QStringLiteral("a.txt")}), QStringLiteral("compare unifiedDiff open openWith"));
+    QCOMPARE(names({QStringLiteral("a.txt")}), QStringLiteral("compare unifiedDiff gitRevert gitStopVersioning open openWith"));
     QCOMPARE(names({QStringLiteral("new.txt")}), QStringLiteral("gitAdd gitIgnore gitIgnoreType open openWith"));
     list.setCommitOffered(true);
     list.setShowInViewOffered(true);
-    QCOMPARE(names({QStringLiteral("a.txt"), QStringLiteral("b.cpp")}), QStringLiteral("unifiedDiff commit"));
+    QCOMPARE(names({QStringLiteral("a.txt"), QStringLiteral("b.cpp")}), QStringLiteral("unifiedDiff commit gitRevert gitStopVersioning"));
     QCOMPARE(names({QStringLiteral("a.txt"), QStringLiteral("new.txt")}), QStringLiteral("commit"));
     QVERIFY(QFile::remove(m_repo->path(QStringLiteral("a.txt"))));
-    QCOMPARE(names({QStringLiteral("a.txt")}), QStringLiteral("compare unifiedDiff commit showInView")); // nothing to open
+    QCOMPARE(names({QStringLiteral("a.txt")}), QStringLiteral("compare unifiedDiff commit gitRevert gitStopVersioning showInView")); // nothing to open
 }
 
 void GitFileListTest::testCopy()

@@ -14,6 +14,7 @@
 #include <QTimer>
 #include <QTreeView>
 
+class ChangeActions;
 class LfsActions;
 class LfsLocks;
 class NewFileActions;
@@ -121,6 +122,7 @@ private:
     LfsActions *m_lfsActions;
     QPointer<LfsLocks> m_locks;
     NewFileActions *m_newFileActions = nullptr;
+    ChangeActions *m_changeActions = nullptr;
     QString m_root;
     QSet<int> m_collapsed; ///< groups the user closed
     bool m_linesCounted = false;

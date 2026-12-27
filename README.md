@@ -29,8 +29,15 @@ for every Orcinus version.
     the remote repository yet and never forces. *Pull* merges or rebases as set in git
     (`pull.rebase`, `pull.ff`).
   - *Branches*: switch, create, delete. Git refuses to switch if local changes would be lost.
-- *Git Add*, *Git Ignore* and *Git Ignore All \*.type* in the context menu of files that are not
-  added yet, also in the panel. The last two write to the `.gitignore` in the root.
+- The context menu of the view has *Git Commit…* and a submenu *Git* with what fits the chosen items; the file list of the
+  panel has the same entries:
+  - *Revert…*: a window with the changed files and their diff; the checked ones get the state of the last commit back.
+    What they are now goes to the trash first, so nothing is lost. Added files stay on the disk unless *Delete added files*
+    is checked.
+  - *Undo Add* for added files, *Stop Versioning (Keep File)* for the others: git forgets them, they stay on the disk.
+    It can ignore them as well.
+  - *Add*, *Ignore* and *Ignore All \*.type* for files that are not added yet. The last two write to the `.gitignore` in
+    the root.
 - A *Git* panel (*Panels* menu): branch, commits to push and to pull, the changed files, and the parts *Diff*, *Commit*
   and *Last Commits* (with their branches and tags), which can be collapsed. If it is wide, the files and the diff are next
   to the rest. A double click compares a file with the last commit, in the diff
@@ -44,7 +51,7 @@ for every Orcinus version.
 - Settings: *Configure Orcinus → Plugins → Git* (diff program, double click, commit dialog)
   and *Configure Orcinus → Panels → Git* (the link with the file view, the last commits).
 
-- Git LFS: if a file belongs to Git LFS by `.gitattributes`, but LFS is not set up or not installed, *Commit* and *Git Add*
+- Git LFS: if a file belongs to Git LFS by `.gitattributes`, but LFS is not set up or not installed, *Commit* and *Add*
   stop and offer to set it up. Otherwise git would commit it in full size without an error. *Push* warns if the repository has a
   `pre-push` hook of its own that does not run Git LFS, because the content of the files would not be uploaded.
   Large files without a rule (from 50 MiB, a setting) get a warning, with a button that stores all files of this type in Git LFS.
