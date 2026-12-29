@@ -40,6 +40,7 @@ public:
         int missingLfsFiles = 0; ///< see GitRepository::missingLfsFiles()
         bool lockable = false; ///< see GitRepository::hasLockableFiles()
         bool lfsInstalled = false; ///< only determined if there are large files
+        QString preparedMessage; ///< see GitRepository::preparedMessage()
     };
 
     explicit RepositoryMonitor(QObject *parent = nullptr);

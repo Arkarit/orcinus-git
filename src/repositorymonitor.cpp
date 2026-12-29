@@ -154,10 +154,11 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
             }
         }
         const bool lfsInstalled = !largeFiles.isEmpty() && repository.lfsState() != GitRepository::LfsState::NotInstalled;
+        const GitRepository::Pending pending = repository.pending();
         return {root,
                 status,
                 commitCount > 0 ? repository.log(commitCount) : QList<GitRepository::Commit>(),
-                repository.pending(),
+                pending,
                 repository.gitDirectory(),
                 repository.commonDirectory(),
                 repository.isLastCommitPublished(),
@@ -165,7 +166,8 @@ std::function<RepositoryMonitor::Data()> RepositoryMonitor::reader() const
                 largeFiles,
                 repository.missingLfsFiles(),
                 repository.hasLockableFiles(),
-                lfsInstalled};
+                lfsInstalled,
+                pending == GitRepository::Pending::None ? QString() : repository.preparedMessage()};
     };
 }
 

@@ -34,6 +34,10 @@ conflict entries of the context menu, *New Branch…* with a start and
   branches are named if a merge is in progress and they differ, for a popped stash it is only *Use Mine* and *Use
   Theirs*. *Mark as Resolved* refuses files with conflict markers.
   Not offered during a rebase, where git swaps "ours" and "theirs".
+- The **suggested commit message** lists the resolved conflicts: "- a.txt: Resolved using mine", "using theirs",
+  "manually" or "by deleting the file", always in English like git's own first line. What counts is the result, compared
+  with the two versions git remembers until the commit (`git ls-files --resolve-undo`), so it also works for KDiff3 or
+  the terminal. The list follows each resolved conflict until the user changes the message.
 - **Abort Merge** in the panel while a merge is in progress (and in the menu *Branches* instead of *Merge…*); asks first.
   The same for a cherry-pick or a revert that stopped; a rebase stays for the terminal.
 

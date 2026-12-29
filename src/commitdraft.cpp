@@ -157,11 +157,10 @@ void CommitDraft::apply(const RepositoryMonitor::Data &data)
         if (m_amend) {
             setAmend(false);
         }
-        if (m_preparedMessage.isEmpty()) {
-            m_preparedMessage = GitRepository(m_root).preparedMessage();
-            if (m_message.trimmed().isEmpty()) {
-                replaceMessage(m_preparedMessage);
-            }
+        // It grows with each resolved conflict, as long as the user has not changed it.
+        const QString previous = std::exchange(m_preparedMessage, m_data.preparedMessage);
+        if (m_preparedMessage != previous && (previous.isEmpty() ? m_message.trimmed().isEmpty() : m_message == previous)) {
+            replaceMessage(m_preparedMessage);
         }
     } else if (!m_preparedMessage.isEmpty()) {
         // The operation has ended, maybe it was aborted.

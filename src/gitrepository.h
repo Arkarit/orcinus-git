@@ -329,8 +329,14 @@ public:
     /// @return Whether the last commit is on a remote repository already, as far as known here.
     bool isLastCommitPublished() const;
 
-    /// @return The message git prepared for the merge (cherry-pick, revert) in progress.
+    /// @return The message git prepared for the merge (cherry-pick, revert) in progress, with resolvedConflicts().
     QString preparedMessage() const;
+    /**
+     * @return One line for each conflict of the operation in progress that is resolved, for the commit message, so not
+     *         translated: "- a.txt: Resolved using mine". What counts is the result, however it was made. Empty during a
+     *         rebase, where git swaps the sides.
+     */
+    QStringList resolvedConflicts() const;
 
     enum class DiffOf {
         WorkingTree, ///< all changes since the last commit

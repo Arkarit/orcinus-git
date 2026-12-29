@@ -47,6 +47,7 @@ private Q_SLOTS:
     void testNamesAfterPull();
     void testEditConflicts();
     void testKDiff3LeavesNoBackup();
+    void testResolvedConflicts();
 
 private:
     QString merge(const QStringList &arguments, QString *message = nullptr) const
@@ -309,6 +310,67 @@ cp "$last" a.txt
     QFile count(program + QStringLiteral(".count"));
     QVERIFY(count.open(QIODevice::ReadOnly));
     QCOMPARE(count.readAll().trimmed(), QByteArray("14")); // three versions, not two
+}
+
+void MergeTest::testResolvedConflicts()
+{
+    const QStringList names{QStringLiteral("deleted.txt"),
+                            QStringLiteral("editor.txt"),
+                            QStringLiteral("kept.txt"),
+                            QStringLiteral("later.txt"),
+                            QStringLiteral("manual.txt"),
+                            QStringLiteral("mine ä.txt"),
+                            QStringLiteral("open.txt"),
+                            QStringLiteral("theirs.txt")};
+    const auto writeAll = [this, &names](const QByteArray &content) {
+        for (const QString &name : names) {
+            m_repo->write(name, content);
+        }
+        m_repo->write(QStringLiteral("binary.bin"), QByteArray("\0", 1) + content);
+    };
+    writeAll("base\n");
+    m_repo->commitAll("Base");
+    m_repo->git("switch -q -c other");
+    writeAll("theirs\n");
+    m_repo->git("rm -q -f deleted.txt kept.txt");
+    m_repo->commitAll("Other");
+    m_repo->git("switch -q main");
+    writeAll("mine\n");
+    m_repo->commitAll("Main");
+    const GitRepository repository(m_repo->root());
+    QVERIFY(repository.resolvedConflicts().isEmpty());
+
+    m_repo->git("merge -q other", true);
+    QVERIFY(repository.resolvedConflicts().isEmpty()); // nor the binary file, which has no markers
+    QCOMPARE(repository.preparedMessage(), QStringLiteral("Merge branch 'other'"));
+
+    QCOMPARE(repository.resolveWith({QStringLiteral("deleted.txt"), QStringLiteral("theirs.txt")}, GitRepository::Side::Theirs), QString());
+    QCOMPARE(repository.resolveWith({QStringLiteral("kept.txt"), QStringLiteral("mine ä.txt"), QStringLiteral("later.txt")}, GitRepository::Side::Mine),
+             QString());
+    m_repo->write(QStringLiteral("manual.txt"), "both\n");
+    QCOMPARE(repository.markResolved({QStringLiteral("manual.txt")}), QString());
+    m_repo->write(QStringLiteral("editor.txt"), "theirs\n"); // not marked as resolved
+    m_repo->write(QStringLiteral("later.txt"), "changed after all\n");
+    const QStringList expected{QStringLiteral("- deleted.txt: Resolved by deleting the file"),
+                               QStringLiteral("- editor.txt: Resolved using theirs"),
+                               QStringLiteral("- kept.txt: Resolved using mine"),
+                               QStringLiteral("- later.txt: Resolved manually"),
+                               QStringLiteral("- manual.txt: Resolved manually"),
+                               QStringLiteral("- mine ä.txt: Resolved using mine"),
+                               QStringLiteral("- theirs.txt: Resolved using theirs")};
+    QCOMPARE(repository.resolvedConflicts(), expected);
+    QCOMPARE(repository.preparedMessage(), QStringLiteral("Merge branch 'other'\n\nMerged with conflicts:\n") + expected.join(QLatin1Char('\n')));
+
+    m_repo->git("merge --abort");
+    QVERIFY(repository.resolvedConflicts().isEmpty());
+
+    m_repo->git("restore later.txt"); // the abort keeps what was changed after "Use Mine"
+    QCOMPARE(m_repo->status(), QString());
+
+    // The same for a cherry-pick, with another title.
+    m_repo->git("cherry-pick other", true);
+    QCOMPARE(repository.resolveWith({QStringLiteral("theirs.txt")}, GitRepository::Side::Theirs), QString());
+    QCOMPARE(repository.preparedMessage(), QStringLiteral("Other\n\nResolved conflicts:\n- theirs.txt: Resolved using theirs"));
 }
 
 QTEST_MAIN(MergeTest)

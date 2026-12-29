@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QMap>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
@@ -1437,7 +1438,114 @@ QString GitRepository::preparedMessage() const
     lines.removeIf([](const QString &line) {
         return line.startsWith(QLatin1Char('#'));
     });
-    return lines.join(QLatin1Char('\n')).trimmed();
+    const QString message = lines.join(QLatin1Char('\n')).trimmed();
+    const QStringList conflicts = resolvedConflicts();
+    if (conflicts.isEmpty()) {
+        return message;
+    }
+    const QString title = pending() == Pending::Merge ? QStringLiteral("Merged with conflicts:") : QStringLiteral("Resolved conflicts:");
+    return QString(message + QLatin1String("\n\n") + title + QLatin1Char('\n') + conflicts.join(QLatin1Char('\n'))).trimmed();
+}
+
+QStringList GitRepository::resolvedConflicts() const
+{
+    if (const Pending operation = pending(); operation == Pending::None || operation == Pending::Rebase) {
+        return {};
+    }
+    struct Conflict {
+        QByteArray mine; // object names, empty: this side deleted the file
+        QByteArray theirs;
+        QByteArray result;
+        bool resolved = false; // for git
+    };
+    QMap<QString, Conflict> conflicts;
+    // Until the commit, git remembers the versions of the conflicts that are resolved.
+    for (const bool resolved : {true, false}) {
+        const Result files =
+            run({QStringLiteral("ls-files"), resolved ? QStringLiteral("--resolve-undo") : QStringLiteral("--unmerged"), QStringLiteral("-z")});
+        const QList<QByteArray> records = files.output.split('\0');
+        for (const QByteArray &record : records) {
+            const qsizetype tab = record.indexOf('\t');
+            const QList<QByteArray> fields = record.left(tab).split(' '); // mode, object, stage
+            if (tab < 0 || fields.size() != 3) {
+                continue;
+            }
+            Conflict &conflict = conflicts[QString::fromUtf8(record.mid(tab + 1))];
+            conflict.resolved = resolved;
+            if (fields.at(2) == "2") {
+                conflict.mine = fields.at(1);
+            } else if (fields.at(2) == "3") {
+                conflict.theirs = fields.at(1);
+            }
+        }
+    }
+    conflicts.removeIf([this](const std::pair<const QString &, Conflict &> &item) {
+        const Conflict &conflict = item.second;
+        if (conflict.mine.isEmpty() && conflict.theirs.isEmpty()) {
+            return true; // the old name of a file that both sides renamed
+        }
+        if (conflict.resolved) {
+            return false;
+        }
+        // Resolved in an editor, but not marked: the commit does that. Without markers from the start are binary files
+        // and those that one side deleted.
+        const QString path = m_root + QLatin1Char('/') + item.first;
+        QFile file(path);
+        return conflict.mine.isEmpty() || conflict.theirs.isEmpty() || hasConflictMarkers(path) || !file.open(QIODevice::ReadOnly)
+            || file.read(8000).contains('\0');
+    });
+    if (conflicts.isEmpty()) {
+        return {};
+    }
+
+    const Result changed = run({QStringLiteral("diff"), QStringLiteral("--name-only"), QStringLiteral("-z")});
+    const QList<QByteArray> changedFiles = changed.output.split('\0');
+    const QSet<QByteArray> changedLater(changedFiles.cbegin(), changedFiles.cend());
+    QStringList inIndex;
+    QStringList onDisk;
+    for (auto it = conflicts.cbegin(); it != conflicts.cend(); ++it) {
+        if (it.key().contains(QLatin1Char('\n'))) {
+            continue; // git reads the names line by line
+        }
+        if (it->resolved && !changedLater.contains(it.key().toUtf8())) {
+            inIndex.append(it.key());
+        } else if (QFileInfo::exists(m_root + QLatin1Char('/') + it.key())) {
+            onDisk.append(it.key());
+        }
+    }
+    const auto readResults = [this, &conflicts](const QStringList &paths, const QStringList &arguments, const QLatin1String &prefix) {
+        if (paths.isEmpty()) {
+            return;
+        }
+        QByteArray input;
+        for (const QString &path : paths) {
+            input += QString(prefix + path).toUtf8() + '\n';
+        }
+        const QList<QByteArray> lines = run(arguments, input).output.split('\n');
+        for (qsizetype i = 0; i < paths.size() && i < lines.size(); ++i) {
+            if (!lines.at(i).endsWith(" missing")) {
+                conflicts[paths.at(i)].result = lines.at(i);
+            }
+        }
+    };
+    readResults(inIndex, {QStringLiteral("cat-file"), QStringLiteral("--batch-check=%(objectname)")}, QLatin1String(":0:"));
+    readResults(onDisk, {QStringLiteral("hash-object"), QStringLiteral("--stdin-paths")}, QLatin1String());
+
+    QStringList lines;
+    for (auto it = conflicts.cbegin(); it != conflicts.cend(); ++it) {
+        QLatin1String how("Resolved manually");
+        if (it->result.isEmpty()) {
+            if (!it.key().contains(QLatin1Char('\n'))) {
+                how = QLatin1String("Resolved by deleting the file");
+            }
+        } else if (it->result == it->mine) {
+            how = QLatin1String("Resolved using mine");
+        } else if (it->result == it->theirs) {
+            how = QLatin1String("Resolved using theirs");
+        }
+        lines.append(QLatin1String("- ") + QString(it.key()).replace(QLatin1Char('\n'), QLatin1Char(' ')) + QLatin1String(": ") + how);
+    }
+    return lines;
 }
 
 GitRepository::Version GitRepository::storedVersion(const QString &object) const

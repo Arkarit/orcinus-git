@@ -407,9 +407,25 @@ void CommitDialogTest::testMerge()
     QVERIFY(commit(&dialog).contains(QLatin1String("conflict markers")));
     QCOMPARE(m_repo->git("rev-list --count HEAD"), QStringLiteral("2"));
 
+    // The message says how the conflict was resolved, and follows a change.
+    const QString message = QStringLiteral("Merge branch 'topic'\n\nMerged with conflicts:\n- a.txt: Resolved ");
+    m_repo->write(QStringLiteral("a.txt"), "topic\n");
+    dialog.draft()->readNow();
+    QCOMPARE(dialog.draft()->message(), message + QStringLiteral("using theirs"));
     m_repo->write(QStringLiteral("a.txt"), "both\n");
+    dialog.draft()->readNow();
+    QCOMPARE(dialog.draft()->message(), message + QStringLiteral("manually"));
+    // But not over the user's own text.
+    dialog.draft()->setMessage(QStringLiteral("Mine"));
+    m_repo->write(QStringLiteral("a.txt"), "main\n");
+    dialog.draft()->readNow();
+    QCOMPARE(dialog.draft()->message(), QStringLiteral("Mine"));
+    m_repo->write(QStringLiteral("a.txt"), "both\n");
+    dialog.draft()->readNow();
+    dialog.draft()->setMessage(message + QStringLiteral("manually"));
     dialog.accept();
     QTRY_COMPARE(dialog.result(), int(QDialog::Accepted));
+    QCOMPARE(m_repo->git("log -1 --format=%B"), message + QStringLiteral("manually"));
     QCOMPARE(m_repo->git("show HEAD:a.txt"), QStringLiteral("both"));
     QCOMPARE(m_repo->git("show HEAD:topic.txt"), QStringLiteral("topic"));
     QCOMPARE(m_repo->git("rev-list --parents -1 HEAD").split(QLatin1Char(' ')).size(), 3); // a merge
