@@ -41,7 +41,7 @@ StashDialog::StashDialog(const QString &root, QWidget *mainWindow, const QString
     auto *layout = new QVBoxLayout(this);
     auto *intro = new QLabel(i18nc("@info",
                                    "The changes of the checked files are put aside, and the files are as in the last commit again. "
-                                   "The menu Stash brings the changes back."));
+                                   "The menu Stash can bring the changes back."));
     intro->setWordWrap(true);
     layout->addWidget(intro);
 

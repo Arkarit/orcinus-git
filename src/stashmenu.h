@@ -10,8 +10,8 @@
 #include <QMenu>
 
 /**
- * The menu "Stash": stashes changes of a working tree (StashDialog), pops and deletes stashes. Reads
- * them each time it is opened. See docs/design/07-branches.md.
+ * The menu "Stash": stashes changes of a working tree (StashDialog), pops the newest stash, opens
+ * the list of all (StashWindow). Reads them each time it is opened. See docs/design/07-branches.md.
  */
 class StashMenu : public QMenu
 {
@@ -28,7 +28,6 @@ public:
 
 private:
     QWidget *dialogParent() const;
-    void deleteStash(const QString &commit, const QString &name);
 
     QString m_root;
 };

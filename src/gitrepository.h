@@ -284,7 +284,7 @@ public:
     /// @return As add().
     QString revert(const RevertPlan &plan) const;
 
-    /// The stashes, the newest first. GitJob pops them.
+    /// The stashes, the newest first. GitJob applies and pops them.
     struct Stash {
         QString commit; ///< identifies it, also when newer ones are added
         QString branch; ///< where it was made; empty when detached
@@ -294,6 +294,10 @@ public:
     QList<Stash> stashes() const;
     /// @return The name git knows a stash by, e.g. "stash@{1}"; empty if it is gone.
     QString stashRef(const QString &commit) const;
+    /// @return The files of a stash as in commitDetails(), and the untracked ones in it.
+    QList<GitStatus::Entry> stashFiles(const QString &commit) const;
+    /// @return The commit that has the changes of @p entry, one of stashFiles(): git keeps untracked files in one of their own.
+    static QString stashCommitOf(const QString &commit, const GitStatus::Entry &entry);
     /// Deletes a stash with its changes. @return As add().
     QString dropStash(const QString &commit) const;
     /**

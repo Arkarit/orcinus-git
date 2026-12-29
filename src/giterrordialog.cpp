@@ -87,12 +87,13 @@ GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation,
         }
         return {i18nc("@info %1 is a list of files", "These untracked files are in the way: %1. Move, rename or delete them, then try again.", files)};
     }
-    if (operation == GitJob::Operation::PopStash && output.contains(QLatin1String("CONFLICT ("))) {
+    const bool stash = operation == GitJob::Operation::ApplyStash || operation == GitJob::Operation::PopStash;
+    if (stash && output.contains(QLatin1String("CONFLICT ("))) {
         return {i18nc("@info",
                       "The changes conflict with the files as they are now. The files with conflicts are marked: resolve them in an editor. "
-                      "The stash stays in the menu Stash; delete it there once you are done.")};
+                      "The stash is kept: once you are done, you can delete it in Stash → Stash List….")};
     }
-    if (operation == GitJob::Operation::PopStash && output.contains(QLatin1String("already exists, no checkout"))) {
+    if (stash && output.contains(QLatin1String("already exists, no checkout"))) {
         return {i18nc("@info", "Files of this stash exist already. Move, rename or delete them, then try again.")};
     }
     if (operation == GitJob::Operation::RevertCommit && containsAny(output, {"CONFLICT (", "could not revert"})) {
@@ -270,8 +271,9 @@ QString GitErrorDialog::headline() const
         return i18nc("@info %1 is the folder name of a repository", "Downloading the Git LFS files of %1 failed.", name);
     case GitJob::Operation::Stash:
         return i18nc("@info %1 is the folder name of a repository", "Stashing the changes of %1 failed.", name);
+    case GitJob::Operation::ApplyStash:
     case GitJob::Operation::PopStash:
-        return i18nc("@info %1 is the folder name of a repository", "Popping the stash into %1 failed.", name);
+        return i18nc("@info %1 is the folder name of a repository", "Applying the stash in %1 failed.", name);
     case GitJob::Operation::Merge:
         return i18nc("@info %1 is the folder name of a repository", "Merging in %1 did not finish.", name);
     case GitJob::Operation::RevertCommit:

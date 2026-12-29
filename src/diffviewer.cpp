@@ -24,6 +24,8 @@
 #include <QVBoxLayout>
 #include <QtConcurrent>
 
+#include <functional>
+
 namespace
 {
 bool isGraphical(const QString &name)
@@ -92,6 +94,36 @@ QString DiffViewer::setUserTool(const QString &name)
     return QString();
 }
 
+namespace
+{
+/// Opens a window with a diff that @p read returns; it is called in another thread.
+void showText(const QString &title, QWidget *window, const std::function<QString()> &read)
+{
+    auto *dialog = new QDialog(window);
+    dialog->setObjectName(QStringLiteral("gitDiffWindow"));
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(title);
+    auto *layout = new QVBoxLayout(dialog);
+    auto *text = new QPlainTextEdit;
+    text->setReadOnly(true);
+    text->setLineWrapMode(QPlainTextEdit::NoWrap);
+    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    new DiffHighlighter(text->document());
+    layout->addWidget(text);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+
+    auto *reader = new QFutureWatcher<QString>(dialog);
+    QObject::connect(reader, &QFutureWatcher<QString>::finished, text, [reader, text]() {
+        text->setPlainText(reader->result());
+    });
+    reader->setFuture(QtConcurrent::run(read));
+    dialog->resize(900, 650);
+    dialog->show(); // not modal: several can be open next to each other
+}
+}
+
 QString DiffViewer::tool(const QString &root)
 {
     if (GitSettings::instance()->ownDiffWindow()) {
@@ -149,36 +181,59 @@ void DiffViewer::compareWithBase(const QString &root, const GitStatus::Entry &en
     }
 }
 
+void DiffViewer::compareWithParent(const QString &root, const QString &commit, bool hasParent, const GitStatus::Entry &entry, QWidget *window)
+{
+    const QString name = hasParent ? tool(root) : QString();
+    if (!name.isEmpty()) {
+        // Git prepares both versions, starts the program and cleans up afterwards.
+        QStringList arguments{QStringLiteral("difftool"),
+                              QStringLiteral("--no-prompt"),
+                              QStringLiteral("--tool=") + name,
+                              commit + QStringLiteral("^"),
+                              commit,
+                              QStringLiteral("--"),
+                              GitRepository::literal(entry.path)};
+        if (!entry.originalPath.isEmpty()) {
+            arguments.append(GitRepository::literal(entry.originalPath));
+        }
+        QProcess process;
+        process.setProgram(QStringLiteral("git"));
+        process.setArguments(arguments);
+        process.setWorkingDirectory(root);
+        process.setStandardInputFile(QProcess::nullDevice());
+        process.setStandardOutputFile(QProcess::nullDevice());
+        if (process.startDetached()) {
+            return;
+        }
+    }
+    showText(i18nc("@title:window %1 is a file", "Changes of %1", entry.path), window, [root, commit, entry]() {
+        return GitRepository(root).diffOfCommit(commit, entry);
+    });
+}
+
+void DiffViewer::showStash(const QString &root, const QString &commit, const QString &name, QWidget *window)
+{
+    showText(i18nc("@title:window %1 is the name of a stash", "Stash “%1”", name), window, [root, commit]() {
+        const GitRepository repository(root);
+        const QList<GitStatus::Entry> files = repository.stashFiles(commit);
+        QStringList diffs;
+        for (const GitStatus::Entry &entry : files) {
+            diffs.append(repository.diffOfCommit(GitRepository::stashCommitOf(commit, entry), entry));
+        }
+        return diffs.join(QLatin1Char('\n'));
+    });
+}
+
 void DiffViewer::showUnified(const QString &root, const QList<GitStatus::Entry> &entries, QWidget *window)
 {
-    auto *dialog = new QDialog(window);
-    dialog->setObjectName(QStringLiteral("gitDiffWindow"));
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(entries.size() == 1 ? i18nc("@title:window %1 is a file", "Changes of %1", entries.constFirst().path)
-                                               : i18ncp("@title:window", "Changes of %1 File", "Changes of %1 Files", int(entries.size())));
-    auto *layout = new QVBoxLayout(dialog);
-    auto *text = new QPlainTextEdit;
-    text->setReadOnly(true);
-    text->setLineWrapMode(QPlainTextEdit::NoWrap);
-    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    new DiffHighlighter(text->document());
-    layout->addWidget(text);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-    layout->addWidget(buttons);
-
-    auto *reader = new QFutureWatcher<QString>(dialog);
-    QObject::connect(reader, &QFutureWatcher<QString>::finished, text, [reader, text]() {
-        text->setPlainText(reader->result());
-    });
-    reader->setFuture(QtConcurrent::run([root, entries]() {
+    const QString title = entries.size() == 1 ? i18nc("@title:window %1 is a file", "Changes of %1", entries.constFirst().path)
+                                              : i18ncp("@title:window", "Changes of %1 File", "Changes of %1 Files", int(entries.size()));
+    showText(title, window, [root, entries]() {
         const GitRepository repository(root);
         QStringList diffs;
         for (const GitStatus::Entry &entry : entries) {
             diffs.append(repository.diff(entry, GitRepository::DiffOf::WorkingTree));
         }
         return diffs.join(QLatin1Char('\n'));
-    }));
-    dialog->resize(900, 650);
-    dialog->show(); // not modal: several can be open next to each other
+    });
 }

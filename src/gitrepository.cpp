@@ -1097,6 +1097,24 @@ QString GitRepository::stashRef(const QString &commit) const
     return QString();
 }
 
+QList<GitStatus::Entry> GitRepository::stashFiles(const QString &commit) const
+{
+    QList<GitStatus::Entry> files = commitDetails(commit).files;
+    GitStatus::Entry untracked;
+    untracked.untracked = true;
+    const QList<GitStatus::Entry> untrackedFiles = commitDetails(stashCommitOf(commit, untracked)).files; // none without this commit
+    for (GitStatus::Entry entry : untrackedFiles) {
+        entry.untracked = true;
+        files.append(entry);
+    }
+    return files;
+}
+
+QString GitRepository::stashCommitOf(const QString &commit, const GitStatus::Entry &entry)
+{
+    return entry.untracked ? commit + QLatin1String("^3") : commit;
+}
+
 QString GitRepository::dropStash(const QString &commit) const
 {
     const QString ref = stashRef(commit);

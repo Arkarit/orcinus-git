@@ -11,7 +11,7 @@
 
 class QWidget;
 
-/// Shows the changes of files since the last commit, outside of the commit dialog.
+/// Shows changes of files in windows of their own, or in the program the user set.
 namespace DiffViewer
 {
 /**
@@ -37,6 +37,13 @@ QString mergeTool(const QString &root);
 
 /// Compares one file in tool(), or shows it as showUnified() if there is none.
 void compareWithBase(const QString &root, const GitStatus::Entry &entry, QWidget *window);
+
+/// Compares one file of @p commit with the version before in tool(), or shows its changes as text.
+/// @param hasParent False for the first commit, which has no version before.
+void compareWithParent(const QString &root, const QString &commit, bool hasParent, const GitStatus::Entry &entry, QWidget *window);
+
+/// Opens a window with all changes of a stash as text. @param name Of the stash, for the title.
+void showStash(const QString &root, const QString &commit, const QString &name, QWidget *window);
 
 /// Opens a window with the changes of the files as text.
 void showUnified(const QString &root, const QList<GitStatus::Entry> &entries, QWidget *window);

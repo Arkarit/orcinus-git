@@ -97,8 +97,12 @@ void GitJob::start()
         title = i18nc("@title job", "Git Stash");
         arguments << QStringLiteral("stash") << QStringLiteral("push");
         break;
+    case Operation::ApplyStash:
+        title = i18nc("@title job", "Git Apply Stash");
+        arguments << QStringLiteral("stash") << QStringLiteral("apply");
+        break;
     case Operation::PopStash:
-        title = i18nc("@title job", "Git Pop Stash");
+        title = i18nc("@title job", "Git Apply Stash");
         arguments << QStringLiteral("stash") << QStringLiteral("pop");
         break;
     case Operation::Merge:
@@ -121,7 +125,7 @@ void GitJob::start()
     default:
         break;
     }
-    if (m_operation == Operation::PopStash) {
+    if (m_operation == Operation::ApplyStash || m_operation == Operation::PopStash) {
         // Git numbers the stashes anew with each one.
         const QString ref = GitRepository(m_root).stashRef(m_extraArguments.value(0));
         if (ref.isEmpty()) {
@@ -271,6 +275,8 @@ QString GitJob::successMessage() const
             return i18nc("@info:status %1 is the folder name of a repository", "%1 has no changes to stash.", name);
         }
         return i18nc("@info:status %1 is the folder name of a repository", "Stashed the changes of %1.", name);
+    case Operation::ApplyStash:
+        return i18nc("@info:status %1 is the folder name of a repository", "The stashed changes are back in %1. The stash is kept.", name);
     case Operation::PopStash:
         return i18nc("@info:status %1 is the folder name of a repository", "The stashed changes are back in %1.", name);
     case Operation::Merge: {

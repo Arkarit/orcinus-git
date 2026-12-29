@@ -31,7 +31,8 @@ public:
         SwitchBranch, ///< also creates one, with --create
         DownloadLfs, ///< the content of files that are only pointers; Git LFS has to be set up
         Stash, ///< "git stash push" of all changes; extraArguments e.g. --include-untracked, --message and the name
-        PopStash, ///< "git stash pop"; extraArguments: the commit of GitRepository::Stash
+        ApplyStash, ///< "git stash apply"; extraArguments: the commit of GitRepository::Stash
+        PopStash, ///< the same, and deletes the stash unless it conflicts
         Merge, ///< extraArguments: options, then the branch as the last one
         RevertCommit, ///< a new commit that undoes one; extraArguments: its hash
     };

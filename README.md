@@ -31,7 +31,7 @@ for every Orcinus version.
   - *Branches*: switch, create (at the current commit, a branch or a tag), delete; *New Tag…*, optionally pushed. Git refuses to switch if local changes would be lost; the error then offers
     *Stash and Switch*.
   - *Stash*: *Stash Changes…* (also in the context menu of files and folders) puts the changes of all or of chosen files
-    aside; pop or delete the stashes.
+    aside; *Pop* brings the newest stash back; *Stash List…* shows what is in each of them, applies and deletes them.
   - *Branches → Merge…*: choose a branch, see how many commits it brings, optionally without fast forward or as one
     squashed change. While a merge with conflicts is in progress, the panel says so and offers *Abort Merge*.
   - *Show Log…*: the commits with branches and tags, the whole message and the changed files; for the repository or one

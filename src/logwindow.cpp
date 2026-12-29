@@ -8,7 +8,6 @@
 
 #include "commitlist.h"
 #include "commitwidgets.h"
-#include "diffhighlighter.h"
 #include "diffviewer.h"
 #include "gitoperations.h"
 #include "refdialogs.h"
@@ -30,7 +29,6 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
-#include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QShortcut>
@@ -559,56 +557,8 @@ void LogWindow::fillFileMenu(QMenu *menu, QTreeWidgetItem *item)
 
 void LogWindow::compareWithPrevious(const QString &hash, const GitStatus::Entry &entry)
 {
-    const QString tool = DiffViewer::tool(m_root);
-    const bool first = commitOf(m_commits->currentItem()) && commitOf(m_commits->currentItem())->parents.isEmpty();
-    if (!tool.isEmpty() && !first) {
-        // Git prepares both versions, starts the program and cleans up afterwards.
-        QStringList arguments{QStringLiteral("difftool"),
-                              QStringLiteral("--no-prompt"),
-                              QStringLiteral("--tool=") + tool,
-                              hash + QStringLiteral("^"),
-                              hash,
-                              QStringLiteral("--"),
-                              GitRepository::literal(entry.path)};
-        if (!entry.originalPath.isEmpty()) {
-            arguments.append(GitRepository::literal(entry.originalPath));
-        }
-        QProcess process;
-        process.setProgram(QStringLiteral("git"));
-        process.setArguments(arguments);
-        process.setWorkingDirectory(m_root);
-        process.setStandardInputFile(QProcess::nullDevice());
-        process.setStandardOutputFile(QProcess::nullDevice());
-        if (process.startDetached()) {
-            return;
-        }
-    }
-    // As text.
-    QProcess show;
-    GitRepository::setUpProcess(&show, m_root);
-    QStringList arguments{QStringLiteral("show"),
-                          QStringLiteral("--format="),
-                          QStringLiteral("-M"),
-                          hash,
-                          QStringLiteral("--"),
-                          GitRepository::literal(entry.path)};
-    if (!entry.originalPath.isEmpty()) {
-        arguments.append(GitRepository::literal(entry.originalPath));
-    }
-    show.start(QStringLiteral("git"), arguments);
-    show.waitForFinished();
-    auto *dialog = new QDialog(this);
-    dialog->setAttribute(Qt::WA_DeleteOnClose);
-    dialog->setWindowTitle(i18nc("@title:window %1 is a file, %2 a commit", "Changes of %1 in %2", entry.path, hash.left(10)));
-    auto *layout = new QVBoxLayout(dialog);
-    auto *text = new QPlainTextEdit(QString::fromUtf8(show.readAllStandardOutput()));
-    text->setReadOnly(true);
-    text->setLineWrapMode(QPlainTextEdit::NoWrap);
-    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    new DiffHighlighter(text->document());
-    layout->addWidget(text);
-    dialog->resize(900, 600);
-    dialog->show();
+    const GitRepository::Commit *commit = commitOf(m_commits->currentItem());
+    DiffViewer::compareWithParent(m_root, hash, !commit || !commit->parents.isEmpty(), entry, this);
 }
 
 void LogWindow::saveAs(const QString &hash, const QString &path)

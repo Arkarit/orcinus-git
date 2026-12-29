@@ -46,8 +46,10 @@ conflict entries of the context menu, *New Branch…* with a start and
   folders (view and panel); then only these are checked. Always whole files. The others stay exactly as they are and are not
   in the stash: `git stash push -- <files>` would also take what is staged in other files, and only half of a renamed
   file, so git gets a temporary index (`GitRepository::stash()`).
-  Below it the stashes, the newest first, with branch and date: a click pops one; if it conflicts, it stays in the list.
-  *Delete Stash ›* removes one after a question.
+  *Pop "name"* below it takes the newest stash, as from a stack. *Stash List…* opens a window with all of them (like the log:
+  the files of the current one, also the untracked ones, and the diff). Its menu: *View* (all changes as text, also a double
+  click), *Apply*, *Apply and Delete*, *Delete…* after a question. Not "pop" there: any entry can be chosen, so it is no
+  stack. If the changes conflict, the stash is always kept.
   If switching the branch fails because of local changes (or untracked files in the way), the error offers *Stash and
   Switch*: it stashes them under the name "Changes on <branch> before switching the branch" and switches. They are not
   popped by themselves, since they may conflict with the other branch.

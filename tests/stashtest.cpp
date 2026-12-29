@@ -11,16 +11,20 @@
 #include "gitrepository.h"
 #include "stashdialog.h"
 #include "stashmenu.h"
+#include "stashwindow.h"
 #include "testrepository.h"
 
 #include <QAbstractButton>
 #include <QApplication>
 #include <QFile>
+#include <QLabel>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
+#include <QTreeWidget>
 
 #include <memory>
 
@@ -40,6 +44,8 @@ private Q_SLOTS:
     void testConflictKeepsIt();
     void testDrop();
     void testMenu();
+    void testListShowsContent();
+    void testListAppliesAndDeletes();
     void testStashAndSwitch();
     void testChosenFiles();
     void testRenamedAndSpecialNames();
@@ -221,33 +227,91 @@ void StashTest::testMenu()
         }
         return texts;
     };
-    QCOMPARE(entries(), QStringList(QStringLiteral("&Stash Changes…")));
+    QCOMPARE(entries(), QStringList({QStringLiteral("&Stash Changes…"), QStringLiteral("Stash &List…")}));
+    QVERIFY(!menu.actions().constLast()->isEnabled());
     m_repo->write(QStringLiteral("a.txt"), "1\n");
     QCOMPARE(stashAll(QString(), false), QString());
     m_repo->write(QStringLiteral("a.txt"), "2\n");
     QCOMPARE(stashAll(QStringLiteral("Tom & Jerry"), false), QString());
-    QCOMPARE(
-        entries(),
-        QStringList({QStringLiteral("&Stash Changes…"), QStringLiteral("Tom && Jerry"), QStringLiteral("Changes on main"), QStringLiteral("&Delete Stash")}));
+    QCOMPARE(entries(), QStringList({QStringLiteral("&Stash Changes…"), QStringLiteral("&Pop “Tom && Jerry”"), QStringLiteral("Stash &List…")}));
 
-    // Pop the older one.
+    // Pop the newest one.
     QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
-    QList<QAction *> pops;
+    menu.actions().at(1)->trigger();
+    QVERIFY(changed.wait());
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("2\n"));
+    QCOMPARE(entries().at(1), QStringLiteral("&Pop “Changes on main”"));
+}
+
+void StashTest::testListShowsContent()
+{
+    m_repo->write(QStringLiteral("a.txt"), "1\n");
+    QCOMPARE(stashAll(QString(), false), QString());
+    m_repo->write(QStringLiteral("a.txt"), "2\n");
+    m_repo->write(QStringLiteral("new.txt"), "new\n");
+    QCOMPARE(stashAll(QStringLiteral("Second"), true), QString());
+
+    StashWindow window(m_repo->root());
+    window.show(); // the diff is only read while it is visible
+    QCOMPARE(window.stashes()->topLevelItemCount(), 2);
+    QCOMPARE(window.stashes()->currentItem()->text(0), QStringLiteral("Second"));
+    QCOMPARE(window.stashes()->currentItem()->text(1), QStringLiteral("main"));
+    QCOMPARE(window.files()->topLevelItemCount(), 2);
+    QTRY_VERIFY(window.diffText().contains(QLatin1String("-a\n+2\n")));
+    // Git shows untracked files only when asked for them.
+    QCOMPARE(window.files()->topLevelItem(1)->text(0), QStringLiteral("new.txt"));
+    QCOMPARE(window.files()->topLevelItem(1)->text(1), QStringLiteral("Untracked"));
+    window.files()->setCurrentItem(window.files()->topLevelItem(1));
+    QTRY_VERIFY(window.diffText().contains(QLatin1String("+new\n")));
+    window.stashes()->setCurrentItem(window.stashes()->topLevelItem(1));
+    QCOMPARE(window.files()->topLevelItemCount(), 1);
+    QTRY_VERIFY(window.diffText().contains(QLatin1String("-a\n+1\n")));
+
+    window.stashes()->setCurrentItem(window.stashes()->topLevelItem(0));
+    window.findChild<QAction *>(QStringLiteral("gitStashView"))->trigger();
+    const auto *view = window.findChild<QDialog *>(QStringLiteral("gitDiffWindow"));
+    QVERIFY(view);
+    const auto *text = view->findChild<QPlainTextEdit *>();
+    QTRY_VERIFY(text->toPlainText().contains(QLatin1String("+2\n")) && text->toPlainText().contains(QLatin1String("+new\n")));
+}
+
+void StashTest::testListAppliesAndDeletes()
+{
+    m_repo->write(QStringLiteral("a.txt"), "1\n");
+    QCOMPARE(stashAll(QStringLiteral("Old"), false), QString());
+    m_repo->write(QStringLiteral("a.txt"), "2\n");
+    QCOMPARE(stashAll(QStringLiteral("New"), false), QString());
+    StashWindow window(m_repo->root());
+    window.show();
+    QMenu menu;
+    window.fillMenu(&menu);
+    QStringList names;
     const QList<QAction *> actions = menu.actions();
-    for (QAction *action : actions) {
-        if (action->objectName() == QLatin1String("gitPopStash")) {
-            pops.append(action);
+    for (const QAction *action : actions) {
+        if (!action->isSeparator()) {
+            names.append(QString(action->text()).remove(QLatin1Char('&')));
         }
     }
-    QCOMPARE(pops.size(), 2);
-    pops.at(1)->trigger();
+    QCOMPARE(names, QStringList({QStringLiteral("View"), QStringLiteral("Apply"), QStringLiteral("Apply and Delete"), QStringLiteral("Delete…")}));
+
+    // Applying the older one keeps it, and it stays the current one.
+    QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
+    window.stashes()->setCurrentItem(window.stashes()->topLevelItem(1));
+    window.findChild<QPushButton *>(QStringLiteral("gitStashApplyButton"))->click();
     QVERIFY(changed.wait());
     QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("1\n"));
+    QCOMPARE(window.stashes()->topLevelItemCount(), 2);
+    QCOMPARE(window.stashes()->currentItem()->text(0), QStringLiteral("Old"));
+    QVERIFY(window.findChild<QLabel *>(QStringLiteral("gitStashListStatus"))->text().endsWith(QLatin1String("The stash is kept.")));
 
-    // Delete the other one, after a question.
-    menu.populate();
-    QMenu *deleteMenu = menu.findChild<QMenu *>();
-    QVERIFY(deleteMenu);
+    m_repo->git("checkout -q a.txt");
+    window.findChild<QPushButton *>(QStringLiteral("gitStashApplyAndDeleteButton"))->click();
+    QVERIFY(changed.wait());
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("1\n"));
+    QCOMPARE(window.stashes()->topLevelItemCount(), 1);
+    QCOMPARE(window.stashes()->currentItem()->text(0), QStringLiteral("New"));
+
+    // Delete asks first.
     QTimer answerer;
     connect(&answerer, &QTimer::timeout, this, []() {
         if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
@@ -260,8 +324,12 @@ void StashTest::testMenu()
         }
     });
     answerer.start(20);
-    deleteMenu->actions().constFirst()->trigger();
+    window.findChild<QPushButton *>(QStringLiteral("gitStashDeleteButton"))->click();
     QVERIFY(repository().stashes().isEmpty());
+    QCOMPARE(window.stashes()->topLevelItemCount(), 0);
+    QCOMPARE(window.files()->topLevelItemCount(), 0);
+    QTRY_COMPARE(window.diffText(), QString());
+    QVERIFY(!window.findChild<QPushButton *>(QStringLiteral("gitStashApplyButton"))->isEnabled());
 }
 
 void StashTest::testStashAndSwitch()

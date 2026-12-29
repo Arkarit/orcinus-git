@@ -13,18 +13,15 @@ SPDX-License-Identifier: GPL-2.0-or-later
 <text x="34" y="190" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Push</text>
 <text x="34" y="216" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Branches          ›</text>
 <text x="34" y="242" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Stash             ›</text>
-<rect x="220.5" y="222.5" width="360" height="150" rx="3" fill="#31363b" stroke="#5a6066"/>
+<rect x="220.5" y="222.5" width="360" height="100" rx="3" fill="#31363b" stroke="#5a6066"/>
 <text x="238" y="246" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Stash Changes…</text>
 <path d="M228 256.5h344" stroke="#5a6066"/>
-<text x="238" y="278" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Try the new jump</text>
-<text x="566" y="278" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">main, 2 hours ago</text>
-<text x="238" y="304" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">New menu layout</text>
-<text x="566" y="304" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="end" xml:space="preserve">feature/menu, yesterday</text>
-<path d="M228 316.5h344" stroke="#5a6066"/>
-<text x="238" y="340" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Delete Stash                              ›</text>
-<text x="600" y="270" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">A click pops the stash: its changes</text>
-<text x="600" y="288" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">are back, and it leaves the list.</text>
-<text x="600" y="306" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">If it conflicts, it stays here.</text>
+<text x="238" y="278" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Pop “Try the new jump”</text>
+<text x="238" y="304" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Stash List…</text>
+<text x="600" y="252" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Pop: the newest one, as from a stack.</text>
+<text x="600" y="270" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Stash List: files and diff of each stash;</text>
+<text x="600" y="288" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">View, Apply, Apply and Delete, Delete….</text>
+<text x="600" y="306" fill="#a1a9b1" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">If it conflicts, a stash is kept.</text>
 <text x="16" y="410" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Stash Changes… (with the diff on the right, as in Revert…)</text>
 <rect x="16.5" y="422.5" width="470" height="126" rx="6" fill="#2a2e32" stroke="#5a6066"/>
 <text x="30" y="446" fill="#fcfcfc" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Name:</text>
