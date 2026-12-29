@@ -43,6 +43,6 @@ SPDX-License-Identifier: GPL-2.0-or-later
 <text x="440" y="356" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Edit Conflicts opens the merge program set in git (merge.tool), otherwise KDiff3 or Meld.</text>
 <text x="440" y="380" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">"Use the Version of …" names the branches: "mine" and "theirs" are easily mixed up.</text>
 <text x="440" y="404" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Mark as Resolved refuses while the file still has conflict markers.</text>
-<text x="440" y="428" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">After a conflicting Bring Back: "the current version" and "the version put aside".</text>
+<text x="440" y="428" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">After a stash that conflicts: "the Current Version" and "the Incoming Version".</text>
 <text x="440" y="452" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Checking the file in the commit window resolves it as well (as before).</text>
 </svg>

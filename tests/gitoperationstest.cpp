@@ -288,8 +288,8 @@ void GitOperationsTest::testErrorExplanations()
         QVERIFY2(explanation.text.contains(expected), qPrintable(explanation.text));
     }
     QCOMPARE(explanation.offerPull, pull);
-    // Only a switch can put the changes aside and try again.
-    QCOMPARE(explanation.offerPutAside,
+    // Only a switch can stash the changes and try again.
+    QCOMPARE(explanation.offerStash,
              operation == int(GitJob::Operation::SwitchBranch)
                  && (output.contains(QLatin1String("would be overwritten")) || output.contains(QLatin1String("untracked working tree files"))));
 }

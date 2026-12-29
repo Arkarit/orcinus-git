@@ -65,8 +65,8 @@ GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation,
         const QString files = filesAfter(output, overwritten).join(QLatin1String(", "));
         if (switching) {
             return {i18nc("@info %1 is a list of files",
-                          "Your changes to these files are not committed yet and would be overwritten: %1. Commit them first, or put them "
-                          "aside and switch.",
+                          "Your changes to these files are not committed yet and would be overwritten: %1. Commit them first, or stash "
+                          "them and switch.",
                           files),
                     false,
                     true};
@@ -79,22 +79,21 @@ GitErrorDialog::Explanation GitErrorDialog::explain(GitJob::Operation operation,
     if (output.contains(untracked)) {
         const QString files = filesAfter(output, untracked).join(QLatin1String(", "));
         if (switching) {
-            return {i18nc("@info %1 is a list of files",
-                          "These untracked files are in the way: %1. Move, rename or delete them, or put them aside and switch.",
-                          files),
-                    false,
-                    true,
-                    true};
+            return {
+                i18nc("@info %1 is a list of files", "These untracked files are in the way: %1. Move, rename or delete them, or stash them and switch.", files),
+                false,
+                true,
+                true};
         }
         return {i18nc("@info %1 is a list of files", "These untracked files are in the way: %1. Move, rename or delete them, then try again.", files)};
     }
-    if (operation == GitJob::Operation::BringBack && output.contains(QLatin1String("CONFLICT ("))) {
+    if (operation == GitJob::Operation::PopStash && output.contains(QLatin1String("CONFLICT ("))) {
         return {i18nc("@info",
                       "The changes conflict with the files as they are now. The files with conflicts are marked: resolve them in an editor. "
-                      "The changes stay in the menu Put Aside; delete them there once you are done.")};
+                      "The stash stays in the menu Stash; delete it there once you are done.")};
     }
-    if (operation == GitJob::Operation::BringBack && output.contains(QLatin1String("already exists, no checkout"))) {
-        return {i18nc("@info", "Files of these changes exist already. Move, rename or delete them, then try again.")};
+    if (operation == GitJob::Operation::PopStash && output.contains(QLatin1String("already exists, no checkout"))) {
+        return {i18nc("@info", "Files of this stash exist already. Move, rename or delete them, then try again.")};
     }
     if (operation == GitJob::Operation::RevertCommit && containsAny(output, {"CONFLICT (", "could not revert"})) {
         return {i18nc("@info",
@@ -194,21 +193,20 @@ GitErrorDialog::GitErrorDialog(GitJob::Operation operation, const QString &root,
             accept();
         });
     }
-    if (explanation.offerPutAside) {
-        auto *putAside = buttons->addButton(i18nc("@action:button git stash, then switch the branch", "Put Aside and Switch"), QDialogButtonBox::ActionRole);
-        putAside->setObjectName(QStringLiteral("gitErrorPutAside"));
-        putAside->setIcon(QIcon::fromTheme(QStringLiteral("vcs-stash")));
-        connect(putAside, &QPushButton::clicked, this, [this, parentWindow, untracked = explanation.untrackedInTheWay]() {
+    if (explanation.offerStash) {
+        auto *stash = buttons->addButton(i18nc("@action:button git stash, then switch the branch", "Stash and Switch"), QDialogButtonBox::ActionRole);
+        stash->setObjectName(QStringLiteral("gitErrorStash"));
+        stash->setIcon(QIcon::fromTheme(QStringLiteral("vcs-stash")));
+        connect(stash, &QPushButton::clicked, this, [this, parentWindow, untracked = explanation.untrackedInTheWay]() {
             const QString branch = GitRepository(m_root).currentBranch();
             QStringList arguments;
             if (untracked) {
                 arguments.append(QStringLiteral("--include-untracked"));
             }
             if (!branch.isEmpty()) {
-                arguments += {QStringLiteral("--message"),
-                              i18nc("@item name of changes put aside, %1 is a branch", "Changes on %1 before switching the branch", branch)};
+                arguments += {QStringLiteral("--message"), i18nc("@item name of a stash, %1 is a branch", "Changes on %1 before switching the branch", branch)};
             }
-            GitJob *job = GitOperations::instance()->start(GitJob::Operation::PutAside, m_root, arguments, parentWindow);
+            GitJob *job = GitOperations::instance()->start(GitJob::Operation::Stash, m_root, arguments, parentWindow);
             if (job) {
                 connect(job, &KJob::result, GitOperations::instance(), [root = m_root, switchArguments = m_arguments, parentWindow](KJob *job) {
                     if (!job->error()) {
@@ -270,10 +268,10 @@ QString GitErrorDialog::headline() const
         return i18nc("@info %1 is the folder name of a repository", "Switching the branch of %1 failed.", name);
     case GitJob::Operation::DownloadLfs:
         return i18nc("@info %1 is the folder name of a repository", "Downloading the Git LFS files of %1 failed.", name);
-    case GitJob::Operation::PutAside:
-        return i18nc("@info %1 is the folder name of a repository", "Putting the changes of %1 aside failed.", name);
-    case GitJob::Operation::BringBack:
-        return i18nc("@info %1 is the folder name of a repository", "Bringing the changes back into %1 failed.", name);
+    case GitJob::Operation::Stash:
+        return i18nc("@info %1 is the folder name of a repository", "Stashing the changes of %1 failed.", name);
+    case GitJob::Operation::PopStash:
+        return i18nc("@info %1 is the folder name of a repository", "Popping the stash into %1 failed.", name);
     case GitJob::Operation::Merge:
         return i18nc("@info %1 is the folder name of a repository", "Merging in %1 did not finish.", name);
     case GitJob::Operation::RevertCommit:

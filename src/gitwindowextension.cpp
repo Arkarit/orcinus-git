@@ -86,7 +86,7 @@ GitWindowExtension::GitWindowExtension(Orcinus::WindowContext *context)
     m_branchAction->setObjectName(QStringLiteral("branches"));
     m_stashMenu = std::make_unique<StashMenu>(context->window());
     m_stashAction = m_stashMenu->menuAction();
-    m_stashAction->setObjectName(QStringLiteral("putAside"));
+    m_stashAction->setObjectName(QStringLiteral("stash"));
     connect(context, &Orcinus::WindowContext::urlChanged, this, &GitWindowExtension::updateRepository);
     connect(GitOperations::instance(), &GitOperations::runningChanged, this, &GitWindowExtension::updateActions);
     updateRepository();

@@ -93,12 +93,12 @@ void GitJob::start()
         title = i18nc("@title job", "Git LFS Download");
         arguments << QStringLiteral("lfs") << QStringLiteral("pull");
         break;
-    case Operation::PutAside:
-        title = i18nc("@title job", "Git Put Changes Aside");
+    case Operation::Stash:
+        title = i18nc("@title job", "Git Stash");
         arguments << QStringLiteral("stash") << QStringLiteral("push");
         break;
-    case Operation::BringBack:
-        title = i18nc("@title job", "Git Bring Changes Back");
+    case Operation::PopStash:
+        title = i18nc("@title job", "Git Pop Stash");
         arguments << QStringLiteral("stash") << QStringLiteral("pop");
         break;
     case Operation::Merge:
@@ -121,13 +121,13 @@ void GitJob::start()
     default:
         break;
     }
-    if (m_operation == Operation::BringBack) {
-        // Git numbers them anew with each one put aside.
+    if (m_operation == Operation::PopStash) {
+        // Git numbers the stashes anew with each one.
         const QString ref = GitRepository(m_root).stashRef(m_extraArguments.value(0));
         if (ref.isEmpty()) {
             QTimer::singleShot(0, this, [this]() {
                 setError(UserDefinedError);
-                setErrorText(i18nc("@info", "These changes are no longer put aside."));
+                setErrorText(i18nc("@info", "This stash does not exist any more."));
                 emitResult();
             });
             return;
@@ -266,13 +266,13 @@ QString GitJob::successMessage() const
                      GitRepository(m_root).currentBranch());
     case Operation::DownloadLfs:
         return i18nc("@info:status %1 is the folder name of a repository", "Downloaded the Git LFS files of %1.", name);
-    case Operation::PutAside:
+    case Operation::Stash:
         if (m_output.contains("No local changes to save")) {
-            return i18nc("@info:status %1 is the folder name of a repository", "%1 has no changes to put aside.", name);
+            return i18nc("@info:status %1 is the folder name of a repository", "%1 has no changes to stash.", name);
         }
-        return i18nc("@info:status %1 is the folder name of a repository", "Put the changes of %1 aside.", name);
-    case Operation::BringBack:
-        return i18nc("@info:status %1 is the folder name of a repository", "Brought the changes back into %1.", name);
+        return i18nc("@info:status %1 is the folder name of a repository", "Stashed the changes of %1.", name);
+    case Operation::PopStash:
+        return i18nc("@info:status %1 is the folder name of a repository", "The stashed changes are back in %1.", name);
     case Operation::Merge: {
         const QString branch = m_extraArguments.value(m_extraArguments.size() - 1);
         if (m_output.contains("Already up to date.")) {

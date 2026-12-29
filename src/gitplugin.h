@@ -19,6 +19,7 @@
 #include <QPointer>
 
 class ChangeActions;
+class StashMenu;
 class LfsActions;
 class NewFileActions;
 class QAction;
@@ -69,6 +70,7 @@ private:
     NewFileActions *m_newFileActions = nullptr;
     LfsActions *m_lfsActions = nullptr;
     ChangeActions *m_changeActions = nullptr;
+    std::unique_ptr<StashMenu> m_stashMenu; ///< only for the root
     std::unique_ptr<QMenu> m_gitMenu; ///< everything but "Git Commit…"
     std::atomic<bool> m_untrackedMarksFolders = false; ///< the setting, read in the GUI thread
 };

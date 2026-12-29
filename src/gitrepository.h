@@ -247,7 +247,7 @@ public:
     static bool hasConflictMarkers(const QString &file);
     enum class Side {
         Mine, ///< the version of the current branch ("ours")
-        Theirs, ///< the version that was merged in, or the changes put aside ("theirs")
+        Theirs, ///< the version that was merged in, or the stash ("theirs")
     };
     /// Resolves conflicts by taking one version of the whole files. @return As add().
     QString resolveWith(const QStringList &paths, Side side) const;
@@ -284,18 +284,25 @@ public:
     /// @return As add().
     QString revert(const RevertPlan &plan) const;
 
-    /// Changes put aside ("git stash"), the newest first. GitJob puts them aside and brings them back.
+    /// The stashes, the newest first. GitJob pops them.
     struct Stash {
         QString commit; ///< identifies it, also when newer ones are added
-        QString branch; ///< where it was put aside; empty when detached
+        QString branch; ///< where it was made; empty when detached
         QString message; ///< the name the user gave; empty if git chose it
         QDateTime date;
     };
     QList<Stash> stashes() const;
-    /// @return The name git knows changes put aside by, e.g. "stash@{1}"; empty if they are gone.
+    /// @return The name git knows a stash by, e.g. "stash@{1}"; empty if it is gone.
     QString stashRef(const QString &commit) const;
-    /// Removes changes put aside for good. @return As add().
+    /// Deletes a stash with its changes. @return As add().
     QString dropStash(const QString &commit) const;
+    /**
+     * Moves the changes of whole files to a new stash; all others stay as they are, also in the index.
+     * @param entries Changed and untracked files from changes(), no conflicts.
+     * @param name May be empty.
+     * @return As add().
+     */
+    QString stash(const QList<GitStatus::Entry> &entries, const QString &name) const;
 
     struct CommitRequest {
         QString message;
@@ -373,6 +380,7 @@ private:
     Result run(const QStringList &arguments, const QByteArray &input = QByteArray(), int timeout = 60 * 1000, Questions questions = Questions::Allowed) const;
 
     QString m_root;
+    QString m_indexFile; ///< used instead of the one of the repository, if not empty
 };
 
 #endif

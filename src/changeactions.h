@@ -18,7 +18,7 @@ class QAction;
 
 /**
  * The actions for files that git knows, for the context menus of the view and of the panel:
- * revert their changes, take an add back, or stop versioning them (docs/design/05-file-actions.md);
+ * revert or stash their changes, take an add back, or stop versioning them (docs/design/05-file-actions.md);
  * resolve conflicts (docs/design/07-branches.md).
  */
 class ChangeActions : public QObject
@@ -51,6 +51,7 @@ private:
     QString m_root;
     QStringList m_paths;
     QAction *m_revert = nullptr;
+    QAction *m_stash = nullptr;
     QAction *m_undoAdd = nullptr;
     QAction *m_stopVersioning = nullptr;
     QAction *m_editConflicts = nullptr;

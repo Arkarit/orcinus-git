@@ -20,6 +20,7 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 
 #include <algorithm>
 #include <memory>
@@ -159,6 +160,11 @@ GitRepository::Result GitRepository::run(const QStringList &arguments, const QBy
         QProcess::UnixProcessParameters parameters;
         parameters.flags = QProcess::UnixProcessFlag::CreateNewSession; // no terminal either
         process->setUnixProcessParameters(parameters);
+    }
+    if (!m_indexFile.isEmpty()) {
+        QProcessEnvironment environment = process->processEnvironment();
+        environment.insert(QStringLiteral("GIT_INDEX_FILE"), m_indexFile);
+        process->setProcessEnvironment(environment);
     }
     process->setArguments(arguments);
     process->start();
@@ -1100,6 +1106,85 @@ QString GitRepository::dropStash(const QString &commit) const
     }
     const Result result = run({QStringLiteral("stash"), QStringLiteral("drop"), QStringLiteral("--quiet"), ref});
     return result.ok ? QString() : result.error;
+}
+
+QString GitRepository::stash(const QList<GitStatus::Entry> &entries, const QString &name) const
+{
+    QStringList added; // not in the last commit
+    QStringList committed; // changed or deleted, also the old names of renamed files
+    QStringList untracked;
+    for (const GitStatus::Entry &entry : entries) {
+        const QFileInfo info(m_root + QLatin1Char('/') + entry.path);
+        const bool onDisk = info.exists() || info.isSymLink();
+        if (entry.untracked) {
+            if (onDisk) {
+                untracked.append(entry.path);
+            }
+        } else if (entry.version == KVersionControlPlugin::AddedVersion || !entry.originalPath.isEmpty()) {
+            if (onDisk) {
+                added.append(entry.path);
+            }
+            if (!entry.originalPath.isEmpty()) {
+                committed.append(entry.originalPath);
+            }
+        } else if (entry.version != KVersionControlPlugin::ConflictingVersion) {
+            committed.append(entry.path);
+        }
+    }
+    const QStringList paths = committed + added + untracked;
+    if (paths.isEmpty()) {
+        return i18nc("@info", "These files have no changes to stash.");
+    }
+
+    // With paths, "git stash push" also stashes everything that is staged in other files. So it gets an index
+    // of its own, as of the last commit, with only the chosen added files. A copy, because it knows which files
+    // are unchanged: otherwise git would read all of them.
+    const QTemporaryDir folder;
+    if (!folder.isValid()) {
+        return folder.errorString();
+    }
+    GitRepository other(m_root);
+    other.m_indexFile = folder.filePath(QStringLiteral("index"));
+    QFile::copy(gitDirectory() + QLatin1String("/index"), other.m_indexFile);
+    const QStringList fromInput{QStringLiteral("--pathspec-from-file=-"), QStringLiteral("--pathspec-file-nul")};
+    // Large files take their time: no time limit.
+    Result result = other.run({QStringLiteral("read-tree"), QStringLiteral("--reset"), QStringLiteral("HEAD")}, QByteArray(), -1);
+    if (result.ok && !added.isEmpty()) {
+        // "-f": a file can be added although it is ignored.
+        result = other.run(QStringList{QStringLiteral("add"), QStringLiteral("-f")} + fromInput, pathList(added), -1);
+    }
+    if (!result.ok) {
+        return result.error;
+    }
+    QStringList arguments{QStringLiteral("stash"), QStringLiteral("push")};
+    if (!untracked.isEmpty()) {
+        arguments.append(QStringLiteral("--include-untracked"));
+    }
+    if (!name.isEmpty()) {
+        arguments += {QStringLiteral("--message"), name};
+    }
+    result = other.run(arguments + fromInput, pathList(paths), -1);
+    if (!result.ok) {
+        return result.error;
+    }
+    // Git's messages are not translated (LC_ALL=C.UTF-8).
+    if (result.output.contains("No local changes to save")) {
+        return i18nc("@info", "These files have no changes to stash.");
+    }
+
+    // The files are as in the last commit now; the real index follows. This never touches the disk.
+    if (!committed.isEmpty()) {
+        result = run(QStringList{QStringLiteral("restore"), QStringLiteral("--source=HEAD"), QStringLiteral("--staged")} + fromInput, pathList(committed));
+    }
+    if (result.ok && !added.isEmpty()) {
+        result =
+            run(QStringList{QStringLiteral("rm"), QStringLiteral("--cached"), QStringLiteral("-f"), QStringLiteral("-q"), QStringLiteral("--ignore-unmatch")}
+                    + fromInput,
+                pathList(added));
+    }
+    return result.ok
+        ? QString()
+        : i18nc("@info %1 is an error message", "The changes are in the stash, but some files are still staged for the next commit.\n\n%1", result.error);
 }
 
 bool GitRepository::hasConflictMarkers(const QString &file)

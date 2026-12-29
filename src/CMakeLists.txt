@@ -35,6 +35,7 @@ add_library(orcinusgitcore STATIC
     workingtreewindow.cpp
     revertdialog.cpp
     changeactions.cpp
+    stashdialog.cpp
     stashmenu.cpp
     mergedialog.cpp
     refdialogs.cpp

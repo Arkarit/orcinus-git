@@ -223,7 +223,7 @@ void MergeTest::testConflictActionNames()
                           QStringLiteral("Use the Version of main"),
                           QStringLiteral("Use the Version of topic"),
                           QStringLiteral("Mark as Resolved")}));
-    // Changes put aside that conflict: no merge in progress.
+    // A stash that conflicts: no merge in progress.
     QCOMPARE(GitRepository(m_repo->root()).abortPending(), QString());
     m_repo->write(QStringLiteral("a.txt"), "mine\n");
     m_repo->git("stash -q");

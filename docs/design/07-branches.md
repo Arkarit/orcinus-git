@@ -20,7 +20,7 @@ SPDX-License-Identifier: CC0-1.0
 
 ## Orcinus
 
-Done: the *Branches* menu to switch, create and delete; the menu *Put Aside*, *Merge…*, *Abort Merge* and the
+Done: the *Branches* menu to switch, create and delete; the menu *Stash*, *Merge…*, *Abort Merge* and the
 conflict entries of the context menu, *New Branch…* with a start and
 *New Tag…* (2026-12-27).
 
@@ -30,7 +30,7 @@ conflict entries of the context menu, *New Branch…* with a start and
 - **Conflicts** are the first group in the file list. *Edit Conflicts…* starts the merge tool of git (`merge.tool`),
   otherwise KDiff3 or Meld, through `git mergetool` (no backup files); git marks the file as resolved when the program
   saved it. *Use the Version of …* (both sides) is there for binary files above all; the menu names the branches, since
-  "mine" and "theirs" are easily mixed up. Without a merge in progress (changes brought back, a squash) they are
+  "mine" and "theirs" are easily mixed up. Without a merge in progress (a popped stash, a squash) they are
   *Use the Current Version* and *Use the Incoming Version*. *Mark as Resolved* refuses files with conflict markers.
   Not offered during a rebase, where git swaps "ours" and "theirs".
 - **Abort Merge** in the panel while a merge is in progress (and in the menu *Branches* instead of *Merge…*); asks first.
@@ -40,16 +40,22 @@ conflict entries of the context menu, *New Branch…* with a start and
   <source media="(prefers-color-scheme: dark)" srcset="mockups/merge-dark.svg">
   <img alt="Mockup of the Merge dialog, Abort Merge in the panel, and the menu of a file with conflicts" src="mockups/merge-light.svg">
 </picture>
-- **Stash**: the menu *Put Aside* in the menu *Git*, next to *Branches*. *Put Changes Aside…* asks for a name (optional) and
-  whether untracked files go along (remembered, off at first). Below it the changes put aside, the newest first, with branch
-  and date: a click brings them back; if they conflict, they stay in the list. *Delete ›* removes them after a question.
-  If switching the branch fails because of local changes (or untracked files in the way), the error offers *Put Aside and
-  Switch*: it puts them aside under the name "Changes on <branch> before switching the branch" and switches. They are not
-  brought back by themselves, since they may conflict with the other branch.
+- **Stash**: the menu *Stash* in the menu *Git*, next to *Branches*, and in the context menu of the root. *Stash Changes…*
+  opens a window like the one of *Revert…*: all changes with check boxes, the diff of the current one, and a name
+  (optional). All versioned files are checked, untracked ones are not. It is also in the context menu of changed files and
+  folders (view and panel); then only these are checked. Always whole files. The others stay exactly as they are and are not
+  in the stash: `git stash push -- <files>` would also take what is staged in other files, and only half of a renamed
+  file, so git gets a temporary index (`GitRepository::stash()`).
+  Below it the stashes, the newest first, with branch and date: a click pops one; if it conflicts, it stays in the list.
+  *Delete Stash ›* removes one after a question.
+  If switching the branch fails because of local changes (or untracked files in the way), the error offers *Stash and
+  Switch*: it stashes them under the name "Changes on <branch> before switching the branch" and switches. They are not
+  popped by themselves, since they may conflict with the other branch.
+  Until 2026-12-29 all this was called *Put Aside*; "stash" is the word of git and of the other programs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="mockups/stash-dark.svg">
-  <img alt="Mockup of the menu Put Aside, its dialog, and Put Aside and Switch" src="mockups/stash-light.svg">
+  <img alt="Mockup of the menu Stash, its window, and Stash and Switch" src="mockups/stash-light.svg">
 </picture>
 
 Decided (2026-12-27): tags can be created at any time: *Branches → New Tag…* (name, optional message for an annotated

@@ -29,8 +29,9 @@ for every Orcinus version.
     the remote repository yet and never forces. *Pull* merges or rebases as set in git
     (`pull.rebase`, `pull.ff`).
   - *Branches*: switch, create (at the current commit, a branch or a tag), delete; *New Tag…*, optionally pushed. Git refuses to switch if local changes would be lost; the error then offers
-    *Put Aside and Switch*.
-  - *Put Aside* ("git stash"): put the changes aside, bring them back, delete them.
+    *Stash and Switch*.
+  - *Stash*: *Stash Changes…* (also in the context menu of files and folders) puts the changes of all or of chosen files
+    aside; pop or delete the stashes.
   - *Branches → Merge…*: choose a branch, see how many commits it brings, optionally without fast forward or as one
     squashed change. While a merge with conflicts is in progress, the panel says so and offers *Abort Merge*.
   - *Show Log…*: the commits with branches and tags, the whole message and the changed files; for the repository or one
@@ -67,7 +68,7 @@ for every Orcinus version.
   The job list shows the progress of uploads and downloads, and the panel offers to download files that are only pointers.
   The context menu stores all files of a type in Git LFS, and locks and unlocks files; *Show Locks…* lists the locks of everybody.
 
-Not included yet: resolving conflicts, continuing a rebase, stashes, tags.
+Not included yet: continuing a rebase.
 
 It is one plugin module in the namespace `orcinus/plugins`, with a version control plugin (states,
 context menu) and a window plugin (menu and panel). Orcinus uses it before Dolphin's

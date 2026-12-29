@@ -27,9 +27,9 @@ public:
     struct Explanation {
         QString text; ///< empty for an unknown case
         bool offerPull = false;
-        /// Local changes are in the way of switching the branch: put them aside, then switch.
-        bool offerPutAside = false;
-        bool untrackedInTheWay = false; ///< then the untracked files are put aside as well
+        /// Local changes are in the way of switching the branch: stash them, then switch.
+        bool offerStash = false;
+        bool untrackedInTheWay = false; ///< then the untracked files are stashed as well
     };
     /// @param output git's output (LC_ALL=C.UTF-8).
     static Explanation explain(GitJob::Operation operation, const QString &output);

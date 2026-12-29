@@ -10,6 +10,7 @@
 #include "gitoperations.h"
 #include "gitrepository.h"
 #include "revertdialog.h"
+#include "stashdialog.h"
 
 #include <KLocalizedString>
 
@@ -47,6 +48,11 @@ ChangeActions::ChangeActions(QObject *parent)
     m_revert->setObjectName(QStringLiteral("gitRevert"));
     connect(m_revert, &QAction::triggered, this, [this]() {
         RevertDialog::open(m_root, QApplication::activeWindow(), m_paths);
+    });
+    m_stash = new QAction(QIcon::fromTheme(QStringLiteral("vcs-stash")), i18nc("@action:inmenu Git", "Stash Changes…"), this);
+    m_stash->setObjectName(QStringLiteral("gitStashChanges"));
+    connect(m_stash, &QAction::triggered, this, [this]() {
+        StashDialog::open(m_root, QApplication::activeWindow(), m_paths);
     });
     m_undoAdd = new QAction(QIcon::fromTheme(QStringLiteral("list-remove")), i18nc("@action:inmenu Git: the file is no longer added", "Undo Add"), this);
     m_undoAdd->setObjectName(QStringLiteral("gitUndoAdd"));
@@ -99,7 +105,7 @@ QList<QAction *> ChangeActions::actionsFor(const QString &root, const QList<Item
         m_paths.clear(); // RevertDialog lists all changes then
     }
     const bool enabled = !GitOperations::instance()->isRunning(root);
-    for (QAction *action : {m_revert, m_undoAdd, m_stopVersioning, m_editConflicts, m_useMine, m_useTheirs, m_markResolved}) {
+    for (QAction *action : {m_revert, m_stash, m_undoAdd, m_stopVersioning, m_editConflicts, m_useMine, m_useTheirs, m_markResolved}) {
         action->setEnabled(enabled);
     }
 
@@ -128,6 +134,9 @@ QList<QAction *> ChangeActions::actionsFor(const QString &root, const QList<Item
             return isChange(item.version);
         })) {
         actions.append(m_revert);
+        if (!wholeTree) { // there the menu Stash has it
+            actions.append(m_stash);
+        }
     }
     if (std::all_of(items.cbegin(), items.cend(), [](const Item &item) {
             return item.version == KVersionControlPlugin::AddedVersion && !item.path.endsWith(QLatin1Char('/'));

@@ -378,17 +378,18 @@ void RevertTest::testActionsOffered()
     };
     const auto modified = KVersionControlPlugin::LocallyModifiedUnstagedVersion;
     QCOMPARE(names({}), QString());
-    QCOMPARE(names({{QStringLiteral("a.txt"), modified}}), QStringLiteral("gitRevert gitStopVersioning"));
+    QCOMPARE(names({{QStringLiteral("a.txt"), modified}}), QStringLiteral("gitRevert gitStashChanges gitStopVersioning"));
     QCOMPARE(names({{QStringLiteral("a.txt"), KVersionControlPlugin::NormalVersion}}), QStringLiteral("gitStopVersioning"));
-    QCOMPARE(names({{QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}}), QStringLiteral("gitRevert gitUndoAdd"));
-    QCOMPARE(names({{QStringLiteral("b.txt"), KVersionControlPlugin::RemovedVersion}}), QStringLiteral("gitRevert"));
+    QCOMPARE(names({{QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}}), QStringLiteral("gitRevert gitStashChanges gitUndoAdd"));
+    QCOMPARE(names({{QStringLiteral("b.txt"), KVersionControlPlugin::RemovedVersion}}), QStringLiteral("gitRevert gitStashChanges"));
     QCOMPARE(names({{QStringLiteral("a.txt"), KVersionControlPlugin::NormalVersion}, {QStringLiteral("n.txt"), KVersionControlPlugin::AddedVersion}}),
-             QStringLiteral("gitRevert"));
+             QStringLiteral("gitRevert gitStashChanges"));
     QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}}),
              QStringLiteral("gitEditConflicts gitUseMine gitUseTheirs gitMarkResolved"));
-    QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}, {QStringLiteral("a.txt"), modified}}), QStringLiteral("gitRevert"));
+    QCOMPARE(names({{QStringLiteral("x.txt"), KVersionControlPlugin::ConflictingVersion}, {QStringLiteral("a.txt"), modified}}),
+             QStringLiteral("gitRevert gitStashChanges"));
     // A folder shows the most important change below it.
-    QCOMPARE(names({{QStringLiteral("dir/"), modified}}), QStringLiteral("gitRevert gitStopVersioning"));
+    QCOMPARE(names({{QStringLiteral("dir/"), modified}}), QStringLiteral("gitRevert gitStashChanges gitStopVersioning"));
     QCOMPARE(changeActions.actionsFor(m_repo->root(), {{QStringLiteral("dir/"), modified}}).constLast()->text(),
              QStringLiteral("Stop Versioning (Keep Files)"));
     QCOMPARE(changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), modified}}).constLast()->text(),

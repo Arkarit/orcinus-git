@@ -9,11 +9,9 @@
 
 #include <QMenu>
 
-class GitJob;
-
 /**
- * The menu "Put Aside" ("git stash"): puts the changes of a working tree aside, brings changes put
- * aside back, deletes them. Reads them each time it is opened. See docs/design/07-branches.md.
+ * The menu "Stash": stashes changes of a working tree (StashDialog), pops and deletes stashes. Reads
+ * them each time it is opened. See docs/design/07-branches.md.
  */
 class StashMenu : public QMenu
 {
@@ -28,13 +26,8 @@ public:
     /// Fills the menu; happens by itself when it opens.
     void populate();
 
-    /**
-     * Asks for a name, then puts the changes aside.
-     * @return The job, or nullptr if the user canceled or a job is running.
-     */
-    static GitJob *putAside(const QString &root, QWidget *window);
-
 private:
+    QWidget *dialogParent() const;
     void deleteStash(const QString &commit, const QString &name);
 
     QString m_root;

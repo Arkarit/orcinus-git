@@ -242,12 +242,12 @@ void GitPluginTest::testRevertForTheRoot()
     QVERIFY(plugin.beginRetrieval(m_dir->path()));
     // Also when an expanded folder without changes was read last. Never "Stop Versioning".
     QVERIFY(plugin.beginRetrieval(m_dir->filePath(QStringLiteral("build"))));
-    QCOMPARE(names(), QStringList{QStringLiteral("gitRevert")});
+    QCOMPARE(names(), QStringList({QStringLiteral("gitRevert"), QStringLiteral("gitStash")}));
 
     // Files that git does not know cannot be reverted.
     git({QStringLiteral("reset"), QStringLiteral("-q"), QStringLiteral("--hard")});
     QVERIFY(plugin.beginRetrieval(m_dir->path()));
-    QCOMPARE(names(), QStringList());
+    QCOMPARE(names(), QStringList{QStringLiteral("gitStash")});
 }
 
 QTEST_MAIN(GitPluginTest)

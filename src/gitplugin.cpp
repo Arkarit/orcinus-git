@@ -14,6 +14,7 @@
 #include "lfsactions.h"
 #include "logwindow.h"
 #include "newfileactions.h"
+#include "stashmenu.h"
 #include "workingtreewindow.h"
 
 #include <KFileItem>
@@ -48,6 +49,8 @@ GitPlugin::GitPlugin(QObject *parent)
     m_newFileActions = new NewFileActions(this);
     m_lfsActions = new LfsActions(this);
     m_changeActions = new ChangeActions(this);
+    m_stashMenu = std::make_unique<StashMenu>();
+    m_stashMenu->menuAction()->setObjectName(QStringLiteral("gitStash"));
     m_gitMenu = std::make_unique<QMenu>(i18nc("@title:menu", "Git"));
     m_gitMenu->setIcon(QIcon::fromTheme(QStringLiteral("vcs-branch")));
     m_gitMenu->menuAction()->setObjectName(QStringLiteral("gitMenu"));
@@ -179,6 +182,11 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
             m_gitMenu->addSeparator();
             m_gitMenu->addActions(group);
         }
+    }
+    if (rootChosen) {
+        m_stashMenu->setRoot(m_root);
+        m_stashMenu->menuAction()->setEnabled(!GitOperations::instance()->isRunning(m_root));
+        m_gitMenu->addMenu(m_stashMenu.get());
     }
     return QList<QAction *>{m_commitAction, m_gitMenu->menuAction()};
 }
