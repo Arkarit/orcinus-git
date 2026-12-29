@@ -22,6 +22,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <memory>
@@ -45,6 +46,7 @@ private Q_SLOTS:
     void testConflictActionNames();
     void testNamesAfterPull();
     void testEditConflicts();
+    void testKDiff3LeavesNoBackup();
 
 private:
     QString merge(const QStringList &arguments, QString *message = nullptr) const
@@ -273,6 +275,40 @@ void MergeTest::testEditConflicts()
     QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("topic\n"));
     QVERIFY(!m_repo->status().contains(QLatin1String("UU")));
     QVERIFY(!QFile::exists(m_repo->path(QStringLiteral("a.txt.orig"))));
+}
+
+void MergeTest::testKDiff3LeavesNoBackup()
+{
+    // Like KDiff3: writes a backup file unless told otherwise. The last argument is their version.
+    conflict();
+    const QTemporaryDir programs;
+    const QString program = programs.filePath(QStringLiteral("it's kdiff3"));
+    QFile script(program);
+    QVERIFY(script.open(QIODevice::WriteOnly));
+    script.write(R"(#!/bin/sh
+case "$*" in *"--cs CreateBakFiles=0"*) ;; *) cp a.txt a.txt.orig ;; esac
+echo $# > "$0.count"
+for last; do :; done
+cp "$last" a.txt
+)");
+    script.close();
+    QVERIFY(script.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    m_repo->git("config merge.tool kdiff3");
+    QProcess config;
+    config.setWorkingDirectory(m_repo->root());
+    config.start(QStringLiteral("git"), {QStringLiteral("config"), QStringLiteral("mergetool.kdiff3.path"), program});
+    QVERIFY(config.waitForFinished());
+    ChangeActions changeActions;
+    const QList<QAction *> actions = changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), KVersionControlPlugin::ConflictingVersion}});
+    QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
+    actions.constFirst()->trigger();
+    QVERIFY(changed.wait(20000));
+    QCOMPARE(m_repo->read(QStringLiteral("a.txt")), QByteArray("topic\n"));
+    QVERIFY(!m_repo->status().contains(QLatin1String("UU")));
+    QVERIFY(!QFile::exists(m_repo->path(QStringLiteral("a.txt.orig"))));
+    QFile count(program + QStringLiteral(".count"));
+    QVERIFY(count.open(QIODevice::ReadOnly));
+    QCOMPARE(count.readAll().trimmed(), QByteArray("14")); // three versions, not two
 }
 
 QTEST_MAIN(MergeTest)

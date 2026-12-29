@@ -26,6 +26,30 @@
 
 namespace
 {
+/// The command with which git starts KDiff3, the same as git's own, but without KDiff3's backup file (*.orig); git's
+/// mergetool.keepBackup does not reach it. Empty if the user has set an own command.
+QString kdiff3Command(const QString &root)
+{
+    const GitRepository repository(root);
+    if (!repository.config(QStringLiteral("mergetool.kdiff3.cmd")).isEmpty()) {
+        return QString();
+    }
+    QString program = repository.config(QStringLiteral("mergetool.kdiff3.path"));
+    if (program.isEmpty()) {
+        program = QStringLiteral("kdiff3");
+    }
+    program.replace(QLatin1Char('\''), QLatin1String("'\\''")); // for the shell
+    // Git joins the lines, so the semicolons are needed. Without a common version $BASE is empty.
+    return QStringLiteral(R"sh(
+if test -s "$BASE"; then
+    set -- --L1 "$MERGED (Base)" --L2 "$MERGED (Local)" --L3 "$MERGED (Remote)" "$BASE" "$LOCAL" "$REMOTE";
+else
+    set -- --L1 "$MERGED (Local)" --L2 "$MERGED (Remote)" "$LOCAL" "$REMOTE";
+fi;
+'%1' --auto --cs CreateBakFiles=0 -o "$MERGED" "$@" >/dev/null 2>&1)sh")
+        .arg(program);
+}
+
 bool isChange(KVersionControlPlugin::ItemVersion version)
 {
     switch (version) {
@@ -244,6 +268,10 @@ void ChangeActions::editConflicts()
                           QStringLiteral("--no-prompt"),
                           QStringLiteral("--tool=") + tool,
                           QStringLiteral("--")};
+    const QString kdiff3 = tool == QLatin1String("kdiff3") ? kdiff3Command(root) : QString();
+    if (!kdiff3.isEmpty()) {
+        arguments = QStringList{QStringLiteral("-c"), QStringLiteral("mergetool.kdiff3.cmd=") + kdiff3} + arguments;
+    }
     for (const QString &path : paths) {
         arguments.append(GitRepository::literal(path));
     }
