@@ -37,8 +37,8 @@ for every Orcinus version.
   - *Show Log…*: the commits with branches and tags, the whole message and the changed files; for the repository or one
     file or folder (context menu), with a filter, all branches, and a menu to create a branch or a tag at a commit, switch
     to it, revert it, and compare or save the files of a commit.
-  - Conflicts: *Edit Conflicts…* (the merge program set in git, otherwise KDiff3 or Meld), *Use the Version of …* for
-    either side, *Mark as Resolved*; in the context menu of the view and of the panel.
+  - Conflicts: *Edit Conflicts…* (the merge program set in git, otherwise KDiff3 or Meld), *Use Mine* or
+    *Use Theirs*, *Mark as Resolved*; in the context menu of the view and of the panel.
 - The context menu of the view has *Git Commit…* and a submenu *Git* with what fits the chosen items; the file list of the
   panel has the same entries:
   - *Revert…*: a window with the changed files and their diff; the checked ones get the state of the last commit back.

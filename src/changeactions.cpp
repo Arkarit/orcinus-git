@@ -116,18 +116,17 @@ QList<QAction *> ChangeActions::actionsFor(const QString &root, const QList<Item
     const GitRepository repository(root);
     const GitRepository::Pending pending = conflicts ? repository.pending() : GitRepository::Pending::None;
     if (conflicts && pending != GitRepository::Pending::Rebase) {
-        // Named after the branches: "mine" and "theirs" are easily mixed up.
         const QString current = repository.currentBranch();
         const QString merged = pending == GitRepository::Pending::Merge ? repository.mergingBranch() : QString();
         const auto escaped = [](QString text) {
             return text.replace(QLatin1Char('&'), QLatin1String("&&"));
         };
-        m_useMine->setText(current.isEmpty() || pending == GitRepository::Pending::None
-                               ? i18nc("@action:inmenu Git: resolve conflicts", "Use the Current Version")
-                               : i18nc("@action:inmenu Git: resolve conflicts, %1 is a branch", "Use the Version of %1", escaped(current)));
-        m_useTheirs->setText(merged.isEmpty()
-                                 ? i18nc("@action:inmenu Git: resolve conflicts with the merged or brought back version", "Use the Incoming Version")
-                                 : i18nc("@action:inmenu Git: resolve conflicts, %1 is a branch", "Use the Version of %1", escaped(merged)));
+        // With the branches, if they tell the two apart.
+        const bool named = !current.isEmpty() && !merged.isEmpty() && current != merged;
+        m_useMine->setText(named ? i18nc("@action:inmenu Git: resolve conflicts with the own version, %1 is a branch", "Use Mine (%1)", escaped(current))
+                                 : i18nc("@action:inmenu Git: resolve conflicts with the own version", "Use Mine"));
+        m_useTheirs->setText(named ? i18nc("@action:inmenu Git: resolve conflicts with the merged version, %1 is a branch", "Use Theirs (%1)", escaped(merged))
+                                   : i18nc("@action:inmenu Git: resolve conflicts with the merged or stashed version", "Use Theirs"));
         return {m_editConflicts, m_useMine, m_useTheirs, m_markResolved};
     }
     if (std::any_of(items.cbegin(), items.cend(), [](const Item &item) {

@@ -34,15 +34,15 @@ SPDX-License-Identifier: GPL-2.0-or-later
 <text x="16" y="320" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Context menu of a file with conflicts</text>
 <rect x="16.5" y="332.5" width="400" height="220" rx="3" fill="#fcfcfc" stroke="#bcbebf"/>
 <text x="34" y="356" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve" font-weight="bold">Edit Conflicts…</text>
-<text x="34" y="386" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Use the Version of main</text>
-<text x="34" y="416" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Use the Version of feature/jump</text>
+<text x="34" y="386" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Use Mine (main)</text>
+<text x="34" y="416" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Use Theirs (feature/jump)</text>
 <text x="34" y="446" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Mark as Resolved</text>
 <path d="M24 464.5h384" stroke="#bcbebf"/>
 <text x="34" y="484" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Compare with Base</text>
 <text x="34" y="514" fill="#232629" font-family="Noto Sans, sans-serif" font-size="13" text-anchor="start" xml:space="preserve">Open</text>
 <text x="440" y="356" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Edit Conflicts opens the merge program set in git (merge.tool), otherwise KDiff3 or Meld.</text>
-<text x="440" y="380" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">"Use the Version of …" names the branches: "mine" and "theirs" are easily mixed up.</text>
+<text x="440" y="380" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Mine is the current branch, Theirs what is merged into it.</text>
 <text x="440" y="404" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Mark as Resolved refuses while the file still has conflict markers.</text>
-<text x="440" y="428" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">After a stash that conflicts: "the Current Version" and "the Incoming Version".</text>
+<text x="440" y="428" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">After a stash that conflicts: only "Use Mine" and "Use Theirs".</text>
 <text x="440" y="452" fill="#707d8a" font-family="Noto Sans, sans-serif" font-size="12" text-anchor="start" xml:space="preserve">Checking the file in the commit window resolves it as well (as before).</text>
 </svg>

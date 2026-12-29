@@ -24,14 +24,15 @@ Done: the *Branches* menu to switch, create and delete; the menu *Stash*, *Merge
 conflict entries of the context menu, *New Branch…* with a start and
 *New Tag…* (2026-12-27).
 
+- A new branch with the name of a tag, or the other way round, gets a warning: git allows it, but it is ambiguous.
 - **New Branch…** gets the base (current commit, branch, tag) and *Switch to the new branch*, on by default.
 - **Merge…**: choose the branch, see how many commits it brings, *No fast forward* and *Squash*. If files are changed
   but not committed, it recommends to commit first, as the manual of TortoiseGit does.
 - **Conflicts** are the first group in the file list. *Edit Conflicts…* starts the merge tool of git (`merge.tool`),
   otherwise KDiff3 or Meld, through `git mergetool` (no backup files); git marks the file as resolved when the program
-  saved it. *Use the Version of …* (both sides) is there for binary files above all; the menu names the branches, since
-  "mine" and "theirs" are easily mixed up. Without a merge in progress (a popped stash, a squash) they are
-  *Use the Current Version* and *Use the Incoming Version*. *Mark as Resolved* refuses files with conflict markers.
+  saved it. *Use Mine (main)* and *Use Theirs (feature/x)* are there for binary files above all; the
+  branches are named if a merge is in progress and they differ, for a popped stash it is only *Use Mine* and *Use
+  Theirs*. *Mark as Resolved* refuses files with conflict markers.
   Not offered during a rebase, where git swaps "ours" and "theirs".
 - **Abort Merge** in the panel while a merge is in progress (and in the menu *Branches* instead of *Merge…*); asks first.
   The same for a cherry-pick or a revert that stopped; a rebase stays for the terminal.

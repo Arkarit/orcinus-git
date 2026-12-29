@@ -43,6 +43,7 @@ private Q_SLOTS:
     void testMarkResolved();
     void testDeletedOnOneSide();
     void testConflictActionNames();
+    void testNamesAfterPull();
     void testEditConflicts();
 
 private:
@@ -218,11 +219,10 @@ void MergeTest::testConflictActionNames()
         return result;
     };
     conflict();
-    QCOMPARE(texts(),
-             QStringList({QStringLiteral("Edit Conflicts…"),
-                          QStringLiteral("Use the Version of main"),
-                          QStringLiteral("Use the Version of topic"),
-                          QStringLiteral("Mark as Resolved")}));
+    QCOMPARE(
+        texts(),
+        QStringList(
+            {QStringLiteral("Edit Conflicts…"), QStringLiteral("Use Mine (main)"), QStringLiteral("Use Theirs (topic)"), QStringLiteral("Mark as Resolved")}));
     // A stash that conflicts: no merge in progress.
     QCOMPARE(GitRepository(m_repo->root()).abortPending(), QString());
     m_repo->write(QStringLiteral("a.txt"), "mine\n");
@@ -231,10 +231,28 @@ void MergeTest::testConflictActionNames()
     m_repo->commitAll("Meanwhile");
     m_repo->git("stash pop -q", true);
     QCOMPARE(texts(),
-             QStringList({QStringLiteral("Edit Conflicts…"),
-                          QStringLiteral("Use the Current Version"),
-                          QStringLiteral("Use the Incoming Version"),
-                          QStringLiteral("Mark as Resolved")}));
+             QStringList({QStringLiteral("Edit Conflicts…"), QStringLiteral("Use Mine"), QStringLiteral("Use Theirs"), QStringLiteral("Mark as Resolved")}));
+}
+
+void MergeTest::testNamesAfterPull()
+{
+    // The branch has the same name on both sides.
+    const QTemporaryDir remote;
+    m_repo->git(QByteArray("init -q --bare -b main " + remote.path().toUtf8()).constData());
+    m_repo->git(QByteArray("remote add origin " + remote.path().toUtf8()).constData());
+    m_repo->write(QStringLiteral("a.txt"), "theirs\n");
+    m_repo->commitAll("Theirs");
+    m_repo->git("push -q -u origin main");
+    m_repo->git("reset -q --hard HEAD~1");
+    m_repo->write(QStringLiteral("a.txt"), "mine\n");
+    m_repo->commitAll("Mine");
+    m_repo->git("pull -q --no-rebase", true);
+    QVERIFY(m_repo->status().startsWith(QLatin1String("UU a.txt")));
+    QCOMPARE(GitRepository(m_repo->root()).mergingBranch(), QStringLiteral("origin/main"));
+    ChangeActions changeActions;
+    const QList<QAction *> actions = changeActions.actionsFor(m_repo->root(), {{QStringLiteral("a.txt"), KVersionControlPlugin::ConflictingVersion}});
+    QCOMPARE(actions.at(1)->text(), QStringLiteral("Use Mine (main)"));
+    QCOMPARE(actions.at(2)->text(), QStringLiteral("Use Theirs (origin/main)"));
 }
 
 void MergeTest::testEditConflicts()

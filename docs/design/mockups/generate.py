@@ -553,7 +553,7 @@ def merge(c):
 
     s.text(16, 320, "Context menu of a file with conflicts", bold=True)
     s.rect(16, 332, 400, 220, "btn")
-    items = ("Edit Conflicts…", "Use the Version of main", "Use the Version of feature/jump", "Mark as Resolved", "—", "Compare with Base", "Open")
+    items = ("Edit Conflicts…", "Use Mine (main)", "Use Theirs (feature/jump)", "Mark as Resolved", "—", "Compare with Base", "Open")
     yy = 356
     for name in items:
         if name == "—":
@@ -563,9 +563,9 @@ def merge(c):
         s.text(34, yy, name, bold=yy == 356)
         yy += 30
     s.text(440, 356, "Edit Conflicts opens the merge program set in git (merge.tool), otherwise KDiff3 or Meld.", "dim", size=12)
-    s.text(440, 380, "\"Use the Version of …\" names the branches: \"mine\" and \"theirs\" are easily mixed up.", "dim", size=12)
+    s.text(440, 380, "Mine is the current branch, Theirs what is merged into it.", "dim", size=12)
     s.text(440, 404, "Mark as Resolved refuses while the file still has conflict markers.", "dim", size=12)
-    s.text(440, 428, "After a stash that conflicts: \"the Current Version\" and \"the Incoming Version\".", "dim", size=12)
+    s.text(440, 428, "After a stash that conflicts: only \"Use Mine\" and \"Use Theirs\".", "dim", size=12)
     s.text(440, 452, "Checking the file in the commit window resolves it as well (as before).", "dim", size=12)
     return s
 

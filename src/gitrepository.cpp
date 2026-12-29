@@ -494,8 +494,23 @@ QString GitRepository::mergingBranch() const
     if (!file.open(QIODevice::ReadOnly)) {
         return QString();
     }
-    static const QRegularExpression first(QStringLiteral("^Merge (?:remote-tracking )?branch '([^']+)'"));
-    return first.match(QString::fromUtf8(file.readLine())).captured(1);
+    static const QRegularExpression first(QStringLiteral("^Merge (?:remote-tracking )?branch '([^']+)'( of )?"));
+    const QRegularExpressionMatch match = first.match(QString::fromUtf8(file.readLine()));
+    const QString branch = match.captured(1);
+    if (match.capturedLength(2) > 0) {
+        // A pull: "Merge branch 'main' of <address>", which is origin/main here and not the local main.
+        const Result result = run({QStringLiteral("for-each-ref"),
+                                   QStringLiteral("--points-at=MERGE_HEAD"),
+                                   QStringLiteral("--format=%(refname:lstrip=2)"),
+                                   QStringLiteral("refs/remotes")});
+        const QStringList remotes = QString::fromUtf8(result.output).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString &remote : remotes) {
+            if (remote.endsWith(QLatin1Char('/') + branch)) {
+                return remote;
+            }
+        }
+    }
+    return branch;
 }
 
 int GitRepository::commitsToMerge(const QString &branch) const
