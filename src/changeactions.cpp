@@ -94,6 +94,10 @@ QList<QAction *> ChangeActions::actionsFor(const QString &root, const QList<Item
     for (const Item &item : items) {
         m_paths.append(item.path);
     }
+    const bool wholeTree = m_paths.contains(QLatin1String("/"));
+    if (wholeTree) {
+        m_paths.clear(); // RevertDialog lists all changes then
+    }
     const bool enabled = !GitOperations::instance()->isRunning(root);
     for (QAction *action : {m_revert, m_undoAdd, m_stopVersioning, m_editConflicts, m_useMine, m_useTheirs, m_markResolved}) {
         action->setEnabled(enabled);
@@ -130,7 +134,8 @@ QList<QAction *> ChangeActions::actionsFor(const QString &root, const QList<Item
         })) {
         actions.append(m_undoAdd);
     }
-    const bool versioned = std::all_of(items.cbegin(), items.cend(), [](const Item &item) {
+    // Not for the whole working tree: git would forget every file.
+    const bool versioned = !wholeTree && std::all_of(items.cbegin(), items.cend(), [](const Item &item) {
         switch (item.version) {
         case KVersionControlPlugin::NormalVersion:
         case KVersionControlPlugin::LocallyModifiedVersion:

@@ -159,6 +159,10 @@ QList<QAction *> GitPlugin::versionControlActions(const KFileItemList &items) co
     if (rootChosen || ignored || !newFiles.isEmpty()) {
         known.clear(); // only for files that git knows, all of them
     }
+    if (rootChosen) {
+        // The root's own status; m_status can be the one of a folder below it.
+        known.append({QStringLiteral("/"), m_statusOf.value(QDir::cleanPath(m_shownRoot), m_status).versionOf(QString(), true)});
+    }
     m_overviewAction->setEnabled(!m_root.isEmpty());
     m_commitAction->setEnabled(!m_root.isEmpty() && !GitOperations::instance()->isRunning(m_root));
 

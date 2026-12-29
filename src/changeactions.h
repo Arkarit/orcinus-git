@@ -27,7 +27,7 @@ class ChangeActions : public QObject
 
 public:
     struct Item {
-        QString path; ///< relative to the root; a folder ends with '/'
+        QString path; ///< relative to the root; a folder ends with '/', the root itself is "/"
         KVersionControlPlugin::ItemVersion version; ///< of a folder the most important change below it
     };
 

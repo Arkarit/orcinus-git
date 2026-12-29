@@ -39,6 +39,7 @@ private Q_SLOTS:
     void testStatesOfItems();
     void testStatesThroughSymlink();
     void testActionsForNewFiles();
+    void testRevertForTheRoot();
 
 private:
     void git(const QStringList &arguments);
@@ -222,6 +223,31 @@ void GitPluginTest::testActionsForNewFiles()
     QVERIFY(changed.wait());
     QVERIFY(plugin.beginRetrieval(link));
     QCOMPARE(plugin.itemVersion(linked), KVersionControlPlugin::AddedVersion);
+}
+
+void GitPluginTest::testRevertForTheRoot()
+{
+    GitPlugin plugin;
+    const auto names = [this, &plugin]() {
+        QStringList list;
+        const QList<QAction *> actions = plugin.versionControlActions({KFileItem(QUrl::fromLocalFile(m_dir->path()))});
+        const QList<QAction *> inMenu = actions.at(1)->menu()->actions();
+        for (const QAction *action : inMenu) {
+            if (!action->isSeparator()) {
+                list.append(action->objectName());
+            }
+        }
+        return list.mid(2);
+    };
+    QVERIFY(plugin.beginRetrieval(m_dir->path()));
+    // Also when an expanded folder without changes was read last. Never "Stop Versioning".
+    QVERIFY(plugin.beginRetrieval(m_dir->filePath(QStringLiteral("build"))));
+    QCOMPARE(names(), QStringList{QStringLiteral("gitRevert")});
+
+    // Files that git does not know cannot be reverted.
+    git({QStringLiteral("reset"), QStringLiteral("-q"), QStringLiteral("--hard")});
+    QVERIFY(plugin.beginRetrieval(m_dir->path()));
+    QCOMPARE(names(), QStringList());
 }
 
 QTEST_MAIN(GitPluginTest)

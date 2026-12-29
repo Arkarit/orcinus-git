@@ -22,7 +22,7 @@ Done: *Add*, *Ignore*, *Ignore All \*.type* (2026-12-19); *Revert…*, *Undo Add
 (2026-12-27).
 
 - **Revert…** with the dialog of TortoiseGit, always, also for one file: its diff shows what is lost. On a folder it
-  lists the changed files below it. The changed files go to the trash first (`KIO::trash`); if that fails, nothing is
+  lists the changed files below it, on the root of the working tree all of them. The changed files go to the trash first (`KIO::trash`); if that fails, nothing is
   reverted. Deleted files come back, renamed ones get their old name, a partly staged file gets the state of the last
   commit. Added files stay on the disk as untracked files unless *Delete added files* is checked. Whole files only;
   single changes follow together with those of the commit dialog.
