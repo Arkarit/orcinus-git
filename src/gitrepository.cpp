@@ -289,8 +289,7 @@ GitRepository::CommitDetails GitRepository::commitDetails(const QString &hash) c
                               QStringLiteral("--root"),
                               QStringLiteral("--no-commit-id"),
                               QStringLiteral("--name-status"),
-                              QStringLiteral("-m"),
-                              QStringLiteral("--first-parent"),
+                              QStringLiteral("--diff-merges=first-parent"), // diff-tree ignores --first-parent
                               hash});
     const QList<QByteArray> parts = files.output.split('\0');
     for (qsizetype i = 0; i + 1 < parts.size(); ++i) {
@@ -1586,8 +1585,7 @@ QString GitRepository::diffOfCommit(const QString &hash, const GitStatus::Entry 
                           QStringLiteral("--no-commit-id"),
                           QStringLiteral("--no-color"),
                           QStringLiteral("--no-ext-diff"),
-                          QStringLiteral("-m"),
-                          QStringLiteral("--first-parent"),
+                          QStringLiteral("--diff-merges=first-parent"), // diff-tree ignores --first-parent
                           hash,
                           QStringLiteral("--"),
                           literal(entry.path)};

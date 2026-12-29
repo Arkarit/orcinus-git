@@ -151,7 +151,8 @@ void LogTest::testDiffOfMergeAndBinary()
     m_repo->write(QStringLiteral("model.psd"), "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 5000\n");
     m_repo->commitAll("Side");
     m_repo->git("switch -q main");
-    m_repo->git("commit -q --allow-empty -m Main");
+    m_repo->write(QStringLiteral("main.txt"), "main\n");
+    m_repo->commitAll("Main");
     m_repo->git("merge -q --no-ff -m Merged side");
     const GitRepository repository(m_repo->root());
     const QString merge = m_repo->git("rev-parse HEAD");
@@ -162,7 +163,8 @@ void LogTest::testDiffOfMergeAndBinary()
         });
         return found != files.cend() ? repository.diffOfCommit(merge, *found) : QString();
     };
-    // Compared with the first parent.
+    // Compared with the first parent only: main.txt is not a change of the merge.
+    QCOMPARE(repository.commitDetails(merge).files.size(), 3);
     QVERIFY(diff(QStringLiteral("side.txt")).contains(QLatin1String("+side")));
     QVERIFY(diff(QStringLiteral("image.bin")).startsWith(QLatin1String("image.bin\nNew binary file, 3")));
     QVERIFY(diff(QStringLiteral("model.psd")).startsWith(QLatin1String("model.psd\nNew binary file in Git LFS, ")));
