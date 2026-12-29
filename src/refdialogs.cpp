@@ -25,6 +25,19 @@
 
 #include <algorithm>
 
+namespace
+{
+/// A line that warns below the name; hidden at first.
+QLabel *createWarning(const QString &text)
+{
+    auto *label = new QLabel(text);
+    label->setObjectName(QStringLiteral("gitSameNameWarning"));
+    label->setWordWrap(true);
+    label->hide();
+    return label;
+}
+}
+
 NewBranchDialog::NewBranchDialog(const QString &root, const QString &base, QWidget *parent)
     : QDialog(parent)
     , m_root(root)
@@ -37,6 +50,8 @@ NewBranchDialog::NewBranchDialog(const QString &root, const QString &base, QWidg
     m_name->setObjectName(QStringLiteral("gitNewBranchName"));
     m_name->setMinimumWidth(m_name->fontMetrics().averageCharWidth() * 40);
     layout->addRow(i18nc("@label:textbox", "Name:"), m_name);
+    m_warning = createWarning(i18nc("@info", "⚠ A tag has this name already. Git allows it, but may then take one for the other."));
+    layout->addRow(QString(), m_warning);
 
     m_base = new QComboBox;
     m_base->setObjectName(QStringLiteral("gitNewBranchBase"));
@@ -54,8 +69,8 @@ NewBranchDialog::NewBranchDialog(const QString &root, const QString &base, QWidg
             m_base->addItem(QIcon::fromTheme(QStringLiteral("vcs-branch")), branch.name, branch.name);
         }
     }
-    const QStringList tags = repository.tags();
-    for (const QString &tag : tags) {
+    m_tags = repository.tags();
+    for (const QString &tag : std::as_const(m_tags)) {
         if (tag != base) {
             m_base->addItem(QIcon::fromTheme(QStringLiteral("tag")), tag, tag);
         }
@@ -101,6 +116,7 @@ void NewBranchDialog::updateButton()
 {
     const QString name = m_name->text();
     m_create->setEnabled(!name.isEmpty() && GitRepository(m_root).isValidBranchName(name));
+    m_warning->setVisible(m_tags.contains(name));
 }
 
 QString NewBranchDialog::create()
@@ -149,6 +165,12 @@ NewTagDialog::NewTagDialog(const QString &root, const QString &commit, QWidget *
     m_name->setPlaceholderText(i18nc("@info:placeholder name of a tag", "e.g. v1.0"));
     m_name->setMinimumWidth(m_name->fontMetrics().averageCharWidth() * 40);
     layout->addRow(i18nc("@label:textbox", "Name:"), m_name);
+    m_warning = createWarning(i18nc("@info", "⚠ A branch has this name already. Git allows it, but may then take one for the other."));
+    layout->addRow(QString(), m_warning);
+    const QList<GitRepository::Branch> branches = repository.branches();
+    for (const GitRepository::Branch &branch : branches) {
+        m_branches.append(branch.name);
+    }
     m_message = new QPlainTextEdit;
     m_message->setObjectName(QStringLiteral("gitNewTagMessage"));
     m_message->setPlaceholderText(i18nc("@info:placeholder", "Optional"));
@@ -178,6 +200,7 @@ NewTagDialog::NewTagDialog(const QString &root, const QString &commit, QWidget *
     layout->addRow(buttons);
     connect(m_name, &QLineEdit::textChanged, this, [this](const QString &name) {
         m_create->setEnabled(GitRepository(m_root).isValidTagName(name));
+        m_warning->setVisible(m_branches.contains(name));
     });
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);

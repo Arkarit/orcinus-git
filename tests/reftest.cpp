@@ -12,6 +12,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QLabel>
 #include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -67,6 +68,19 @@ void RefTest::testBranchChoices()
     QVERIFY(!dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled());
     dialog.setName(QStringLiteral("feature/x"));
     QVERIFY(dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled());
+
+    // The name of a tag is possible, with a warning; the same the other way round.
+    const auto *warning = dialog.findChild<QLabel *>(QStringLiteral("gitSameNameWarning"));
+    QVERIFY(warning->isHidden());
+    dialog.setName(QStringLiteral("v0.1"));
+    QVERIFY(!warning->isHidden());
+    QVERIFY(dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->isEnabled());
+    NewTagDialog tag(m_repo->root());
+    warning = tag.findChild<QLabel *>(QStringLiteral("gitSameNameWarning"));
+    tag.setName(QStringLiteral("v2"));
+    QVERIFY(warning->isHidden());
+    tag.setName(QStringLiteral("other"));
+    QVERIFY(!warning->isHidden());
 
     // From the log: a commit is the start.
     const QString first = m_repo->git("rev-parse HEAD~1");

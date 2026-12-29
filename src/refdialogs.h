@@ -11,6 +11,7 @@
 
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QLineEdit;
 class QPlainTextEdit;
 class QPushButton;
@@ -41,6 +42,8 @@ private:
     void updateButton();
 
     const QString m_root;
+    QStringList m_tags;
+    QLabel *m_warning = nullptr;
     QLineEdit *m_name = nullptr;
     QComboBox *m_base = nullptr;
     QCheckBox *m_switch = nullptr;
@@ -73,6 +76,8 @@ private:
     const QString m_root;
     const QString m_commit;
     QString m_remote;
+    QStringList m_branches;
+    QLabel *m_warning = nullptr;
     QLineEdit *m_name = nullptr;
     QPlainTextEdit *m_message = nullptr;
     QCheckBox *m_push = nullptr;
