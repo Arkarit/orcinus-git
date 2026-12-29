@@ -16,8 +16,8 @@ paths.
 ## Orcinus
 
 Done (2026-12-27): the window *Log* (*Git → Show Log…*, *Git › Show Log…* in the context menu for one file or folder or
-the whole repository) with the commits (labels, message, author, date, hash), the whole message and the changed files of
-the current commit; 500 commits at a time while scrolling, *All branches*. The filter searches message subjects, authors
+the whole repository) with the commits (labels, message, author, date, hash), the whole message, the changed files of
+the current commit and, next to them (2026-12-29), the changes of the current file; 500 commits at a time while scrolling, *All branches*. The filter searches message subjects, authors
 and hashes; it reads all commits first (the history of Orcinus takes 0.1 s). Not yet: filtering by path in the field,
 the graph.
 

@@ -328,6 +328,9 @@ public:
     /// @return The changes of one file as text, shortened if it is very long. For a file in Git LFS
     ///         its sizes.
     QString diff(const GitStatus::Entry &entry, DiffOf of) const;
+    /// @return As diff(), what the commit @p hash changed in the file, compared with its first parent.
+    /// @param entry From commitDetails().
+    QString diffOfCommit(const QString &hash, const GitStatus::Entry &entry) const;
 
 private:
     struct Result {
@@ -353,6 +356,9 @@ private:
     };
     /// @param object As git names it, e.g. "HEAD:a.txt", or ":a.txt" for the staged one.
     Version storedVersion(const QString &object) const;
+    /// @return What changed between two versions of a file in Git LFS, or of a binary file.
+    static QString lfsText(const QString &path, const Version &before, const Version &after);
+    static QString binaryText(const QString &path, const Version &before, const Version &after);
     /// @return What to show instead of a diff; empty if the file has nothing to do with Git LFS.
     QString lfsDiff(const GitStatus::Entry &entry, DiffOf of) const;
     /// @return The sizes of a binary file, which git can only call "different".

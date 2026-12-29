@@ -18,6 +18,7 @@
 #include <QTest>
 #include <QTreeWidget>
 
+#include <algorithm>
 #include <memory>
 
 Q_DECLARE_METATYPE(GitRepository::Ref)
@@ -32,6 +33,8 @@ private Q_SLOTS:
 
     void testCommitsAndLabels();
     void testDetails();
+    void testDiff();
+    void testDiffOfMergeAndBinary();
     void testPaths();
     void testFilter();
     void testReadsWhileScrolling();
@@ -116,6 +119,53 @@ void LogTest::testDetails()
     window.commits()->setCurrentItem(window.commits()->topLevelItem(2));
     QTRY_COMPARE(window.files()->topLevelItemCount(), 1);
     QTRY_COMPARE(window.files()->topLevelItem(0)->text(1), QStringLiteral("Added"));
+}
+
+void LogTest::testDiff()
+{
+    LogWindow window(m_repo->root());
+    window.show(); // the diff is only read while it is visible
+    QVERIFY(shown(&window));
+    // The first file at once.
+    QTRY_VERIFY(window.diffText().contains(QLatin1String("-a\n+changed\n")));
+    window.files()->setCurrentItem(window.files()->topLevelItem(1));
+    QTRY_VERIFY(window.diffText().contains(QLatin1String("rename from b.txt\nrename to c.txt")));
+    QVERIFY(!window.diffText().contains(QLatin1String("changed")));
+    // The first commit has no parent.
+    window.commits()->setCurrentItem(window.commits()->topLevelItem(2));
+    QTRY_VERIFY(window.diffText().contains(QLatin1String("--- /dev/null\n+++ b/a.txt")));
+
+    // In the log of a file this one, not the first of the commit.
+    LogWindow ofFile(m_repo->root(), {QStringLiteral("c.txt")});
+    ofFile.show();
+    QVERIFY(shown(&ofFile));
+    QTRY_VERIFY(ofFile.diffText().contains(QLatin1String("rename to c.txt")));
+    QCOMPARE(ofFile.files()->currentItem()->text(0), QStringLiteral("c.txt"));
+}
+
+void LogTest::testDiffOfMergeAndBinary()
+{
+    m_repo->git("switch -q -c side");
+    m_repo->write(QStringLiteral("side.txt"), "side\n");
+    m_repo->write(QStringLiteral("image.bin"), QByteArray("\0\1\2", 3));
+    m_repo->write(QStringLiteral("model.psd"), "version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 5000\n");
+    m_repo->commitAll("Side");
+    m_repo->git("switch -q main");
+    m_repo->git("commit -q --allow-empty -m Main");
+    m_repo->git("merge -q --no-ff -m Merged side");
+    const GitRepository repository(m_repo->root());
+    const QString merge = m_repo->git("rev-parse HEAD");
+    const auto diff = [&](const QString &path) {
+        const QList<GitStatus::Entry> files = repository.commitDetails(merge).files;
+        const auto found = std::find_if(files.cbegin(), files.cend(), [&path](const GitStatus::Entry &entry) {
+            return entry.path == path;
+        });
+        return found != files.cend() ? repository.diffOfCommit(merge, *found) : QString();
+    };
+    // Compared with the first parent.
+    QVERIFY(diff(QStringLiteral("side.txt")).contains(QLatin1String("+side")));
+    QVERIFY(diff(QStringLiteral("image.bin")).startsWith(QLatin1String("image.bin\nNew binary file, 3")));
+    QVERIFY(diff(QStringLiteral("model.psd")).startsWith(QLatin1String("model.psd\nNew binary file in Git LFS, ")));
 }
 
 void LogTest::testPaths()

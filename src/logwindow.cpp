@@ -7,6 +7,7 @@
 #include "logwindow.h"
 
 #include "commitlist.h"
+#include "commitwidgets.h"
 #include "diffhighlighter.h"
 #include "diffviewer.h"
 #include "gitoperations.h"
@@ -32,10 +33,14 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QShortcut>
+#include <QSignalBlocker>
 #include <QSplitter>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <QtConcurrent>
+
+#include <algorithm>
 
 namespace
 {
@@ -121,10 +126,21 @@ LogWindow::LogWindow(const QString &root, const QStringList &paths, QWidget *mai
     m_files->header()->setStretchLastSection(false);
     m_files->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     m_files->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    splitter->addWidget(m_files);
+    m_files->setTextElideMode(Qt::ElideMiddle);
+    m_diff = new CommitDiffView;
+    m_diff->setObjectName(QStringLiteral("gitLogDiff"));
+    auto *changes = new QSplitter(Qt::Horizontal);
+    changes->setChildrenCollapsible(false);
+    changes->addWidget(m_files);
+    changes->addWidget(m_diff);
+    changes->setStretchFactor(0, 2);
+    changes->setStretchFactor(1, 3);
+    changes->setSizes({400, 600});
+    splitter->addWidget(changes);
     splitter->setStretchFactor(0, 3);
     splitter->setStretchFactor(1, 1);
-    splitter->setStretchFactor(2, 2);
+    splitter->setStretchFactor(2, 3);
+    splitter->setSizes({270, 110, 270});
     layout->addWidget(splitter, 1);
 
     auto *bottom = new QHBoxLayout;
@@ -169,12 +185,12 @@ LogWindow::LogWindow(const QString &root, const QStringList &paths, QWidget *mai
         fillFileMenu(&menu, item);
         menu.exec(m_files->viewport()->mapToGlobal(position));
     });
-    connect(m_files, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem *item) {
-        const qsizetype index = item->data(0, IndexRole).toInt();
-        if (index < m_shownFiles.size()) {
-            compareWithPrevious(m_shownHash, m_shownFiles.at(index));
-        }
-    });
+    connect(m_files, &QTreeWidget::currentItemChanged, this, &LogWindow::showDiff);
+    // Not itemActivated(): with "single click opens files" each click would start the diff program.
+    connect(m_files, &QTreeWidget::itemDoubleClicked, this, &LogWindow::compareCurrentFile);
+    for (const int key : {Qt::Key_Return, Qt::Key_Enter}) {
+        connect(new QShortcut(QKeySequence(key), m_files, nullptr, nullptr, Qt::WidgetShortcut), &QShortcut::activated, this, &LogWindow::compareCurrentFile);
+    }
     connect(&m_reader, &QFutureWatcher<QList<GitRepository::Commit>>::finished, this, [this]() {
         if (std::exchange(m_readAgain, false)) {
             reload();
@@ -215,6 +231,8 @@ LogWindow::LogWindow(const QString &root, const QStringList &paths, QWidget *mai
         m_message->setPlainText(text);
         m_shownHash = current->hash;
         m_shownFiles = details.files;
+        // The diff changes once, below.
+        const QSignalBlocker blocker(m_files);
         m_files->clear();
         for (qsizetype i = 0; i < m_shownFiles.size(); ++i) {
             const GitStatus::Entry &entry = m_shownFiles.at(i);
@@ -224,6 +242,14 @@ LogWindow::LogWindow(const QString &root, const QStringList &paths, QWidget *mai
                 item->setToolTip(0, i18nc("@info:tooltip %1 is the old path", "Renamed from %1", entry.originalPath));
             }
         }
+        // In the log of a file or folder its own changes first.
+        const auto own = std::find_if(m_shownFiles.cbegin(), m_shownFiles.cend(), [this](const GitStatus::Entry &entry) {
+            return std::any_of(m_paths.cbegin(), m_paths.cend(), [&entry](const QString &path) {
+                return !path.isEmpty() && GitStatus::isBelow(entry.path, path);
+            });
+        });
+        m_files->setCurrentItem(m_files->topLevelItem(own != m_shownFiles.cend() ? int(own - m_shownFiles.cbegin()) : 0));
+        showDiff();
         Q_EMIT detailsShown();
     });
     connect(GitOperations::instance(), &GitOperations::repositoryChanged, this, [this](const QString &root) {
@@ -280,6 +306,11 @@ QTreeWidget *LogWindow::files() const
 QString LogWindow::message() const
 {
     return m_message->toPlainText();
+}
+
+QString LogWindow::diffText() const
+{
+    return m_diff->toPlainText();
 }
 
 void LogWindow::setFilter(const QString &text)
@@ -401,6 +432,22 @@ void LogWindow::showDetails()
     m_detailsReader.setFuture(QtConcurrent::run([root = m_root, hash = commit->hash]() {
         return GitRepository(root).commitDetails(hash);
     }));
+}
+
+void LogWindow::showDiff()
+{
+    const QTreeWidgetItem *item = m_files->currentItem();
+    const qsizetype index = item ? item->data(0, IndexRole).toInt() : m_shownFiles.size();
+    m_diff->setCommit(m_root, m_shownHash, m_shownFiles, index < m_shownFiles.size() ? m_shownFiles.at(index).path : QString());
+}
+
+void LogWindow::compareCurrentFile()
+{
+    const QTreeWidgetItem *item = m_files->currentItem();
+    const qsizetype index = item ? item->data(0, IndexRole).toInt() : m_shownFiles.size();
+    if (index < m_shownFiles.size()) {
+        compareWithPrevious(m_shownHash, m_shownFiles.at(index));
+    }
 }
 
 const GitRepository::Commit *LogWindow::commitOf(const QTreeWidgetItem *item) const

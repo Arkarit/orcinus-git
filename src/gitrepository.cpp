@@ -1340,6 +1340,27 @@ GitRepository::Version GitRepository::storedVersion(const QString &object) const
     return version;
 }
 
+QString GitRepository::lfsText(const QString &path, const Version &before, const Version &after)
+{
+    const auto shown = [](qint64 size) {
+        return QLocale().formattedDataSize(size);
+    };
+    QStringList lines{path};
+    if (!before.exists) {
+        lines << i18nc("@info %1 is a size", "New binary file in Git LFS, %1", shown(after.size));
+    } else if (!after.exists) {
+        lines << i18nc("@info %1 is a size", "Deleted binary file in Git LFS, %1", shown(before.size));
+    } else {
+        lines << i18nc("@info the sizes before and after the change", "Binary file in Git LFS, %1 → %2", shown(before.size), shown(after.size));
+        if (!before.isPointer) {
+            lines << i18nc("@info", "Until now it was stored in git itself. The history keeps these versions.");
+        } else if (!after.isPointer) {
+            lines << i18nc("@info", "There is no rule for it in .gitattributes any more: from now on it is stored in git itself.");
+        }
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
 QString GitRepository::lfsDiff(const GitStatus::Entry &entry, DiffOf of) const
 {
     const bool hasRule = !lfsFiles({entry.path}).paths.isEmpty();
@@ -1368,26 +1389,27 @@ QString GitRepository::lfsDiff(const GitStatus::Entry &entry, DiffOf of) const
         return QString();
     }
 
-    const auto shown = [](qint64 size) {
-        return QLocale().formattedDataSize(size);
-    };
-    QStringList lines{entry.path};
-    if (!before.exists) {
-        lines << i18nc("@info %1 is a size", "New binary file in Git LFS, %1", shown(after.size));
-    } else if (!after.exists) {
-        lines << i18nc("@info %1 is a size", "Deleted binary file in Git LFS, %1", shown(before.size));
-    } else {
-        lines << i18nc("@info the sizes before and after the change", "Binary file in Git LFS, %1 → %2", shown(before.size), shown(after.size));
-        if (!before.isPointer) {
-            lines << i18nc("@info", "Until now it was stored in git itself. The history keeps these versions.");
-        } else if (!after.isPointer) {
-            lines << i18nc("@info", "There is no rule for it in .gitattributes any more: from now on it is stored in git itself.");
-        }
-    }
+    QStringList lines{lfsText(entry.path, before, after)};
     if (!downloaded) {
         lines << i18nc("@info", "The content is not downloaded, the file on the disk is only a pointer.");
     }
     return lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
+}
+
+QString GitRepository::binaryText(const QString &path, const Version &before, const Version &after)
+{
+    const auto shown = [](qint64 size) {
+        return QLocale().formattedDataSize(size);
+    };
+    QString text;
+    if (!before.exists) {
+        text = i18nc("@info %1 is a size", "New binary file, %1", shown(after.size));
+    } else if (!after.exists) {
+        text = i18nc("@info %1 is a size", "Deleted binary file, %1", shown(before.size));
+    } else {
+        text = i18nc("@info the sizes before and after the change", "Binary file, %1 → %2", shown(before.size), shown(after.size));
+    }
+    return path + QLatin1Char('\n') + text + QLatin1Char('\n');
 }
 
 QString GitRepository::binaryDiff(const GitStatus::Entry &entry, DiffOf of) const
@@ -1404,18 +1426,26 @@ QString GitRepository::binaryDiff(const GitStatus::Entry &entry, DiffOf of) cons
         after.exists = file.exists() && !file.isDir();
         after.size = file.size();
     }
-    const auto shown = [](qint64 size) {
-        return QLocale().formattedDataSize(size);
-    };
-    QString text;
-    if (!before.exists) {
-        text = i18nc("@info %1 is a size", "New binary file, %1", shown(after.size));
-    } else if (!after.exists) {
-        text = i18nc("@info %1 is a size", "Deleted binary file, %1", shown(before.size));
-    } else {
-        text = i18nc("@info the sizes before and after the change", "Binary file, %1 → %2", shown(before.size), shown(after.size));
+    return binaryText(entry.path, before, after);
+}
+
+namespace
+{
+bool isBinaryDiff(const QByteArray &diff)
+{
+    // Git's messages are not translated (LC_ALL=C.UTF-8).
+    static const QRegularExpression binary(QStringLiteral("^Binary files .* differ$"), QRegularExpression::MultilineOption);
+    return QString::fromUtf8(diff).contains(binary);
+}
+
+QString shortened(const QByteArray &diff)
+{
+    constexpr qsizetype MaximumSize = 500 * 1000;
+    if (diff.size() > MaximumSize) {
+        return QString::fromUtf8(diff.left(MaximumSize)) + QLatin1String("\n\n") + i18nc("@info", "The rest is not shown.");
     }
-    return entry.path + QLatin1Char('\n') + text + QLatin1Char('\n');
+    return QString::fromUtf8(diff);
+}
 }
 
 QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
@@ -1451,14 +1481,47 @@ QString GitRepository::diff(const GitStatus::Entry &entry, DiffOf of) const
     if (!result.ok && result.output.isEmpty() && !entry.untracked) {
         return result.error;
     }
-    // Git's messages are not translated (LC_ALL=C.UTF-8).
-    static const QRegularExpression binary(QStringLiteral("^Binary files .* differ$"), QRegularExpression::MultilineOption);
-    if (QString::fromUtf8(result.output).contains(binary)) {
-        return binaryDiff(entry, of);
+    return isBinaryDiff(result.output) ? binaryDiff(entry, of) : shortened(result.output);
+}
+
+QString GitRepository::diffOfCommit(const QString &hash, const GitStatus::Entry &entry) const
+{
+    const auto versions = [&]() {
+        // The first commit has no parent, so nothing exists before it.
+        return std::pair(storedVersion(hash + QLatin1String("^:") + (entry.originalPath.isEmpty() ? entry.path : entry.originalPath)),
+                         storedVersion(hash + QLatin1Char(':') + entry.path));
+    };
+    // Compared with the first parent, as in commitDetails().
+    QStringList arguments{QStringLiteral("-c"),
+                          QStringLiteral("core.quotePath=false"),
+                          QStringLiteral("diff-tree"),
+                          QStringLiteral("-p"),
+                          QStringLiteral("-M"),
+                          QStringLiteral("--root"),
+                          QStringLiteral("--no-commit-id"),
+                          QStringLiteral("--no-color"),
+                          QStringLiteral("--no-ext-diff"),
+                          QStringLiteral("-m"),
+                          QStringLiteral("--first-parent"),
+                          hash,
+                          QStringLiteral("--"),
+                          literal(entry.path)};
+    if (!entry.originalPath.isEmpty()) {
+        arguments << literal(entry.originalPath);
     }
-    constexpr qsizetype MaximumSize = 500 * 1000;
-    if (result.output.size() > MaximumSize) {
-        return QString::fromUtf8(result.output.left(MaximumSize)) + QLatin1String("\n\n") + i18nc("@info", "The rest is not shown.");
+    const Result result = run(arguments);
+    if (!result.ok && result.output.isEmpty()) {
+        return result.error;
     }
-    return QString::fromUtf8(result.output);
+    if (isBinaryDiff(result.output)) {
+        const auto [before, after] = versions();
+        return binaryText(entry.path, before, after);
+    }
+    if (result.output.contains("version https://git-lfs")) {
+        const auto [before, after] = versions();
+        if (before.isPointer || after.isPointer) {
+            return lfsText(entry.path, before, after) + QLatin1Char('\n');
+        }
+    }
+    return shortened(result.output);
 }

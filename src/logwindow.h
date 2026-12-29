@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QTimer>
 
+class CommitDiffView;
 class QCheckBox;
 class QLabel;
 class QMenu;
@@ -24,7 +25,7 @@ class QTreeWidgetItem;
 
 /**
  * The window "Log": the commits of the current branch (or of all), with their labels, the whole
- * message and the changed files of the current one. Also for some files or folders. See
+ * message, the changed files of the current one and the changes of the current file. Also for some files or folders. See
  * docs/design/08-log.md.
  *
  * Not modal, one for each working tree and paths. The next commits are read while scrolling; a
@@ -45,6 +46,7 @@ public:
     QTreeWidget *commits() const;
     QTreeWidget *files() const;
     QString message() const;
+    QString diffText() const;
     void setFilter(const QString &text);
     void setAllBranches(bool all);
     /// @return Whether commits are being read.
@@ -65,6 +67,8 @@ private:
     void applyFilter();
     void showCommits();
     void showDetails();
+    void showDiff();
+    void compareCurrentFile();
     void compareWithPrevious(const QString &hash, const GitStatus::Entry &entry);
     void saveAs(const QString &hash, const QString &path);
     const GitRepository::Commit *commitOf(const QTreeWidgetItem *item) const;
@@ -78,6 +82,7 @@ private:
     QTreeWidget *m_commits = nullptr;
     QPlainTextEdit *m_message = nullptr;
     QTreeWidget *m_files = nullptr;
+    CommitDiffView *m_diff = nullptr;
     QList<GitRepository::Commit> m_all; ///< read so far, the newest first
     bool m_complete = false; ///< all are read
     QFutureWatcher<QList<GitRepository::Commit>> m_reader;

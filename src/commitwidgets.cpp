@@ -156,8 +156,9 @@ CommitDiffView::CommitDiffView(QWidget *parent)
             return;
         }
         // The same file again: it stays where it is.
-        const int position = m_shownPath == m_path ? verticalScrollBar()->value() : 0;
-        m_shownPath = m_path;
+        const QString shown = m_commit + QLatin1Char(':') + m_path;
+        const int position = m_shownPath == shown ? verticalScrollBar()->value() : 0;
+        m_shownPath = shown;
         setPlainText(text);
         verticalScrollBar()->setValue(position);
     });
@@ -190,6 +191,16 @@ void CommitDiffView::setEntries(const QString &root, const QList<GitStatus::Entr
 {
     m_root = root;
     m_entries = entries;
+    m_commit.clear();
+    update();
+}
+
+void CommitDiffView::setCommit(const QString &root, const QString &hash, const QList<GitStatus::Entry> &entries, const QString &path)
+{
+    m_root = root;
+    m_entries = entries;
+    m_commit = hash;
+    m_path = path;
     update();
 }
 
@@ -233,6 +244,12 @@ void CommitDiffView::update()
     if (!entry) {
         clear();
         m_shownPath.clear();
+        return;
+    }
+    if (!m_draft && !m_commit.isEmpty()) {
+        m_reader.setFuture(QtConcurrent::run([root = m_root, hash = m_commit, entry = *entry]() {
+            return GitRepository(root).diffOfCommit(hash, entry);
+        }));
         return;
     }
     const auto of = m_draft && m_draft->checkState(m_path) == Qt::PartiallyChecked ? GitRepository::DiffOf::Staged : GitRepository::DiffOf::WorkingTree;
