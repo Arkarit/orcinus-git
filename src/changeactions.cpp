@@ -78,8 +78,8 @@ ChangeActions::ChangeActions(QObject *parent)
             return GitRepository(root).resolveWith(paths, GitRepository::Side::Theirs);
         });
     });
-    m_markResolved =
-        new QAction(QIcon::fromTheme(QStringLiteral("dialog-ok-apply")), i18nc("@action:inmenu Git: the conflicts are resolved", "Mark as Resolved"), this);
+    // No icon: a check mark looks like an entry that is switched on
+    m_markResolved = new QAction(i18nc("@action:inmenu Git: the conflicts are resolved", "Mark as Resolved"), this);
     m_markResolved->setObjectName(QStringLiteral("gitMarkResolved"));
     connect(m_markResolved, &QAction::triggered, this, [this]() {
         resolve(i18nc("@title:window", "Mark as Resolved"), [root = m_root, paths = m_paths]() {
