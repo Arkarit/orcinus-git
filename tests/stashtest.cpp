@@ -46,6 +46,7 @@ private Q_SLOTS:
     void testMenu();
     void testListShowsContent();
     void testListAppliesAndDeletes();
+    void testStashAndSwitch_data();
     void testStashAndSwitch();
     void testChosenFiles();
     void testRenamedAndSpecialNames();
@@ -332,8 +333,21 @@ void StashTest::testListAppliesAndDeletes()
     QVERIFY(!window.findChild<QPushButton *>(QStringLiteral("gitStashApplyButton"))->isEnabled());
 }
 
+void StashTest::testStashAndSwitch_data()
+{
+    QTest::addColumn<QStringList>("arguments");
+    QTest::addColumn<QString>("branch");
+    QTest::addColumn<QString>("name");
+    QTest::newRow("branch") << QStringList(QStringLiteral("other")) << QStringLiteral("other") << QStringLiteral("Before switching from main to other");
+    QTest::newRow("new branch") << QStringList({QStringLiteral("--create"), QStringLiteral("feature/x"), QStringLiteral("other")})
+                                << QStringLiteral("feature/x") << QStringLiteral("Before switching from main to feature/x");
+}
+
 void StashTest::testStashAndSwitch()
 {
+    QFETCH(const QStringList, arguments);
+    QFETCH(const QString, branch);
+    QFETCH(const QString, name);
     m_repo->git("switch -q -c other");
     m_repo->write(QStringLiteral("a.txt"), "other\n");
     m_repo->commitAll("Other");
@@ -341,20 +355,20 @@ void StashTest::testStashAndSwitch()
     m_repo->write(QStringLiteral("a.txt"), "mine\n");
 
     QSignalSpy changed(GitOperations::instance(), &GitOperations::repositoryChanged);
-    QVERIFY(GitOperations::instance()->start(GitJob::Operation::SwitchBranch, m_repo->root(), {QStringLiteral("other")}, nullptr));
+    QVERIFY(GitOperations::instance()->start(GitJob::Operation::SwitchBranch, m_repo->root(), arguments, nullptr));
     QVERIFY(changed.wait());
     GitErrorDialog *dialog = nullptr;
     QTRY_VERIFY((dialog = qobject_cast<GitErrorDialog *>(QApplication::activeModalWidget())));
     auto *stash = dialog->findChild<QPushButton *>(QStringLiteral("gitErrorStash"));
     QVERIFY(stash);
     stash->click();
-    QTRY_COMPARE(repository().currentBranch(), QStringLiteral("other"));
+    QTRY_COMPARE(repository().currentBranch(), branch);
     QTRY_VERIFY(!GitOperations::instance()->isRunning(m_repo->root()));
     QCOMPARE(m_repo->status(), QString());
     const QList<GitRepository::Stash> stashes = repository().stashes();
     QCOMPARE(stashes.size(), 1);
     QCOMPARE(stashes.constFirst().branch, QStringLiteral("main"));
-    QCOMPARE(stashes.constFirst().message, QStringLiteral("Changes on main before switching the branch"));
+    QCOMPARE(stashes.constFirst().message, name);
 }
 
 void StashTest::testChosenFiles()

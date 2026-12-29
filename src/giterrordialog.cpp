@@ -45,6 +45,20 @@ QStringList filesAfter(const QString &output, const QString &intro)
     return found;
 }
 
+/// @return The branch (or the short commit) that "git switch" with these arguments leads to.
+QString switchTarget(const QStringList &arguments)
+{
+    const qsizetype create = arguments.indexOf(QLatin1String("--create"));
+    if (create >= 0) {
+        return arguments.value(create + 1); // the start may follow
+    }
+    const QString last = arguments.value(arguments.size() - 1);
+    if (arguments.contains(QLatin1String("--track"))) {
+        return last.section(QLatin1Char('/'), 1); // "origin/x" becomes the local branch "x"
+    }
+    return arguments.contains(QLatin1String("--detach")) ? last.left(10) : last;
+}
+
 bool containsAny(const QString &output, std::initializer_list<const char *> texts)
 {
     return std::any_of(texts.begin(), texts.end(), [&output](const char *text) {
@@ -204,9 +218,10 @@ GitErrorDialog::GitErrorDialog(GitJob::Operation operation, const QString &root,
             if (untracked) {
                 arguments.append(QStringLiteral("--include-untracked"));
             }
-            if (!branch.isEmpty()) {
-                arguments += {QStringLiteral("--message"), i18nc("@item name of a stash, %1 is a branch", "Changes on %1 before switching the branch", branch)};
-            }
+            const QString target = switchTarget(m_arguments);
+            arguments += {QStringLiteral("--message"),
+                          branch.isEmpty() ? i18nc("@item name of a stash, %1 is a branch", "Before switching to %1", target)
+                                           : i18nc("@item name of a stash, %1 and %2 are branches", "Before switching from %1 to %2", branch, target)};
             GitJob *job = GitOperations::instance()->start(GitJob::Operation::Stash, m_root, arguments, parentWindow);
             if (job) {
                 connect(job, &KJob::result, GitOperations::instance(), [root = m_root, switchArguments = m_arguments, parentWindow](KJob *job) {

@@ -51,7 +51,7 @@ conflict entries of the context menu, *New Branch…* with a start and
   click), *Apply*, *Apply and Delete*, *Delete…* after a question. Not "pop" there: any entry can be chosen, so it is no
   stack. If the changes conflict, the stash is always kept.
   If switching the branch fails because of local changes (or untracked files in the way), the error offers *Stash and
-  Switch*: it stashes them under the name "Changes on <branch> before switching the branch" and switches. They are not
+  Switch*: it stashes them under the name "Before switching from <branch> to <branch>" and switches. They are not
   popped by themselves, since they may conflict with the other branch.
   Until 2026-12-29 all this was called *Put Aside*; "stash" is the word of git and of the other programs.
 
